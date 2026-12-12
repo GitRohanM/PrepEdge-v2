@@ -1,0 +1,41 @@
+import { NextResponse } from 'next/server';
+import { connectDB } from '@/lib/db';
+import { User } from '@/lib/models';
+import crypto from 'crypto';
+import { applyRouteRateLimit, safeJson, normalizeEmail } from '@/lib/api';
+import { logError } from '@/lib/logger';
+
+export async function POST(request) {
+  const rateLimitResponse = await applyRouteRateLimit(request, 'auth:forgot-password', {
+    limit: 3, windowMs: 60 * 60 * 1000,
+    message: 'Too many reset requests. Try again in an hour.',
+  });
+  if (rateLimitResponse) return rateLimitResponse;
+
+  try {
+    const body  = await safeJson(request);
+    const email = normalizeEmail(body?.email);
+    if (!email) return NextResponse.json({ success: false, message: 'Email is required' }, { status: 400 });
+
+    await connectDB();
+    const user = await User.findOne({ email });
+
+    // Always return success — don't reveal if email exists
+    if (!user) return NextResponse.json({ success: true });
+
+    const token   = crypto.randomBytes(32).toString('hex');
+    const expires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+    user.resetPasswordToken   = token;
+    user.resetPasswordExpires = expires;
+    await user.save({ validateBeforeSave: false });
+
+    const { sendPasswordResetEmail } = await import('@/lib/email');
+    await sendPasswordResetEmail(user.name, user.email, token);
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    logError('auth.forgot_password_failed', { message: err.message });
+    return NextResponse.json({ success: false, message: 'Something went wrong' }, { status: 500 });
+  }
+}

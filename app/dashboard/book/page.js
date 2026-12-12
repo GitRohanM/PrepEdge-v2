@@ -1,0 +1,558 @@
+'use client';
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
+import { Card } from '@/components/ui/PrepCard';
+import { GradientButton } from '@/components/ui/GradientButton';
+import { Pill } from '@/components/ui/Pill';
+import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Calendar, Clock, DollarSign, UserCheck, Shield, ChevronLeft, Video, Star } from 'lucide-react';
+
+const EXPERTISE = ['All', 'Frontend Developer', 'Backend Engineer', 'Full Stack Developer', 'Data Scientist', 'ML Engineer', 'DevOps Engineer', 'System Design', 'Product Manager'];
+
+export default function BookSessionPage() {
+  const router = useRouter();
+  const [user, setUser] = useState(null);
+  const [interviewers, setInterviewers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState('All');
+  const [selected, setSelected] = useState(null);
+  const [services, setServices] = useState([]);
+  const [slots, setSlots] = useState([]);
+  const [pickedService, setPickedService] = useState(null);
+  const [pickedSlot, setPickedSlot] = useState(null);
+  const [notes, setNotes] = useState('');
+  const [paying, setPaying] = useState(false);
+  const [step, setStep] = useState('browse');
+
+  useEffect(() => {
+    Promise.all([
+      fetch('/api/users/me', { credentials: 'include' }).then(r => r.json()),
+      fetch('/api/interviewers').then(r => r.json()),
+    ])
+      .then(([userData, interviewerData]) => {
+        if (userData.success) setUser(userData.user);
+        if (interviewerData.success) setInterviewers(interviewerData.interviewers);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, []);
+
+  const openInterviewer = async (iv) => {
+    setSelected(iv);
+    setServices(iv.services || []);
+    setPickedService(null);
+    setPickedSlot(null);
+    const res = await fetch(`/api/slots?interviewer=${iv._id}`);
+    const d = await res.json();
+    setSlots(d.success ? d.slots : []);
+    setStep('detail');
+  };
+
+  const startPayment = async () => {
+    if (!pickedService || !pickedSlot) return;
+    setPaying(true);
+    try {
+      const orderRes = await fetch('/api/razorpay/order', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          serviceId: pickedService._id,
+          slotId: pickedSlot._id,
+          notes: {
+            service: pickedService.type,
+            interviewer: selected.name,
+            student: user?.name || 'Student',
+            studentEmail: user?.email || '',
+            slot: `${pickedSlot.date} ${pickedSlot.startTime}`,
+          },
+        })
+      });
+      const orderData = await orderRes.json();
+      if (!orderData.success) throw new Error(orderData.message || 'Unable to start payment');
+      
+      if (orderData.isMock) {
+        const bookRes = await fetch('/api/bookings/create', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            serviceId: pickedService._id,
+            slotId: pickedSlot._id,
+            interviewerId: selected._id,
+            date: pickedSlot.date,
+            startTime: pickedSlot.startTime,
+            razorpayOrderId: orderData.order.id,
+            razorpayPaymentId: `pay_mock_${Date.now()}`,
+            razorpaySignature: 'mock_signature',
+            studentNotes: notes
+          })
+        });
+        const bookData = await bookRes.json();
+        if (bookData.success) {
+          toast.success('Booking confirmed (Demo Bypass)!');
+          setStep('success');
+        } else {
+          toast.error(`Booking failed: ${bookData.message}`);
+          setPaying(false);
+          if (selected?._id) openInterviewer(selected);
+        }
+        return;
+      }
+
+      await loadRazorPay();
+      const options = {
+        key: orderData.keyId,
+        amount: orderData.order.amount,
+        currency: 'INR',
+        name: 'PrepEdge',
+        description: `${pickedService.type} with ${selected.name}`,
+        order_id: orderData.order.id,
+        prefill: { name: user?.name || '', email: user?.email || '', contact: user?.phone || '' },
+        notes: orderData.order.notes || {},
+        readonly: { email: true, contact: true, name: false },
+        theme: { color: '#3b82f6' },
+        handler: async (response) => {
+          const bookRes = await fetch('/api/bookings/create', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              serviceId: pickedService._id,
+              slotId: pickedSlot._id,
+              interviewerId: selected._id,
+              date: pickedSlot.date,
+              startTime: pickedSlot.startTime,
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+              studentNotes: notes
+            })
+          });
+          const bookData = await bookRes.json();
+          if (bookData.success) {
+            toast.success('Booking confirmed!');
+            setStep('success');
+          } else {
+            toast.error(`Booking failed: ${bookData.message}`);
+            setPaying(false);
+            if (selected?._id) openInterviewer(selected);
+          }
+        },
+        modal: { ondismiss: () => setPaying(false) },
+        config: { display: { blocks: { primary: { name: 'Choose payment method', instruments: [{ method: 'upi' }, { method: 'card' }, { method: 'netbanking' }, { method: 'wallet' }] } }, sequence: ['block.primary'], preferences: { show_default_blocks: false } } },
+      };
+      const rzp = new window.Razorpay(options);
+      rzp.on('payment.failed', () => {
+        setPaying(false);
+        toast.error('Payment failed. Please try again.');
+      });
+      rzp.open();
+    } catch (err) {
+      toast.error(err.message);
+      setPaying(false);
+    }
+  };
+
+  const loadRazorPay = () => new Promise((resolve, reject) => {
+    if (window.Razorpay) return resolve();
+    const s = document.createElement('script');
+    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('Unable to load Razorpay checkout'));
+    document.body.appendChild(s);
+  });
+
+  const filtered = filter === 'All' ? interviewers : interviewers.filter(iv => iv.expertise === filter);
+  const slotsByDate = slots.reduce((acc, s) => {
+    if (!acc[s.date]) acc[s.date] = [];
+    acc[s.date].push(s);
+    return acc;
+  }, {});
+
+  const getMentorsColor = (name) => {
+    const colors = ['#ef4444', '#f59e0b', '#3b82f6', '#10b981', '#a855f7', '#0ea5e9'];
+    let sum = 0;
+    for (let i = 0; i < (name || '').length; i++) {
+      sum += name.charCodeAt(i);
+    }
+    return colors[sum % colors.length];
+  };
+
+  /* Success Confirmation Screen */
+  if (step === 'success') {
+    return (
+      <div className="p-6 sm:p-8 max-w-lg mx-auto">
+        <Card className="py-12 text-center space-y-6">
+          <div className="flex justify-center">
+            <div className="w-16 h-16 rounded-full bg-emerald-50 dark:bg-emerald-950/20 flex items-center justify-center border border-emerald-100 dark:border-emerald-900/35">
+              <svg width="32" height="32" fill="none" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </div>
+          </div>
+          <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">Booking Confirmed!</h2>
+          <p className="text-slate-550 dark:text-slate-400 text-sm leading-relaxed max-w-sm mx-auto font-semibold">
+            Your session with <span className="gradient-text font-bold">{selected?.name}</span> has been booked for <strong className="text-slate-800 dark:text-white font-bold">{pickedSlot?.date} at {pickedSlot?.startTime}</strong>. Check your inbox for the calendar invite.
+          </p>
+          <div className="flex gap-3 justify-center pt-2">
+            <button
+              onClick={() => {
+                setStep('browse');
+                setSelected(null);
+              }}
+              className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all border border-transparent shadow-sm"
+            >
+              Book Another
+            </button>
+            <GradientButton onClick={() => router.push('/dashboard/bookings')} size="sm">
+              View My Bookings →
+            </GradientButton>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  /* Browse Mentors Screen */
+  if (step === 'browse') {
+    return (
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.3 }}
+        className="space-y-6"
+      >
+        <div>
+          <h1 className="text-[28px] font-extrabold tracking-[-0.03em] text-[#0f172a] dark:text-white leading-tight">
+            Book a <span className="gradient-text">Session</span>
+          </h1>
+          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+            Connect with verified industry managers and senior engineers for 1:1 sessions.
+          </p>
+        </div>
+
+        {/* Expertise Filter Chips */}
+        <div className="flex gap-1.5 overflow-x-auto pb-2 -mb-2 flex-nowrap select-none">
+          {EXPERTISE.map(e => (
+            <button
+              key={e}
+              onClick={() => setFilter(e)}
+              className={cn(
+                "px-3.5 py-1.5 rounded-full text-xs font-bold border-2 transition-all shadow-sm shrink-0",
+                filter === e
+                  ? "bg-[#3b82f6] text-white border-[#3b82f6]"
+                  : "bg-white dark:bg-slate-900 text-slate-550 border-slate-150 dark:border-slate-800 hover:border-[#3b82f6]/40 hover:text-[#3b82f6] dark:text-slate-400"
+              )}
+            >
+              {e}
+            </button>
+          ))}
+        </div>
+
+        {loading ? (
+          <div className="text-slate-400 dark:text-slate-500 font-semibold py-10">Loading interviewers...</div>
+        ) : filtered.length === 0 ? (
+          <Card className="py-16 text-center border-2 border-dashed border-slate-200 dark:border-slate-800">
+            <div className="flex justify-center mb-4">
+              <div className="w-16 h-16 rounded-full bg-slate-50 dark:bg-slate-950 flex items-center justify-center border border-slate-100 dark:border-slate-850">
+                <svg width="28" height="28" fill="none" stroke="#94a3b8" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              </div>
+            </div>
+            <h3 className="font-extrabold text-slate-900 dark:text-white mb-2">No coaches available</h3>
+            <p className="text-slate-500 dark:text-slate-400 text-xs font-semibold">Verified coaches are being onboarded. Check back soon!</p>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {filtered.map(iv => {
+              const initials = iv.name?.split(' ').map(n => n.charAt(0)).join('').toUpperCase().slice(0, 2) || 'CO';
+              const coachColor = getMentorsColor(iv.name);
+              return (
+                <Card
+                  key={iv._id}
+                  hover
+                  onClick={() => openInterviewer(iv)}
+                  className="cursor-pointer flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-start gap-4 mb-4">
+                      <div
+                        className="w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0 shadow-sm animate-badge-float"
+                        style={{ background: coachColor }}
+                      >
+                        {initials}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="text-[15px] font-bold text-[#0f172a] dark:text-white truncate">
+                          {iv.name}
+                        </h3>
+                        <p className="text-[13px] text-[#475569] dark:text-slate-400 truncate">
+                          {iv.currentCompany} · {iv.expertise}
+                        </p>
+                        <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                          <Star size={12} className="text-amber-400 fill-amber-400" />
+                          <span className="text-[12px] font-semibold text-[#0f172a] dark:text-slate-200">
+                            {iv.rating ? iv.rating.toFixed(1) : '4.9'}
+                          </span>
+                          <span className="text-[12px] text-[#94a3b8] font-medium">
+                            · {iv.yearsOfExperience} Exp · {iv.openSlotCount || 0} slots
+                          </span>
+                        </div>
+                      </div>
+                      {iv.minPrice && (
+                        <span className="text-sm font-black text-[#3b82f6] flex-shrink-0">
+                          ₹{iv.minPrice}
+                        </span>
+                      )}
+                    </div>
+
+                    {iv.interviewerBio && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed mb-4 font-semibold">
+                        {iv.interviewerBio}
+                      </p>
+                    )}
+
+                    {iv.services?.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 mb-2">
+                        {iv.services.map(s => (
+                          <span key={s._id} className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-400">
+                            {s.type}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-100 dark:border-slate-800 mt-4 flex items-center justify-between text-[11px] font-semibold text-slate-450 dark:text-slate-450">
+                    <span className={cn("font-bold flex items-center gap-1", iv.isApprovedInterviewer ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>
+                      {iv.isApprovedInterviewer ? <UserCheck size={12} /> : null}
+                      {iv.isApprovedInterviewer ? 'Verified Coach' : 'Onboarding'}
+                    </span>
+                    <GradientButton size="sm" className="px-3.5 py-1.5 h-auto text-[11px] font-bold">
+                      <Video size={11} className="mr-1 inline" /> Book
+                    </GradientButton>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </motion.div>
+    );
+  }
+
+  /* Coach detail & slots booking step */
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.3 }}
+      className="space-y-6 max-w-4xl mx-auto"
+    >
+      <button
+        onClick={() => {
+          setStep('browse');
+          setSelected(null);
+        }}
+        className="flex items-center gap-1.5 text-slate-400 hover:text-slate-800 dark:hover:text-white text-xs font-bold transition-colors"
+      >
+        <ChevronLeft size={14} /> Back to Coach Board
+      </button>
+
+      <div className="grid grid-cols-12 gap-6">
+        {/* Left Side: Coach Bio + Services */}
+        <div className="col-span-12 lg:col-span-7 space-y-6">
+          <Card>
+            <div className="flex flex-col sm:flex-row gap-4 items-start">
+              <div
+                className="w-16 h-16 rounded-xl flex items-center justify-center text-2xl font-extrabold text-white flex-shrink-0 shadow-sm"
+                style={{ background: getMentorsColor(selected.name) }}
+              >
+                {selected.name?.charAt(0)?.toUpperCase()}
+              </div>
+              <div className="flex-1 min-w-0">
+                <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">{selected.name}</h2>
+                <div className="text-[#a855f7] font-semibold text-sm mt-0.5">{selected.currentCompany}</div>
+                <div className="text-slate-400 text-xs mt-1.5 font-semibold">
+                  {selected.expertise} · {selected.yearsOfExperience} Exp · {selected.city}
+                </div>
+                {selected.linkedin && (
+                  <a
+                    href={selected.linkedin.startsWith('http') ? selected.linkedin : `https://${selected.linkedin}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-xs text-[#3b82f6] font-bold mt-2 inline-block hover:underline"
+                  >
+                    LinkedIn Profile →
+                  </a>
+                )}
+              </div>
+            </div>
+            {selected.interviewerBio && (
+              <p className="text-sm text-slate-600 dark:text-slate-400 mt-4 leading-relaxed font-semibold">
+                {selected.interviewerBio}
+              </p>
+            )}
+          </Card>
+
+          {/* Services Card */}
+          <div>
+            <h3 className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider mb-2.5">Select a Service</h3>
+            {services.length === 0 ? (
+              <Card className="py-8 text-center text-xs text-slate-450 font-semibold">No services listed for this coach</Card>
+            ) : (
+              <div className="space-y-3">
+                {services.map(s => (
+                  <div
+                    key={s._id}
+                    onClick={() => setPickedService(pickedService?._id === s._id ? null : s)}
+                    className={cn(
+                      "p-4 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between gap-1.5 shadow-sm",
+                      pickedService?._id === s._id
+                        ? "border-[#3b82f6] bg-blue-500/5 dark:bg-[rgba(59,130,246,0.15)]"
+                        : "border-slate-150 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-250 dark:hover:border-slate-700"
+                    )}
+                  >
+                    <div className="flex justify-between items-start gap-2">
+                      <div>
+                        <div className={cn("font-bold text-sm", pickedService?._id === s._id ? "text-[#3b82f6] dark:text-blue-400" : "text-slate-800 dark:text-slate-200")}>
+                          {s.type}
+                        </div>
+                        <div className="text-[11px] text-slate-400 font-semibold mt-0.5 flex items-center gap-1">
+                          <Clock size={11} /> {s.duration} min
+                        </div>
+                      </div>
+                      <div className="text-lg font-black text-emerald-600 dark:text-emerald-500">₹{s.price}</div>
+                    </div>
+                    {s.description && (
+                      <p className="text-xs text-slate-500 dark:text-slate-450 mt-1 leading-relaxed font-semibold">
+                        {s.description}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Side: Available Slots */}
+        <div className="col-span-12 lg:col-span-5">
+          <h3 className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider mb-2.5">Choose Slot</h3>
+          {Object.keys(slotsByDate).length === 0 ? (
+            <Card className="py-8 text-center text-xs text-slate-450 font-semibold">No available booking slots currently</Card>
+          ) : (
+            <div className="space-y-4">
+              {Object.entries(slotsByDate).map(([date, dateSlots]) => (
+                <div key={date} className="space-y-2">
+                  <p className="text-[10px] font-bold text-slate-450 uppercase tracking-wide">
+                    {new Date(date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {dateSlots.map(sl => (
+                      <button
+                        key={sl._id}
+                        onClick={() => setPickedSlot(pickedSlot?._id === sl._id ? null : sl)}
+                        className={cn(
+                          "px-3.5 py-1.5 rounded-xl text-xs font-bold border-2 transition-all shadow-sm",
+                          pickedSlot?._id === sl._id
+                            ? "border-[#3b82f6] bg-[#eff6ff] dark:bg-[rgba(59,130,246,0.15)] text-[#3b82f6] dark:text-blue-400"
+                            : "border-slate-150 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-450 hover:border-slate-250 dark:hover:border-slate-750"
+                        )}
+                      >
+                        {sl.startTime}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Confirmation Panel */}
+      {pickedService && pickedSlot && (
+        <Card className="border-blue-200/50 dark:border-slate-800 shadow-md">
+          <div className="space-y-5">
+            <h3 className="font-extrabold text-slate-900 dark:text-white text-base">Confirm Booking</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {[
+                ['Service', pickedService.type],
+                ['Date', pickedSlot.date],
+                ['Time', pickedSlot.startTime],
+                ['Duration', `${pickedService.duration} min`],
+                ['Amount', `₹${pickedService.price}`],
+                ['Coach', selected.name]
+              ].map(([l, v]) => (
+                <div key={l} className="bg-slate-50 dark:bg-slate-900 rounded-xl p-3 border border-slate-100 dark:border-slate-800/80">
+                  <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">{l}</div>
+                  <div className="font-bold text-xs text-slate-800 dark:text-slate-200 mt-0.5 truncate">{v}</div>
+                </div>
+              ))}
+            </div>
+            
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider block">Message to interviewer (optional)</label>
+              <Textarea
+                value={notes}
+                onChange={e => setNotes(e.target.value)}
+                placeholder="What would you like to focus on during this session?"
+                className="min-h-[70px] rounded-xl text-sm border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 outline-none focus:ring-2 focus:ring-indigo-100"
+              />
+            </div>
+            
+            {user && (
+              <div className="rounded-2xl border border-slate-200/60 dark:border-slate-800/80 bg-slate-50 dark:bg-slate-950/40 p-4 space-y-3">
+                <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">Payment Prefills</div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-semibold text-slate-600 dark:text-slate-400">
+                  <div>
+                    <div className="text-slate-400 text-[10px] mb-0.5">Name</div>
+                    <div className="font-bold">{user.name || 'Student'}</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-400 text-[10px] mb-0.5">Email</div>
+                    <div className="font-bold break-all">{user.email || 'Not available'}</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-400 text-[10px] mb-0.5">Phone</div>
+                    <div className="font-bold">{user.phone || 'Add in profile for faster checkout'}</div>
+                  </div>
+                </div>
+              </div>
+            )}
+            
+            <div className="flex gap-3">
+              <button
+                onClick={() => {
+                  setPickedService(null);
+                  setPickedSlot(null);
+                }}
+                className="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-bold transition-all border border-transparent"
+              >
+                Clear
+              </button>
+              <GradientButton
+                onClick={startPayment}
+                disabled={paying}
+                className="flex-[2] h-12 shadow-lg shadow-blue-500/10 text-sm font-bold"
+              >
+                {paying ? 'Processing...' : `Pay ₹${pickedService.price} with RazorPay →`}
+              </GradientButton>
+            </div>
+            
+            <div className="flex items-center justify-center gap-1.5 text-xs text-slate-400 font-semibold pt-1">
+              <Shield size={13} className="text-blue-500 animate-pulse" />
+              Secured by RazorPay · Cards, UPI, NetBanking accepted
+            </div>
+          </div>
+        </Card>
+      )}
+    </motion.div>
+  );
+}

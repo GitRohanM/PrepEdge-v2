@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>PrepEdge Technical Diagrams - Proportional Redesign</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    body {
+      background-color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 50px;
+      padding: 40px;
+    }
+    /* Fixed proportional containers matching Word frames */
+    .diagram-container {
+      background: white;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.03);
+      position: relative;
+      overflow: hidden;
+    }
+    .diagram-header {
+      position: absolute;
+      top: 20px;
+      left: 30px;
+      z-index: 10;
+    }
+    .diagram-header h2 {
+      font-size: 20px;
+      color: #0f172a;
+      font-weight: 800;
+    }
+    .diagram-header p {
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 3px;
+    }
+
+    /* Nodes styling */
+    .node {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+      z-index: 5;
+    }
+    .node.entity {
+      background-color: #f0fdf4;
+      border: 1.5px solid #22c55e;
+      color: #14532d;
+      width: 160px;
+      height: 60px;
+    }
+    .node.process-oval {
+      background-color: #eff6ff;
+      border: 1.5px solid #3b82f6;
+      color: #1e3a8a;
+      border-radius: 40px;
+      width: 210px;
+      height: 80px;
+    }
+    .node.process-rect {
+      background-color: #eff6ff;
+      border: 1.5px solid #3b82f6;
+      color: #1e3a8a;
+      width: 170px;
+      height: 55px;
+    }
+    .node.datastore {
+      background-color: #faf5ff;
+      border: 1.5px dashed #a855f7;
+      color: #581c87;
+      width: 160px;
+      height: 55px;
+    }
+    .node.decision {
+      position: absolute;
+      width: 100px;
+      height: 100px;
+      background-color: #fffbeb;
+      border: 1.5px solid #f59e0b;
+      color: #78350f;
+      transform: rotate(45deg);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+    }
+    .node.decision .inner-text {
+      transform: rotate(-45deg);
+      font-size: 10px;
+      width: 76px;
+      text-align: center;
+      font-weight: 700;
+    }
+    .node.oval-start-end {
+      background-color: #1e293b;
+      color: white;
+      border-radius: 30px;
+      width: 100px;
+      height: 40px;
+      border: none;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+    }
+
+    /* Database schema card */
+    .db-card {
+      position: absolute;
+      width: 220px;
+      border-radius: 8px;
+      border: 1.5px solid #3b82f6;
+      background: white;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+      z-index: 5;
+    }
+    .db-header {
+      background: #3b82f6;
+      color: white;
+      font-weight: 700;
+      text-align: center;
+      padding: 6px;
+      font-size: 12px;
+      border-top-left-radius: 5px;
+      border-top-right-radius: 5px;
+    }
+    .db-row {
+      padding: 4px 8px;
+      font-size: 10.5px;
+      border-bottom: 1px solid #e2e8f0;
+      color: #334155;
+      display: flex;
+      justify-content: space-between;
+    }
+    .db-row:last-child {
+      border-bottom: none;
+    }
+    .db-row.pk {
+      background: #eff6ff;
+      font-weight: bold;
+    }
+    .db-row.fk {
+      background: #fffbeb;
+      font-weight: bold;
+    }
+
+    /* SVG Canvas */
+    .svg-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Connector labels */
+    .label {
+      position: absolute;
+      font-size: 9px;
+      background: rgba(255, 255, 255, 0.96);
+      padding: 2px 4px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      color: #475569;
+      font-weight: 500;
+      text-align: center;
+      z-index: 4;
+    }
+
+    /* Use Case Oval */
+    .use-case-oval {
+      position: absolute;
+      width: 140px;
+      height: 46px;
+      background: #f8fafc;
+      border: 1.5px solid #64748b;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9.5px;
+      font-weight: 600;
+      color: #334155;
+      text-align: center;
+      padding: 0 6px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+      z-index: 5;
+    }
+
+    /* Actor figure */
+    .actor-container {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 5;
+    }
+    .actor-stick {
+      width: 35px;
+      height: 55px;
+      position: relative;
+    }
+    .actor-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 5px;
+      text-align: center;
+      width: 100px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================
+       DIAGRAM 1: DFD LEVEL 0 (CONTEXT DIAGRAM) - Ratio 1.78 (1280x720)
+       ======================================================== -->
+  <div class="diagram-container" id="dfd-0" style="width: 1280px; height: 720px;">
+    <div class="diagram-header">
+      <h2>Data Flow Diagram (Level 0 - Context Diagram)</h2>
+      <p>System scope, database integration, and student/expert/corporate boundary lines</p>
+    </div>
+
+    <!-- Candidate Entity -->
+    <div class="node entity" style="left: 80px; top: 310px;">
+      <div>Candidate / Student</div>
+      <div style="font-size: 9px; font-weight: normal; margin-top: 1px; color: #166534;">(External Entity)</div>
+    </div>
+
+    <!-- Central Process -->
+    <div class="node process-oval" style="left: 535px; top: 300px;">
+      <div style="font-size: 15px;">PrepEdge System</div>
+      <div style="font-size: 10px; font-weight: normal; margin-top: 1px;">(System Process 0)</div>
+    </div>
+
+    <!-- Interviewer Entity -->
+    <div class="node entity" style="left: 1020px; top: 120px;">
+      <div>Expert Interviewer</div>
+      <div style="font-size: 9px; font-weight: normal; margin-top: 1px; color: #166534;">(External Entity)</div>
+    </div>
+
+    <!-- Company/Recruiter Entity -->
+    <div class="node entity" style="left: 1020px; top: 320px;">
+      <div>Company / Recruiter</div>
+      <div style="font-size: 9px; font-weight: normal; margin-top: 1px; color: #166534;">(External Entity)</div>
+    </div>
+
+    <!-- Admin Entity -->
+    <div class="node entity" style="left: 535px; top: 90px;">
+      <div>System Admin</div>
+      <div style="font-size: 9px; font-weight: normal; margin-top: 1px; color: #166534;">(External Entity)</div>
+    </div>
+
+    <!-- MongoDB Atlas Data Store -->
+    <div class="node datastore" style="left: 535px; top: 550px;">
+      <div style="font-weight: 700;">MongoDB Atlas</div>
+      <div style="font-size: 9px; font-weight: normal; color: #6b21a8;">(Data Store)</div>
+    </div>
+
+    <!-- SVG Connections -->
+    <svg class="svg-canvas">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569" />
+        </marker>
+      </defs>
+
+      <!-- Candidate <-> System -->
+      <path d="M 240 330 Q 380 300 535 325" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)" />
+      <path d="M 535 355 Q 380 380 240 350" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)" />
+
+      <!-- Interviewer <-> System -->
+      <path d="M 1020 150 Q 880 160 745 310" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)" />
+      <path d="M 745 330 Q 880 215 1020 170" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)" />
+
+      <!-- Company <-> System -->
+      <path d="M 1020 340 L 745 340" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)" />
+      <path d="M 745 360 L 1020 360" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)" />
+
+      <!-- Admin <-> System -->
+      <path d="M 605 150 L 605 300" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)" />
+      <path d="M 635 300 L 635 150" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)" />
+
+      <!-- System <-> Database -->
+      <path d="M 605 380 L 605 550" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)" />
+      <path d="M 635 550 L 635 380" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)" />
+    </svg>
+
+    <!-- Connector Labels -->
+    <div class="label" style="left: 280px; top: 290px;">Credentials, Voice/Text Answers, Resume PDF, Razorpay Checkout</div>
+    <div class="label" style="left: 290px; top: 360px;">AI Grading Reports, ATS Evaluation Scores, Booking Alerts</div>
+
+    <div class="label" style="left: 855px; top: 175px;">Pricing & Active Slots Configuration</div>
+    <div class="label" style="left: 840px; top: 245px;">Candidate Booking Confirmations</div>
+
+    <div class="label" style="left: 810px; top: 320px;">Recruiter Job Board Listings</div>
+    <div class="label" style="left: 820px; top: 365px;">Candidate ATS Resume Screening Data</div>
+
+    <div class="label" style="left: 505px; top: 220px;">Review/Approve</div>
+    <div class="label" style="left: 645px; top: 220px;">System Metrics Logs</div>
+
+    <div class="label" style="left: 490px; top: 460px;">Write Bookings, Users, Sessions</div>
+    <div class="label" style="left: 645px; top: 460px;">Retrieve schema data</div>
+  </div>
+
+
+  <!-- ========================================================
+       DIAGRAM 2: DFD LEVEL 1 (PROCESS FLOW) - Ratio 1.78 (1280x720)
+       ======================================================== -->
+  <div class="diagram-container" id="dfd-1" style="width: 1280px; height: 720px;">
+    <div class="diagram-header">
+      <h2>Data Flow Diagram (Level 1 - Internal Processes)</h2>
+      <p>Modular process flows and Mongoose database model updates</p>
+    </div>
+
+    <!-- External Entities -->
+    <div class="node entity" style="left: 40px; top: 80px;">Candidate / Student</div>
+    <div class="node entity" style="left: 360px; top: 80px;">Expert Interviewer</div>
+    <div class="node entity" style="left: 680px; top: 80px;">Company / Recruiter</div>
+    <div class="node entity" style="left: 980px; top: 80px;">System Admin</div>
+
+    <!-- Processes (P1 - P8) -->
+    <div class="node process-rect" style="left: 40px; top: 200px;">P1: Auth & JWT Onboarding</div>
+    <div class="node process-rect" style="left: 320px; top: 200px;">P2: ATS Resume Analysis</div>
+    <div class="node process-rect" style="left: 600px; top: 200px;">P3: AI Simulator & LLaMA Round</div>
+    <div class="node process-rect" style="left: 880px; top: 200px;">P4: Expert Slots Scheduling</div>
+
+    <div class="node process-rect" style="left: 40px; top: 420px;">P5: Razorpay Payment & Booking</div>
+    <div class="node process-rect" style="left: 320px; top: 420px;">P6: Recruiter Job Posting Board</div>
+    <div class="node process-rect" style="left: 600px; top: 420px;">P7: Candidate ATS Screening</div>
+    <div class="node process-rect" style="left: 880px; top: 420px;">P8: Admin Verification & Approvals</div>
+
+    <!-- Data Collections -->
+    <div class="node datastore" style="left: 100px; top: 620px;">D1: users collection</div>
+    <div class="node datastore" style="left: 360px; top: 620px;">D2: sessions collection</div>
+    <div class="node datastore" style="left: 620px; top: 620px;">D3: bookings collection</div>
+    <div class="node datastore" style="left: 880px; top: 620px;">D4: jobs & apps collection</div>
+
+    <!-- SVG overlay connections -->
+    <svg class="svg-canvas">
+      <!-- Actor connects to P1 -->
+      <line x1="120" y1="145" x2="120" y2="200" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <!-- Candidate to P2, P3, P5 -->
+      <path d="M 120 145 Q 240 180 320 210" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <path d="M 120 145 Q 10 300 100 420" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+
+      <!-- Interviewer to P4 -->
+      <line x1="440" y1="145" x2="920" y2="200" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+
+      <!-- Recruiter to P6, P7 -->
+      <path d="M 760 145 L 430 420" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <path d="M 760 145 L 700 420" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+
+      <!-- Admin to P8 -->
+      <line x1="1060" y1="145" x2="970" y2="420" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+
+      <!-- Database Writes -->
+      <line x1="130" y1="255" x2="150" y2="620" stroke="#a855f7" stroke-width="1.5" stroke-dasharray="3,3" marker-end="url(#arrow)" />
+      <line x1="410" y1="255" x2="430" y2="620" stroke="#a855f7" stroke-width="1.5" stroke-dasharray="3,3" marker-end="url(#arrow)" />
+      <line x1="130" y1="475" x2="630" y2="620" stroke="#a855f7" stroke-width="1.5" stroke-dasharray="3,3" marker-end="url(#arrow)" />
+      <line x1="410" y1="475" x2="880" y2="620" stroke="#a855f7" stroke-width="1.5" stroke-dasharray="3,3" marker-end="url(#arrow)" />
+    </svg>
+
+    <!-- Connector labels -->
+    <div class="label" style="left: 65px; top: 165px;">Auth details</div>
+    <div class="label" style="left: 215px; top: 175px;">Resume PDFs</div>
+    <div class="label" style="left: 770px; top: 165px;">Define slots</div>
+    <div class="label" style="left: 560px; top: 315px;">Book slots</div>
+    <div class="label" style="left: 710px; top: 315px;">List jobs</div>
+    <div class="label" style="left: 1025px; top: 290px;">Interviews</div>
+  </div>
+
+
+  <!-- ========================================================
+       DIAGRAM 3: ER DIAGRAM - Ratio 1.78 (1280x720)
+       ======================================================== -->
+  <div class="diagram-container" id="er-diagram" style="width: 1280px; height: 720px;">
+    <div class="diagram-header">
+      <h2>Entity-Relationship (ER) Diagram - Multi-Role Schemas</h2>
+      <p>PrepEdge database collection links across Users, Sessions, Bookings, and Jobs</p>
+    </div>
+
+    <!-- USERS COLLECTION -->
+    <div class="db-card" style="left: 40px; top: 160px;">
+      <div class="db-header">USERS COLLECTION</div>
+      <div class="db-row pk">_id <span style="color: #64748b;">(ObjectId PK)</span></div>
+      <div class="db-row">name <span style="color: #64748b;">(String)</span></div>
+      <div class="db-row">email <span style="color: #64748b;">(String UNIQUE)</span></div>
+      <div class="db-row">password <span style="color: #64748b;">(String)</span></div>
+      <div class="db-row" style="font-weight: bold; background: #faf5ff;">accountType <span style="color: #64748b;">('student'/'interviewer'/'company')</span></div>
+      <div class="db-row">plan <span style="color: #64748b;">(String)</span></div>
+      <div class="db-row">usage <span style="color: #64748b;">(Object)</span></div>
+      <div class="db-row">stats <span style="color: #64748b;">(Object)</span></div>
+      <div class="db-row">createdAt <span style="color: #64748b;">(Date)</span></div>
+    </div>
+
+    <!-- SESSIONS CONNECTION -->
+    <div class="db-card" style="left: 350px; top: 160px;">
+      <div class="db-header">SESSIONS COLLECTION</div>
+      <div class="db-row pk">_id <span style="color: #64748b;">(ObjectId PK)</span></div>
+      <div class="db-row fk">user <span style="color: #64748b;">(ObjectId FK -> USERS)</span></div>
+      <div class="db-row">role <span style="color: #64748b;">(String)</span></div>
+      <div class="db-row">difficulty <span style="color: #64748b;">(String)</span></div>
+      <div class="db-row">status <span style="color: #64748b;">(String)</span></div>
+      <div class="db-row">answers <span style="color: #64748b;">(Array)</span></div>
+      <div class="db-row">summary <span style="color: #64748b;">(Object)</span></div>
+      <div class="db-row">completedAt <span style="color: #64748b;">(Date)</span></div>
+    </div>
+
+    <!-- BOOKINGS CONNECTION -->
+    <div class="db-card" style="left: 640px; top: 160px;">
+      <div class="db-header">BOOKINGS COLLECTION</div>
+      <div class="db-row pk">_id <span style="color: #64748b;">(ObjectId PK)</span></div>
+      <div class="db-row fk">student <span style="color: #64748b;">(ObjectId FK -> USERS)</span></div>
+      <div class="db-row fk">interviewer <span style="color: #64748b;">(ObjectId FK -> USERS)</span></div>
+      <div class="db-row fk">service <span style="color: #64748b;">(ObjectId FK)</span></div>
+      <div class="db-row fk">slot <span style="color: #64748b;">(ObjectId FK)</span></div>
+      <div class="db-row">date <span style="color: #64748b;">(String)</span></div>
+      <div class="db-row">amount <span style="color: #64748b;">(Number)</span></div>
+      <div class="db-row">status <span style="color: #64748b;">(String)</span></div>
+    </div>
+
+    <!-- JOBLISTINGS CONNECTION -->
+    <div class="db-card" style="left: 930px; top: 160px;">
+      <div class="db-header">JOBLISTINGS COLLECTION</div>
+      <div class="db-row pk">_id <span style="color: #64748b;">(ObjectId PK)</span></div>
+      <div class="db-row fk">company <span style="color: #64748b;">(ObjectId FK -> USERS)</span></div>
+      <div class="db-row">companyName <span style="color: #64748b;">(String)</span></div>
+      <div class="db-row">title <span style="color: #64748b;">(String)</span></div>
+      <div class="db-row">location <span style="color: #64748b;">(String)</span></div>
+      <div class="db-row">type <span style="color: #64748b;">(String ENUM)</span></div>
+      <div class="db-row">skills <span style="color: #64748b;">(String)</span></div>
+      <div class="db-row">salary <span style="color: #64748b;">(String)</span></div>
+      <div class="db-row">isActive <span style="color: #64748b;">(Boolean)</span></div>
+    </div>
+
+    <!-- Connectors -->
+    <svg class="svg-canvas">
+      <!-- user submits session -->
+      <line x1="260" y1="240" x2="350" y2="240" stroke="#0284c7" stroke-width="1.8" />
+      <polygon points="295,240 305,233 315,240 305,247" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5" />
+
+      <!-- user schedules bookings -->
+      <path d="M 260 340 Q 450 440 640 340" fill="none" stroke="#0284c7" stroke-width="1.8" />
+      
+      <!-- company posts job listings -->
+      <path d="M 260 370 Q 600 540 930 370" fill="none" stroke="#0284c7" stroke-width="1.8" />
+    </svg>
+
+    <div class="label" style="left: 265px; top: 215px;">1</div>
+    <div class="label" style="left: 335px; top: 215px;">N</div>
+    <div class="label" style="left: 270px; top: 340px;">1</div>
+    <div class="label" style="left: 625px; top: 340px;">N</div>
+    <div class="label" style="left: 270px; top: 390px;">1</div>
+    <div class="label" style="left: 915px; top: 390px;">N</div>
+  </div>
+
+
+  <!-- ========================================================
+       DIAGRAM 4: FLOWCHART 1 (AUTH & ONBOARDING) - Ratio 0.86 (720x830)
+       ======================================================== -->
+  <div class="diagram-container" id="flowchart-1" style="width: 720px; height: 830px;">
+    <div class="diagram-header">
+      <h2>Flowchart: Authentication & Role-Based Dashboard Routing</h2>
+      <p>Account creation flow redirecting Candidates, Expert Hosts, and Corporate Company accounts</p>
+    </div>
+
+    <!-- Nodes -->
+    <div class="node oval-start-end" style="left: 305px; top: 60px;">START</div>
+    <div class="node process-rect" style="left: 270px; top: 120px;">User visits PrepEdge</div>
+    <div class="node decision" style="left: 305px; top: 195px;">
+      <div class="inner-text">New User?</div>
+    </div>
+
+    <!-- Signup flow -->
+    <div class="node process-rect" style="left: 60px; top: 232px; width: 160px;">Open Signup Page</div>
+    <div class="node process-rect" style="left: 60px; top: 310px; width: 160px; height: 50px;">Select Signup Role:<br>Student / Host / Company</div>
+    <div class="node process-rect" style="left: 60px; top: 390px; width: 160px;">Hash Password & Save</div>
+    <div class="node process-rect" style="left: 60px; top: 470px; width: 160px;">Redirect to Login Page</div>
+
+    <!-- Login flow -->
+    <div class="node process-rect" style="left: 500px; top: 232px; width: 160px;">Open Login Page</div>
+    <div class="node process-rect" style="left: 500px; top: 310px; width: 160px;">Enter Email & Password</div>
+    <div class="node process-rect" style="left: 500px; top: 390px; width: 160px;">NextAuth JWT validation</div>
+
+    <!-- Role Router -->
+    <div class="node decision" style="left: 305px; top: 440px;">
+      <div class="inner-text">Identify Role?</div>
+    </div>
+
+    <!-- Dashboard Redirection Portals -->
+    <div class="node process-rect" style="left: 40px; top: 600px; width: 140px; border-color: #10b981; background-color: #ecfdf5; font-size: 11px;">Student Dashboard (Mock Rounds & ATS)</div>
+    <div class="node process-rect" style="left: 200px; top: 600px; width: 140px; border-color: #f59e0b; background-color: #fffbeb; font-size: 11px;">Interviewer Dashboard (Setup services/slots)</div>
+    <div class="node process-rect" style="left: 360px; top: 600px; width: 140px; border-color: #ec4899; background-color: #fdf2f8; font-size: 11px;">Company Dashboard (Post job board listings)</div>
+    <div class="node process-rect" style="left: 520px; top: 600px; width: 140px; border-color: #6366f1; background-color: #eef2ff; font-size: 11px;">Admin Dashboard (Approve experts & metrics)</div>
+
+    <!-- End -->
+    <div class="node oval-start-end" style="left: 305px; top: 730px;">END</div>
+
+    <!-- SVG lines -->
+    <svg class="svg-canvas">
+      <line x1="355" y1="100" x2="355" y2="120" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <line x1="355" y1="175" x2="355" y2="195" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+
+      <!-- decision lines -->
+      <path d="M 305 245 L 220 245" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <path d="M 405 245 L 500 245" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+
+      <!-- Register Flow downwards -->
+      <line x1="140" y1="287" x2="140" y2="310" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <line x1="140" y1="360" x2="140" y2="390" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <line x1="140" y1="445" x2="140" y2="470" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <path d="M 140 525 L 140 545 L 500 337" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+
+      <!-- Login Flow downwards -->
+      <line x1="580" y1="287" x2="580" y2="310" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <line x1="580" y1="365" x2="580" y2="390" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <path d="M 580 445 L 405 490" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+
+      <!-- Router branching to dashboards -->
+      <path d="M 305 490 L 110 490 L 110 600" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <path d="M 305 505 L 270 505 L 270 600" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <path d="M 405 505 L 430 505 L 430 600" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <path d="M 405 490 L 590 490 L 590 600" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+
+      <!-- Re-assembling to END -->
+      <path d="M 110 655 L 110 680 L 305 750" fill="none" stroke="#16a34a" stroke-width="1.5" marker-end="url(#arrow)" />
+      <path d="M 270 655 L 270 680 L 305 750" fill="none" stroke="#16a34a" stroke-width="1.5" marker-end="url(#arrow)" />
+      <path d="M 430 655 L 430 680 L 355 750" fill="none" stroke="#16a34a" stroke-width="1.5" marker-end="url(#arrow)" />
+      <path d="M 590 655 L 590 680 L 355 750" fill="none" stroke="#16a34a" stroke-width="1.5" marker-end="url(#arrow)" />
+    </svg>
+
+    <div class="label" style="left: 245px; top: 225px;">YES</div>
+    <div class="label" style="left: 450px; top: 225px;">NO</div>
+    <div class="label" style="left: 65px; top: 535px; font-size: 8px;">student</div>
+    <div class="label" style="left: 210px; top: 535px; font-size: 8px;">interviewer</div>
+    <div class="label" style="left: 380px; top: 535px; font-size: 8px;">company</div>
+    <div class="label" style="left: 545px; top: 535px; font-size: 8px;">admin</div>
+  </div>
+
+
+  <!-- ========================================================
+       DIAGRAM 5: FLOWCHART 2 (INTERVIEW & EVALUATION) - Ratio 0.76 (720x950)
+       ======================================================== -->
+  <div class="diagram-container" id="flowchart-2" style="width: 720px; height: 950px;">
+    <div class="diagram-header">
+      <h2>Flowchart: AI Mock Round Interview & Assessment Loop</h2>
+      <p>Structured voice/text processing, evaluation API, and LangChain LLaMA scoring</p>
+    </div>
+
+    <!-- Nodes -->
+    <div class="node oval-start-end" style="left: 305px; top: 60px;">START</div>
+    <div class="node process-rect" style="left: 245px; top: 130px; width: 230px; height: 50px;">Candidate configures Mock Round settings</div>
+    <div class="node process-rect" style="left: 245px; top: 215px; width: 230px; height: 50px;">System fetches DB questions or LLaMA prompts</div>
+    <div class="node process-rect" style="left: 265px; top: 300px; width: 190px; height: 45px;">Initialise session and start timer</div>
+    
+    <!-- Loop components -->
+    <div class="node process-rect" style="left: 265px; top: 375px; width: 190px; height: 45px;">Render dynamic question on UI</div>
+    <div class="node process-rect" style="left: 245px; top: 450px; width: 230px; height: 45px;">Candidate inputs typed/voice answer</div>
+    <div class="node process-rect" style="left: 245px; top: 525px; width: 230px; height: 45px;">Send POST request to /api/sessions/evaluate</div>
+    
+    <!-- Purple AI box -->
+    <div class="node process-rect" style="left: 230px; top: 600px; width: 260px; height: 55px; border-color: #a855f7; background-color: #faf5ff;">LangChain & Groq score answer across clarity, depth, sentiment, and application</div>
+    
+    <div class="node process-rect" style="left: 245px; top: 690px; width: 230px; height: 45px;">Save evaluation data to sessions collection</div>
+
+    <!-- Loop Decision -->
+    <div class="node decision" style="left: 540px; top: 410px; width: 120px; height: 120px;">
+      <div class="inner-text">More Questions left?</div>
+    </div>
+
+    <!-- Compute results -->
+    <div class="node process-rect" style="left: 505px; top: 682px; width: 190px; height: 60px;">Compute overall stats, grade & update user analytics</div>
+    <div class="node oval-start-end" style="left: 545px; top: 780px;">END</div>
+
+    <!-- SVGs connections -->
+    <svg class="svg-canvas">
+      <line x1="360" y1="100" x2="360" y2="130" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <line x1="360" y1="180" x2="360" y2="215" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <line x1="360" y1="265" x2="360" y2="300" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <line x1="360" y1="345" x2="360" y2="375" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <line x1="360" y1="420" x2="360" y2="450" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <line x1="360" y1="495" x2="360" y2="525" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <line x1="360" y1="570" x2="360" y2="600" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <line x1="360" y1="655" x2="360" y2="690" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+
+      <!-- Route to decision -->
+      <path d="M 475 712 L 600 712 L 600 530" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+
+      <!-- Loop decision: YES -->
+      <path d="M 600 410 L 600 355 L 360 355 L 360 375" fill="none" stroke="#16a34a" stroke-width="1.5" marker-end="url(#arrow)" />
+
+      <!-- Loop decision: NO -->
+      <line x1="600" y1="530" x2="600" y2="682" stroke="#b91c1c" stroke-width="1.5" marker-end="url(#arrow)" />
+      <line x1="600" y1="742" x2="600" y2="780" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+    </svg>
+
+    <div class="label" style="left: 440px; top: 330px;">YES (next question)</div>
+    <div class="label" style="left: 610px; top: 580px;">NO</div>
+  </div>
+
+
+  <!-- ========================================================
+       DIAGRAM 6: USE CASE DIAGRAM - Ratio 1.47 (1100x750)
+       ======================================================== -->
+  <div class="diagram-container" id="use-case-diagram" style="width: 1100px; height: 750px;">
+    <div class="diagram-header">
+      <h2>UML Use Case Diagram</h2>
+      <p>Candidate, Expert Interviewer, and Recruiter boundaries in the platform</p>
+    </div>
+
+    <!-- Candidate Actor (Left) -->
+    <div class="actor-container" style="left: 60px; top: 300px;">
+      <div class="actor-stick">
+        <!-- SVG stick man -->
+        <svg viewBox="0 0 100 100" width="35" height="55">
+          <circle cx="50" cy="20" r="15" fill="none" stroke="#0f172a" stroke-width="6" />
+          <line x1="50" y1="35" x2="50" y2="70" stroke="#0f172a" stroke-width="6" />
+          <line x1="20" y1="50" x2="80" y2="50" stroke="#0f172a" stroke-width="6" />
+          <line x1="50" y1="70" x2="25" y2="95" stroke="#0f172a" stroke-width="6" />
+          <line x1="50" y1="70" x2="75" y2="95" stroke="#0f172a" stroke-width="6" />
+        </svg>
+      </div>
+      <div class="actor-label">Candidate / Student</div>
+    </div>
+
+    <!-- System Boundary Border -->
+    <div style="position: absolute; left: 200px; top: 100px; width: 700px; height: 580px; border: 2px solid #cbd5e1; border-radius: 8px; z-index: 2; background-color: #fafbfc;">
+      <div style="position: absolute; right: 20px; top: 15px; font-size: 12px; font-weight: 700; color: #94a3b8; letter-spacing: 0.5px;">PREPEDGE SYSTEM</div>
+    </div>
+
+    <!-- Use Cases inside boundary -->
+    <div class="use-case-oval" style="left: 240px; top: 130px;">UC1: Register & Log In</div>
+    <div class="use-case-oval" style="left: 240px; top: 210px;">UC2: Upload ATS Resume</div>
+    <div class="use-case-oval" style="left: 240px; top: 290px;">UC3: Mock Interview Setup</div>
+    <div class="use-case-oval" style="left: 240px; top: 370px;">UC4: Text/Voice Practice</div>
+    <div class="use-case-oval" style="left: 240px; top: 450px;">UC5: Browse Job Board & Apply</div>
+
+    <div class="use-case-oval" style="left: 480px; top: 520px;">UC6: Book Live Expert Session</div>
+    <div class="use-case-oval" style="left: 480px; top: 600px;">UC7: Process Razorpay Payment</div>
+
+    <div class="use-case-oval" style="left: 730px; top: 130px;">UC8: Setup Slots & Pricing</div>
+    <div class="use-case-oval" style="left: 730px; top: 230px;">UC9: Manage Expert Bookings</div>
+    <div class="use-case-oval" style="left: 730px; top: 330px;">UC10: Post jobs & view candidates</div>
+    <div class="use-case-oval" style="left: 730px; top: 430px;">UC11: Approve Interviewers</div>
+
+    <!-- Interviewer Actor (Right Top) -->
+    <div class="actor-container" style="left: 980px; top: 180px;">
+      <div class="actor-stick">
+        <svg viewBox="0 0 100 100" width="30" height="50">
+          <circle cx="50" cy="20" r="15" fill="none" stroke="#0f172a" stroke-width="6" />
+          <line x1="50" y1="35" x2="50" y2="70" stroke="#0f172a" stroke-width="6" />
+          <line x1="20" y1="50" x2="80" y2="50" stroke="#0f172a" stroke-width="6" />
+          <line x1="50" y1="70" x2="25" y2="95" stroke="#0f172a" stroke-width="6" />
+          <line x1="50" y1="70" x2="75" y2="95" stroke="#0f172a" stroke-width="6" />
+        </svg>
+      </div>
+      <div class="actor-label" style="font-size: 10px;">Expert Interviewer</div>
+    </div>
+
+    <!-- Company Recruiter Actor (Right Bottom) -->
+    <div class="actor-container" style="left: 980px; top: 380px;">
+      <div class="actor-stick">
+        <svg viewBox="0 0 100 100" width="30" height="50">
+          <circle cx="50" cy="20" r="15" fill="none" stroke="#0f172a" stroke-width="6" />
+          <line x1="50" y1="35" x2="50" y2="70" stroke="#0f172a" stroke-width="6" />
+          <line x1="20" y1="50" x2="80" y2="50" stroke="#0f172a" stroke-width="6" />
+          <line x1="50" y1="70" x2="25" y2="95" stroke="#0f172a" stroke-width="6" />
+          <line x1="50" y1="70" x2="75" y2="95" stroke="#0f172a" stroke-width="6" />
+        </svg>
+      </div>
+      <div class="actor-label" style="font-size: 10px;">Company / Recruiter</div>
+    </div>
+
+    <!-- Admin Actor (Top Left Outside) -->
+    <div class="actor-container" style="left: 60px; top: 120px;">
+      <div class="actor-label" style="font-size: 10px;">System Admin</div>
+    </div>
+
+    <!-- Connectors -->
+    <svg class="svg-canvas">
+      <!-- Candidate Links -->
+      <line x1="160" y1="340" x2="240" y2="155" stroke="#475569" stroke-width="1.2" />
+      <line x1="160" y1="340" x2="240" y2="235" stroke="#475569" stroke-width="1.2" />
+      <line x1="160" y1="340" x2="240" y2="315" stroke="#475569" stroke-width="1.2" />
+      <line x1="160" y1="340" x2="240" y2="395" stroke="#475569" stroke-width="1.2" />
+      <line x1="160" y1="340" x2="240" y2="475" stroke="#475569" stroke-width="1.2" />
+      <line x1="160" y1="340" x2="480" y2="545" stroke="#475569" stroke-width="1.2" />
+      <line x1="160" y1="340" x2="480" y2="625" stroke="#475569" stroke-width="1.2" />
+
+      <!-- Interviewer Links -->
+      <line x1="980" y1="210" x2="880" y2="155" stroke="#475569" stroke-width="1.2" />
+      <line x1="980" y1="210" x2="880" y2="255" stroke="#475569" stroke-width="1.2" />
+      <line x1="980" y1="210" x2="620" y2="545" stroke="#475569" stroke-width="1.2" />
+
+      <!-- Recruiter Links -->
+      <line x1="980" y1="410" x2="880" y2="355" stroke="#475569" stroke-width="1.2" />
+
+      <!-- Admin Links -->
+      <line x1="110" y1="140" x2="730" y2="455" stroke="#475569" stroke-width="1.2" />
+    </svg>
+  </div>
+
+</body>
+</html>

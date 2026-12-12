@@ -1,0 +1,28 @@
+'use client';
+import { SessionProvider } from 'next-auth/react';
+import { Toaster } from 'react-hot-toast';
+
+export default function Providers({ children }) {
+  return (
+    <SessionProvider>
+      {children}
+      <Toaster
+        position="top-right"
+        toastOptions={{
+          duration: 4000,
+          style: {
+            borderRadius: '12px',
+            background: '#0f172a',
+            color: '#f8fafc',
+            fontSize: '13px',
+            fontWeight: 500,
+            padding: '12px 16px',
+            boxShadow: '0 10px 30px rgba(15, 23, 42, 0.25)',
+          },
+          success: { iconTheme: { primary: '#10b981', secondary: '#0f172a' } },
+          error: { iconTheme: { primary: '#ef4444', secondary: '#0f172a' } },
+        }}
+      />
+    </SessionProvider>
+  );
+}

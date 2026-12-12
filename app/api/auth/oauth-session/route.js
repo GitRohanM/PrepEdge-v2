@@ -1,0 +1,66 @@
+import { NextResponse } from 'next/server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth-options';
+import { connectDB } from '@/lib/db';
+import { User } from '@/lib/models';
+import { setAuthCookies } from '@/lib/auth';
+import { logError, logWarn } from '@/lib/logger';
+
+export async function POST() {
+  try {
+    const session = await getServerSession(authOptions);
+
+    if (!session?.user?.email) {
+      return NextResponse.json({ success: false, message: 'No active OAuth session' }, { status: 401 });
+    }
+
+    await connectDB();
+
+    let user = null;
+    if (session.user.mongoId) {
+      user = await User.findById(session.user.mongoId);
+    }
+    if (!user && session.user.email) {
+      user = await User.findOne({ email: session.user.email });
+    }
+
+    if (!user) {
+      return NextResponse.json({ success: false, message: 'User not found in database' }, { status: 404 });
+    }
+
+    // Reject deactivated accounts — do NOT silently re-activate
+    if (user.isActive === false) {
+      logWarn('auth.oauth_session_blocked_inactive', { email: user.email });
+      return NextResponse.json(
+        { success: false, message: 'Account has been disabled. Contact support.' },
+        { status: 403 }
+      );
+    }
+
+    // OAuth providers verify email ownership; mark verified if not already
+    if (!user.isVerified) {
+      user.isVerified = true;
+    }
+    user.lastLogin = new Date();
+    await user.save({ validateBeforeSave: false });
+
+    const response = NextResponse.json({
+      success: true,
+      user: {
+        id:          user._id,
+        name:        user.name,
+        email:       user.email,
+        role:        user.role,
+        accountType: user.accountType,
+        isAdmin:     user.isAdmin,
+        stats:       user.stats,
+      },
+    });
+
+    setAuthCookies(response, user._id);
+    return response;
+  } catch (err) {
+    logError('auth.oauth_session_error', { message: err.message });
+    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+  }
+}

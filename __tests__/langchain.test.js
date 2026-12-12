@@ -1,0 +1,90 @@
+/**
+ * Tests focus on the *coach memory persistence* boundary — i.e. the bug that
+ * was fixed: getCoachMemory must always read from MongoDB (no in-memory cache)
+ * and clearCoachMemory must wipe the MongoDB record.
+ *
+ * The actual LangChain chains are not exercised here because they require a
+ * live Groq API key — they are tested via integration when GROQ_API_KEY is set.
+ */
+
+const findOneMock      = jest.fn();
+const findOneAndUpdate = jest.fn();
+const deleteOneMock    = jest.fn();
+
+jest.mock('@/lib/models', () => ({
+  CoachMemory: {
+    findOne:           (...args) => ({ lean: () => findOneMock(...args) }),
+    findOneAndUpdate:  (...args) => findOneAndUpdate(...args),
+    deleteOne:         (...args) => deleteOneMock(...args),
+  },
+}));
+
+jest.mock('@/lib/logger', () => ({
+  logError: jest.fn(),
+}));
+
+// ChatGroq + langchain core modules talk to OpenAI-style HTTP endpoints on
+// instantiation in some versions; mock them out so importing services/langchain
+// doesn't try to reach the network.
+jest.mock('@langchain/groq', () => ({
+  ChatGroq: jest.fn().mockImplementation(() => ({})),
+}));
+jest.mock('@langchain/core/prompts', () => ({
+  ChatPromptTemplate: { fromMessages: jest.fn(), fromTemplate: jest.fn() },
+}));
+jest.mock('@langchain/core/output_parsers', () => ({
+  StructuredOutputParser: { fromZodSchema: jest.fn(() => ({ getFormatInstructions: () => '' })) },
+  StringOutputParser: jest.fn(),
+}));
+jest.mock('@langchain/core/runnables', () => ({
+  RunnableSequence: { from: jest.fn() },
+  RunnablePassthrough: { assign: jest.fn() },
+}));
+jest.mock('@langchain/core/messages', () => ({
+  HumanMessage:  jest.fn(),
+  SystemMessage: jest.fn(),
+}));
+
+const { getCoachMemory, clearCoachMemory } = require('@/services/langchain');
+
+describe('coach memory persistence', () => {
+  beforeEach(() => {
+    findOneMock.mockReset();
+    findOneAndUpdate.mockReset();
+    deleteOneMock.mockReset();
+  });
+
+  it('returns a memory hydrated from the DB', async () => {
+    findOneMock.mockResolvedValue({
+      summary:  'previous summary',
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+
+    const mem = await getCoachMemory('user-1');
+    expect(mem.summary).toBe('previous summary');
+    expect(mem.messages).toHaveLength(1);
+  });
+
+  it('returns an empty memory when the DB has nothing for this user', async () => {
+    findOneMock.mockResolvedValue(null);
+    const mem = await getCoachMemory('user-2');
+    expect(mem.summary).toBe('');
+    expect(mem.messages).toEqual([]);
+  });
+
+  it('does NOT cache memory in process — every call hits the DB', async () => {
+    findOneMock.mockResolvedValue(null);
+    await getCoachMemory('cache-test');
+    await getCoachMemory('cache-test');
+    await getCoachMemory('cache-test');
+    // The previous (buggy) implementation cached in a Map and would only call
+    // findOne once per process. The fix must call it every time.
+    expect(findOneMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('clearCoachMemory removes the persisted record', async () => {
+    deleteOneMock.mockResolvedValue({ deletedCount: 1 });
+    await clearCoachMemory('user-1');
+    expect(deleteOneMock).toHaveBeenCalledWith({ user: 'user-1' });
+  });
+});

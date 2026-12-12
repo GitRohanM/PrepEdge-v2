@@ -1,0 +1,95 @@
+import { NextResponse } from 'next/server';
+import { connectDB } from '@/lib/db';
+import { Notification } from '@/lib/models';
+import { requireAuth } from '@/lib/middleware';
+import { safeJson } from '@/lib/api';
+
+// GET — fetch user's notifications
+export async function GET(request) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+  await connectDB();
+
+  const url = new URL(request.url);
+  const limit = Math.min(parseInt(url.searchParams.get('limit') || '20'), 50);
+  const unreadOnly = url.searchParams.get('unread') === 'true';
+
+  const query = { user: auth.userId };
+  if (unreadOnly) query.isRead = false;
+
+  const notifications = await Notification.find(query)
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .lean();
+
+  return NextResponse.json({ success: true, notifications });
+}
+
+// POST — create a notification (internal use)
+export async function POST(request) {
+  const auth = await requireAuth(request, { adminOnly: true });
+  if (auth.error) return auth.error;
+  await connectDB();
+
+  const body = await safeJson(request);
+  if (!body) return NextResponse.json({ success: false, message: 'Invalid request body' }, { status: 400 });
+
+  const { userId, type, title, message, data, actionUrl } = body;
+  if (!userId || !type || !title || !message) {
+    return NextResponse.json({ success: false, message: 'userId, type, title, and message are required' }, { status: 400 });
+  }
+
+  const notification = await Notification.create({
+    user: userId,
+    type,
+    title,
+    message,
+    data: data || {},
+    actionUrl: actionUrl || '',
+  });
+
+  return NextResponse.json({ success: true, notification }, { status: 201 });
+}
+
+// PUT — mark notifications as read
+export async function PUT(request) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+  await connectDB();
+
+  const body = await safeJson(request);
+  const { notificationIds, markAllRead } = body;
+
+  if (markAllRead) {
+    await Notification.updateMany(
+      { user: auth.userId, isRead: false },
+      { isRead: true }
+    );
+  } else if (notificationIds?.length) {
+    await Notification.updateMany(
+      { _id: { $in: notificationIds }, user: auth.userId },
+      { isRead: true }
+    );
+  } else {
+    return NextResponse.json({ success: false, message: 'Specify notificationIds or markAllRead=true' }, { status: 400 });
+  }
+
+  return NextResponse.json({ success: true });
+}
+
+// DELETE — delete a notification
+export async function DELETE(request) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+  await connectDB();
+
+  const body = await safeJson(request);
+  const { notificationId } = body;
+
+  if (!notificationId) {
+    return NextResponse.json({ success: false, message: 'notificationId is required' }, { status: 400 });
+  }
+
+  await Notification.findOneAndDelete({ _id: notificationId, user: auth.userId });
+  return NextResponse.json({ success: true });
+}
