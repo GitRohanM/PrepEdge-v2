@@ -30,19 +30,28 @@ import { logError }                           from '@/lib/logger';
 // ─────────────────────────────────────────────────────────────────
 // MODELS  (ChatGroq — real LangChain class)
 // ─────────────────────────────────────────────────────────────────
-const fastModel = new ChatGroq({
-  apiKey:      process.env.GROQ_API_KEY,
-  model:       'llama-3.3-70b-versatile',
-  temperature: 0.7,
-  maxTokens:   1200,
-});
+// Next.js imports route dependencies during build, including for logout.
+// Create each client only when a runtime AI operation needs it.
+let fastModel;
+let smartModel;
 
-const smartModel = new ChatGroq({
-  apiKey:      process.env.GROQ_API_KEY,
-  model:       'llama-3.3-70b-versatile',
-  temperature: 0.3,
-  maxTokens:   3500,
-});
+function getFastModel() {
+  return (fastModel ??= new ChatGroq({
+    apiKey:      process.env.GROQ_API_KEY,
+    model:       'llama-3.3-70b-versatile',
+    temperature: 0.7,
+    maxTokens:   1200,
+  }));
+}
+
+function getSmartModel() {
+  return (smartModel ??= new ChatGroq({
+    apiKey:      process.env.GROQ_API_KEY,
+    model:       'llama-3.3-70b-versatile',
+    temperature: 0.3,
+    maxTokens:   3500,
+  }));
+}
 
 // ─────────────────────────────────────────────────────────────────
 // STRUCTURED OUTPUT PARSERS  (real LangChain StructuredOutputParser + Zod)
@@ -177,7 +186,7 @@ class ConversationMemory {
         ['system', 'Summarise the following conversation in 3-5 sentences. Return only the summary, no preamble.'],
         ['human', `Existing summary:\n${this.summary || 'None'}\n\nNew messages:\n${old.map(m=>`${m.role}: ${m.content}`).join('\n')}`],
       ]);
-      const summaryChain = RunnableSequence.from([summaryPrompt, fastModel, new StringOutputParser()]);
+      const summaryChain = RunnableSequence.from([summaryPrompt, getFastModel(), new StringOutputParser()]);
       this.summary = await summaryChain.invoke({});
     } catch { /* keep old summary */ }
 
@@ -245,7 +254,7 @@ Scoring: 90-100=excellent+example+tradeoffs | 75-89=correct+clear | 60-74=vague+
     ]);
 
     // Real LangChain LCEL: prompt | model | parser
-    const chain = RunnableSequence.from([prompt, fastModel, evaluationParser]);
+    const chain = RunnableSequence.from([prompt, getFastModel(), evaluationParser]);
 
     const result = await chain.invoke({
       role,
@@ -303,7 +312,7 @@ IMPORTANT RULES:
 
   // Attempt 1: Primary AI analysis
   try {
-    const chain = RunnableSequence.from([prompt, smartModel, resumeParser]);
+    const chain = RunnableSequence.from([prompt, getSmartModel(), resumeParser]);
     return await chain.invoke({
       role:                targetRole,
       resume:              resumeText.substring(0, 5000),
@@ -316,7 +325,7 @@ IMPORTANT RULES:
 
   // Attempt 2: Retry with fastModel (different temperature/model config)
   try {
-    const retryChain = RunnableSequence.from([prompt, fastModel, resumeParser]);
+    const retryChain = RunnableSequence.from([prompt, getFastModel(), resumeParser]);
     const retryResult = await retryChain.invoke({
       role:                targetRole,
       resume:              resumeText.substring(0, 4000),
@@ -334,7 +343,7 @@ IMPORTANT RULES:
       ['system', `You are a resume analyst. Analyze this resume for a {role} position. Score it honestly based on what you actually read. {format_instructions}`],
       ['human', `RESUME:\n{resume}\nROLE: {role}\nSKILLS: {skills}`],
     ]);
-    const simpleChain = RunnableSequence.from([simplePrompt, fastModel, resumeParser]);
+    const simpleChain = RunnableSequence.from([simplePrompt, getFastModel(), resumeParser]);
     const simpleResult = await simpleChain.invoke({
       role:                targetRole,
       resume:              resumeText.substring(0, 3000),
@@ -371,7 +380,7 @@ Make questions practical. Mix conceptual and scenario-based.
       ['human', 'Generate the questions now.'],
     ]);
 
-    const chain = RunnableSequence.from([prompt, fastModel, questionsParser]);
+    const chain = RunnableSequence.from([prompt, getFastModel(), questionsParser]);
 
     return await chain.invoke({
       count,
@@ -413,7 +422,7 @@ Give COMPLETE, detailed answers with code examples. When asked to explain a topi
     ];
 
     // Real LangChain: direct ChatGroq.invoke() with message array
-    const response = await fastModel.invoke(messages);
+    const response = await getFastModel().invoke(messages);
     const reply    = response.content;
 
     memory.add('assistant', reply);
@@ -450,7 +459,7 @@ export async function generateStudyPlan(sessions, userRole) {
 {format_instructions}`],
       ['human', '{sessions}'],
     ]);
-    const chain1 = RunnableSequence.from([chain1Prompt, fastModel, weakAreasParser]);
+    const chain1 = RunnableSequence.from([chain1Prompt, getFastModel(), weakAreasParser]);
     const analysis = await chain1.invoke({ 
       role: userRole, 
       sessions: sessionSummaries,
@@ -471,7 +480,7 @@ Pattern: {pattern}
 {format_instructions}`],
       ['human', 'Generate the 7-day study plan now.'],
     ]);
-    const chain2 = RunnableSequence.from([chain2Prompt, fastModel, studyPlanParser]);
+    const chain2 = RunnableSequence.from([chain2Prompt, getFastModel(), studyPlanParser]);
     return await chain2.invoke({ 
       role: userRole, 
       weakAreas: weakAreas.join(', '), 

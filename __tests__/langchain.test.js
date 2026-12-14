@@ -23,9 +23,7 @@ jest.mock('@/lib/logger', () => ({
   logError: jest.fn(),
 }));
 
-// ChatGroq + langchain core modules talk to OpenAI-style HTTP endpoints on
-// instantiation in some versions; mock them out so importing services/langchain
-// doesn't try to reach the network.
+// Mock the constructor so we can assert that memory operations never initialize Groq.
 jest.mock('@langchain/groq', () => ({
   ChatGroq: jest.fn().mockImplementation(() => ({})),
 }));
@@ -45,6 +43,7 @@ jest.mock('@langchain/core/messages', () => ({
   SystemMessage: jest.fn(),
 }));
 
+const { ChatGroq } = require('@langchain/groq');
 const { getCoachMemory, clearCoachMemory } = require('@/services/langchain');
 
 describe('coach memory persistence', () => {
@@ -86,5 +85,6 @@ describe('coach memory persistence', () => {
     deleteOneMock.mockResolvedValue({ deletedCount: 1 });
     await clearCoachMemory('user-1');
     expect(deleteOneMock).toHaveBeenCalledWith({ user: 'user-1' });
+    expect(ChatGroq).not.toHaveBeenCalled();
   });
 });
