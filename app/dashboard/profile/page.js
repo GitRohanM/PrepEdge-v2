@@ -1,4 +1,8 @@
 'use client';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorCard } from '@/components/ui/error-card';
+import { SkeletonCard } from '@/components/ui/skeleton-card';
+import { CountUp } from '@/components/ui/count-up';
 import { useState, useEffect } from 'react';
 import { Card } from '@/components/ui/PrepCard';
 import { GradientButton } from '@/components/ui/GradientButton';
@@ -10,8 +14,8 @@ import { cn } from '@/lib/utils';
 import { ProfileAvatar } from '@/components/ui/profile-avatar';
 import { ProfilePhotoPicker } from '@/components/ui/profile-photo-picker';
 import { motion } from 'framer-motion';
-import { Camera, Mail, MapPin, Calendar, Github, Linkedin, Globe, Edit, Save, Award, AwardIcon } from 'lucide-react';
-import { ProgressBar } from '@/components/ui/ProgressBar';
+import { Mail, MapPin, Calendar, Github, Linkedin, Globe, Edit, Save, Award } from 'lucide-react';
+import { SkillBreakdown } from '@/components/ui/skill-breakdown';
 
 const ROLES = [
   'Frontend Developer',
@@ -34,14 +38,6 @@ const TABS = [
   { id: 'links', label: 'Links & Social' },
 ];
 
-const achievements = [
-  { label: '30-Day Streak', icon: '🔥', date: 'May 2026' },
-  { label: '100 Problems Solved', icon: '💯', date: 'Apr 2026' },
-  { label: 'First Mock Interview', icon: '🎤', date: 'Mar 2026' },
-  { label: 'Resume Score 80+', icon: '📄', date: 'May 2026' },
-  { label: 'Community Contributor', icon: '⭐', date: 'Apr 2026' }
-];
-
 export default function ProfilePage() {
   const [user, setUser] = useState(null);
   const [form, setForm] = useState({});
@@ -53,11 +49,15 @@ export default function ProfilePage() {
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setLoadFailed(false);
     Promise.all([
       fetch('/api/users/profile', { credentials: 'include', cache: 'no-store' }).then(r => r.json()),
       fetch('/api/analytics/overview', { credentials: 'include' }).then(r => r.json())
     ]).then(([profileData, analyticsData]) => {
+      if (!profileData.success || !profileData.user) return setLoadFailed(true);
       if (profileData.success) {
         setUser(profileData.user);
         setForm(profileData.user);
@@ -65,8 +65,8 @@ export default function ProfilePage() {
       if (analyticsData.success) {
         setAnalytics(analyticsData);
       }
-    }).catch(err => console.error("Failed to load profile details:", err));
-  }, []);
+    }).catch(() => setLoadFailed(true));
+  }, [attempt]);
 
   const saveProfile = async () => {
     setSaving(true);
@@ -104,20 +104,13 @@ export default function ProfilePage() {
     }
   };
 
-  if (!user) {
-    return (
-      <div className="p-8 flex flex-col items-center justify-center min-h-[260px] gap-3">
-        <div style={{ width: 36, height: 36, border: '3px solid rgba(59, 130, 246, 0.1)', borderTop: '3px solid #3b82f6', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-        <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-        <p className="text-slate-400 text-sm">Loading profile...</p>
-      </div>
-    );
-  }
+  if (loadFailed) return <ErrorCard message="We couldn’t load your profile." onRetry={() => setAttempt(n => n + 1)} />;
+  if (!user) return <SkeletonCard label="Loading profile" />;
 
   const userInitials = user.name?.split(' ').map(n => n.charAt(0)).join('').toUpperCase().slice(0, 2) || 'RM';
   const parsedSkills = typeof form.skills === 'string' 
     ? form.skills.split(',').map(s => s.trim()).filter(Boolean) 
-    : Array.isArray(form.skills) ? form.skills : ['System Design', 'React', 'Node.js', 'Python'];
+    : Array.isArray(form.skills) ? form.skills : [];
 
   return (
     <motion.div
@@ -132,7 +125,7 @@ export default function ProfilePage() {
           <h1 className="text-[28px] font-extrabold tracking-[-0.03em] text-[#0f172a] dark:text-white leading-tight">
             Profile <span className="gradient-text">{editing ? 'Settings' : 'Overview'}</span>
           </h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             {editing ? 'Modify your account details and preferences' : 'View your profile progress and streaks'}
           </p>
         </div>
@@ -168,46 +161,46 @@ export default function ProfilePage() {
                 <ProfileAvatar src={user.profilePhoto} name={user.name} className="w-24 h-24 flex-shrink-0 text-2xl" />
               </div>
               <h2 className="text-xl font-bold text-[#0f172a] dark:text-white leading-tight">{user.name}</h2>
-              <p className="text-[13px] text-[#475569] dark:text-slate-400 mt-1 font-semibold">
+              <p className="text-[13px] text-muted-foreground mt-1 font-semibold">
                 {user.role || 'Software Student'} · {user.college || 'PrepEdge'}
               </p>
               <Pill variant={(user.planSummary?.plan || 'free') === 'free' ? 'info' : 'success'} className="mt-2.5">
                 {(user.planSummary?.plan || 'free').toUpperCase()} Tier
               </Pill>
 
-              <div className="w-full mt-5 space-y-3 text-left border-t border-slate-100 dark:border-slate-800 pt-4 text-xs font-semibold text-[#475569] dark:text-slate-400">
+              <div className="w-full mt-5 space-y-3 text-left border-t border-slate-100 dark:border-slate-800 pt-4 text-xs font-semibold text-muted-foreground">
                 <div className="flex items-center gap-2.5">
-                  <Mail size={14} className="text-[#94a3b8]" />
+                  <Mail size={14} className="text-muted-foreground" />
                   <span className="truncate">{user.email}</span>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <MapPin size={14} className="text-[#94a3b8]" />
+                  <MapPin size={14} className="text-muted-foreground" />
                   <span>{user.city || 'India'}</span>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <Calendar size={14} className="text-[#94a3b8]" />
+                  <Calendar size={14} className="text-muted-foreground" />
                   <span>Joined {new Date(user.createdAt || Date.now()).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</span>
                 </div>
                 {user.github && (
                   <div className="flex items-center gap-2.5">
-                    <Github size={14} className="text-[#94a3b8]" />
-                    <a href={user.github.startsWith('http') ? user.github : `https://${user.github}`} target="_blank" rel="noreferrer" className="hover:underline text-blue-500">
+                    <Github size={14} className="text-muted-foreground" />
+                    <a href={user.github.startsWith('http') ? user.github : `https://${user.github}`} target="_blank" rel="noreferrer" className="hover:underline text-info-strong">
                       {user.github.replace('https://', '')}
                     </a>
                   </div>
                 )}
                 {user.linkedin && (
                   <div className="flex items-center gap-2.5">
-                    <Linkedin size={14} className="text-[#94a3b8]" />
-                    <a href={user.linkedin.startsWith('http') ? user.linkedin : `https://${user.linkedin}`} target="_blank" rel="noreferrer" className="hover:underline text-blue-500">
+                    <Linkedin size={14} className="text-muted-foreground" />
+                    <a href={user.linkedin.startsWith('http') ? user.linkedin : `https://${user.linkedin}`} target="_blank" rel="noreferrer" className="hover:underline text-info-strong">
                       {user.linkedin.replace('https://', '')}
                     </a>
                   </div>
                 )}
                 {user.portfolio && (
                   <div className="flex items-center gap-2.5">
-                    <Globe size={14} className="text-[#94a3b8]" />
-                    <a href={user.portfolio.startsWith('http') ? user.portfolio : `https://${user.portfolio}`} target="_blank" rel="noreferrer" className="hover:underline text-blue-500">
+                    <Globe size={14} className="text-muted-foreground" />
+                    <a href={user.portfolio.startsWith('http') ? user.portfolio : `https://${user.portfolio}`} target="_blank" rel="noreferrer" className="hover:underline text-info-strong">
                       {user.portfolio.replace('https://', '')}
                     </a>
                   </div>
@@ -218,31 +211,31 @@ export default function ProfilePage() {
             {/* Skills */}
             <Card>
               <h3 className="text-base font-bold text-[#0f172a] dark:text-white mb-3">Skills</h3>
-              <div className="flex flex-wrap gap-1.5">
+              {!parsedSkills.length ? <EmptyState compact title="No skills listed" description="Edit your profile to add skills." /> : <div className="flex flex-wrap gap-1.5">
                 {parsedSkills.map(s => (
                   <Pill key={s} variant="info">
                     {s}
                   </Pill>
                 ))}
-              </div>
+              </div>}
             </Card>
           </div>
 
           {/* Right panel: Stats and progress */}
           <div className="col-span-12 lg:col-span-8 space-y-5">
             {/* Stats Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
               {[
-                { label: 'Mock Interviews', value: user.stats?.totalSessions || 0, color: '#3b82f6' },
-                { label: 'Best Score', value: `${user.stats?.bestScore || 0}%`, color: '#a855f7' },
-                { label: 'Coaching Hours', value: '8.5', color: '#10b981' },
-                { label: 'Current Streak', value: '12', color: '#f59e0b' }
+                { label: 'Mock Interviews', value: analytics?.stats?.totalSessions ?? user.stats?.totalSessions ?? '—', color: 'var(--meter-blue)' },
+                { label: 'Best Score', value: analytics?.stats?.totalSessions && analytics.stats.bestScore != null ? analytics.stats.bestScore + '%' : '—', color: 'var(--meter-purple)' },
+                { label: 'Total Questions', value: analytics?.stats?.totalQuestions ?? '—', color: 'var(--meter-green)' },
+                { label: 'Average Score', value: analytics?.stats?.totalSessions && analytics.stats.avgScore != null ? analytics.stats.avgScore + '%' : '—', color: 'var(--meter-amber)' }
               ].map(s => (
                 <Card key={s.label} hover>
                   <div className="text-[28px] font-bold" style={{ color: s.color }}>
-                    {s.value}
+                    <CountUp value={s.value} />
                   </div>
-                  <div className="text-[11px] font-semibold uppercase text-[#94a3b8] tracking-wide mt-1">
+                  <div className="text-[11px] font-semibold uppercase text-muted-foreground tracking-wide mt-1">
                     {s.label}
                   </div>
                 </Card>
@@ -254,37 +247,7 @@ export default function ProfilePage() {
               <h3 className="text-base font-bold text-[#0f172a] dark:text-white mb-4">
                 Preparation Progress
               </h3>
-              <div className="space-y-4">
-                {[
-                  { 
-                    label: 'System Design', 
-                    value: analytics?.rolePerformance?.find(r => r.role === 'System Design')?.bestScore || 35, 
-                    color: '#a855f7' 
-                  },
-                  { 
-                    label: 'Behavioral Prep', 
-                    value: analytics?.rolePerformance?.find(r => r.role?.toLowerCase().includes('behavioral'))?.bestScore || analytics?.dimensions?.communicationClarity || 68, 
-                    color: '#10b981' 
-                  },
-                  { 
-                    label: 'Resume Quality', 
-                    value: user.stats?.bestScore || 80, 
-                    color: '#f59e0b' 
-                  }
-                ].map(p => (
-                  <div key={p.label}>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-[13px] font-medium text-[#475569] dark:text-slate-400">
-                        {p.label}
-                      </span>
-                      <span className="text-[13px] font-bold" style={{ color: p.color }}>
-                        {p.value}%
-                      </span>
-                    </div>
-                    <ProgressBar value={p.value} color={p.color} height={6} />
-                  </div>
-                ))}
-              </div>
+              <SkillBreakdown dimensions={analytics?.stats?.totalSessions ? analytics.dimensions : null} />
             </Card>
 
             {/* Achievements */}
@@ -292,19 +255,11 @@ export default function ProfilePage() {
               <h3 className="text-base font-bold text-[#0f172a] dark:text-white mb-4">
                 Achievements
               </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                {achievements.map((a) => (
-                  <div key={a.label} className="flex flex-col items-center text-center p-3 rounded-xl bg-[#f8fafc] dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
-                    <span className="text-2xl mb-1.5">{a.icon}</span>
-                    <span className="text-[11px] font-bold text-[#0f172a] dark:text-white leading-tight">
-                      {a.label}
-                    </span>
-                    <span className="text-[10px] text-[#94a3b8] mt-0.5 font-semibold">
-                      {a.date}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              {analytics?.stats?.totalSessions ? (
+                <p className="text-sm text-muted-foreground">First mock interview completed</p>
+              ) : (
+                <EmptyState compact icon={Award} title="No achievements yet" description="Complete your first mock interview to get started." />
+              )}
             </Card>
 
             {/* Preferences */}
@@ -314,13 +269,13 @@ export default function ProfilePage() {
               </h3>
               <div className="space-y-3">
                 {[
-                  { label: 'Target Role', value: user.role || 'Frontend Engineer' },
-                  { label: 'Target Companies', value: user.targetCompanies || 'Stripe, Google, Vercel, Razorpay' },
-                  { label: 'Experience Level', value: user.experience || 'Fresher' },
-                  { label: 'Graduation Year', value: user.graduationYear || '2026' }
+                  { label: 'Target Role', value: user.role || 'Not set' },
+                  { label: 'Target Companies', value: user.targetCompanies || 'Not set' },
+                  { label: 'Experience Level', value: user.experience || 'Not set' },
+                  { label: 'Graduation Year', value: user.graduationYear || 'Not set' }
                 ].map((p) => (
-                  <div key={p.label} className="flex items-center justify-between py-2.5 border-b last:border-0 border-slate-100 dark:border-slate-800 font-semibold text-xs text-slate-600 dark:text-slate-400">
-                    <span className="text-[#94a3b8] uppercase tracking-wider">{p.label}</span>
+                  <div key={p.label} className="flex items-center justify-between py-2.5 border-b last:border-0 border-slate-100 dark:border-slate-800 font-semibold text-xs text-slate-600 dark:text-muted-foreground">
+                    <span className="text-muted-foreground uppercase tracking-wider">{p.label}</span>
                     <span className="text-[#0f172a] dark:text-white">
                       {p.value}
                     </span>
@@ -340,8 +295,8 @@ export default function ProfilePage() {
                 className={cn(
                   "flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all",
                   activeTab === t.id
-                    ? "bg-white dark:bg-slate-900 text-[#3b82f6] shadow-sm"
-                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                    ? "bg-white dark:bg-slate-900 text-info-strong shadow-sm"
+                    : "text-muted-foreground hover:text-slate-700 dark:text-muted-foreground dark:hover:text-slate-200"
                 )}
               >
                 {t.label}
@@ -367,28 +322,28 @@ export default function ProfilePage() {
                   />
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Full Name</Label>
-                      <Input value={form.name || ''} onChange={e => set('name', e.target.value)} className="rounded-xl font-semibold" />
+                      <Label htmlFor="full-name" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Full Name</Label>
+                      <Input id="full-name" value={form.name || ''} onChange={e => set('name', e.target.value)} className="rounded-xl font-semibold" />
                     </div>
                     <div className="space-y-2">
-                      <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Email Address</Label>
-                      <Input value={user.email} disabled className="opacity-50 cursor-not-allowed rounded-xl font-semibold" />
-                      <p className="text-[11px] text-slate-400 dark:text-slate-500 font-semibold">Email cannot be changed</p>
+                      <Label htmlFor="email-address" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Email Address</Label>
+                      <Input id="email-address" value={user.email} disabled className="opacity-50 cursor-not-allowed rounded-xl font-semibold" />
+                      <p className="text-[11px] text-muted-foreground font-semibold">Email cannot be changed</p>
                     </div>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Mobile Number</Label>
-                      <Input value={form.phone || ''} onChange={e => set('phone', e.target.value)} placeholder="10-digit mobile" className="rounded-xl font-semibold" />
+                      <Label htmlFor="mobile-number" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Mobile Number</Label>
+                      <Input id="mobile-number" value={form.phone || ''} onChange={e => set('phone', e.target.value)} placeholder="10-digit mobile" className="rounded-xl font-semibold" />
                     </div>
                     <div className="space-y-2">
-                      <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">City / Location</Label>
-                      <Input value={form.city || ''} onChange={e => set('city', e.target.value)} placeholder="e.g. Mumbai, Delhi" className="rounded-xl font-semibold" />
+                      <Label htmlFor="city-location" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">City / Location</Label>
+                      <Input id="city-location" value={form.city || ''} onChange={e => set('city', e.target.value)} placeholder="e.g. Mumbai, Delhi" className="rounded-xl font-semibold" />
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Bio</Label>
-                    <Textarea value={form.bio || ''} onChange={e => set('bio', e.target.value)} placeholder="Write a short bio about yourself, your goals, and what you're working on..." className="min-h-[90px] rounded-xl font-semibold text-sm" />
+                    <Label htmlFor="bio" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Bio</Label>
+                    <Textarea id="bio" value={form.bio || ''} onChange={e => set('bio', e.target.value)} placeholder="Write a short bio about yourself, your goals, and what you're working on..." className="min-h-[90px] rounded-xl font-semibold text-sm" />
                   </div>
                 </>
               )}
@@ -400,8 +355,8 @@ export default function ProfilePage() {
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Target Role</Label>
-                      <select
+                      <Label htmlFor="target-role" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Target Role</Label>
+                      <select id="target-role"
                         className="w-full px-4 py-2.5 rounded-xl border text-sm font-semibold text-[#0f172a] bg-white dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                         style={{ borderColor: 'rgba(0,0,0,0.07)' }}
                         value={form.role || ROLES[0]}
@@ -411,8 +366,8 @@ export default function ProfilePage() {
                       </select>
                     </div>
                     <div className="space-y-2">
-                      <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Experience Level</Label>
-                      <select
+                      <Label htmlFor="experience-level" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Experience Level</Label>
+                      <select id="experience-level"
                         className="w-full px-4 py-2.5 rounded-xl border text-sm font-semibold text-[#0f172a] bg-white dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                         style={{ borderColor: 'rgba(0,0,0,0.07)' }}
                         value={form.experience || 'Fresher'}
@@ -423,31 +378,31 @@ export default function ProfilePage() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Key Skills</Label>
-                    <Input value={form.skills || ''} onChange={e => set('skills', e.target.value)} placeholder="React, Node.js, Python, SQL, Docker..." className="rounded-xl font-semibold" />
-                    <p className="text-[11px] text-slate-400 dark:text-slate-500 font-semibold">Comma-separated. Used to tailor your interview questions.</p>
+                    <Label htmlFor="key-skills" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Key Skills</Label>
+                    <Input id="key-skills" value={form.skills || ''} onChange={e => set('skills', e.target.value)} placeholder="React, Node.js, Python, SQL, Docker..." className="rounded-xl font-semibold" />
+                    <p className="text-[11px] text-muted-foreground font-semibold">Comma-separated. Used to tailor your interview questions.</p>
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Target Companies</Label>
-                    <Input value={form.targetCompanies || ''} onChange={e => set('targetCompanies', e.target.value)} placeholder="Google, Amazon, Flipkart, Zepto..." className="rounded-xl font-semibold" />
+                    <Label htmlFor="target-companies" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Target Companies</Label>
+                    <Input id="target-companies" value={form.targetCompanies || ''} onChange={e => set('targetCompanies', e.target.value)} placeholder="Google, Amazon, Flipkart, Zepto..." className="rounded-xl font-semibold" />
                   </div>
                   <div className="pb-3 pt-2 border-b border-slate-100 dark:border-slate-800">
                     <h3 className="font-extrabold text-slate-900 dark:text-white text-sm">Education</h3>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">College / University</Label>
-                      <Input value={form.college || ''} onChange={e => set('college', e.target.value)} placeholder="IIT Bombay" className="rounded-xl font-semibold" />
+                      <Label htmlFor="college-university" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">College / University</Label>
+                      <Input id="college-university" value={form.college || ''} onChange={e => set('college', e.target.value)} placeholder="IIT Bombay" className="rounded-xl font-semibold" />
                     </div>
                     <div className="space-y-2">
-                      <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Degree</Label>
-                      <Input value={form.degree || ''} onChange={e => set('degree', e.target.value)} placeholder="B.Tech Computer Science" className="rounded-xl font-semibold" />
+                      <Label htmlFor="degree" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Degree</Label>
+                      <Input id="degree" value={form.degree || ''} onChange={e => set('degree', e.target.value)} placeholder="B.Tech Computer Science" className="rounded-xl font-semibold" />
                     </div>
                   </div>
                   <div className="w-full md:w-48">
                     <div className="space-y-2">
-                      <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Graduation Year</Label>
-                      <select
+                      <Label htmlFor="graduation-year" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Graduation Year</Label>
+                      <select id="graduation-year"
                         className="w-full px-4 py-2.5 rounded-xl border text-sm font-semibold text-[#0f172a] bg-white dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                         style={{ borderColor: 'rgba(0,0,0,0.07)' }}
                         value={form.graduationYear || '2026'}
@@ -467,24 +422,24 @@ export default function ProfilePage() {
                   </div>
                   <div className="space-y-4">
                     <div className="space-y-2">
-                      <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">GitHub Profile</Label>
+                      <Label htmlFor="github-profile" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">GitHub Profile</Label>
                       <div className="relative">
-                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"><Github size={14} /></span>
-                        <Input value={form.github || ''} onChange={e => set('github', e.target.value)} placeholder="https://github.com/username" className="pl-10 rounded-xl font-semibold" />
+                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"><Github size={14} /></span>
+                        <Input id="github-profile" value={form.github || ''} onChange={e => set('github', e.target.value)} placeholder="https://github.com/username" className="pl-10 rounded-xl font-semibold" />
                       </div>
                     </div>
                     <div className="space-y-2">
-                      <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">LinkedIn Profile</Label>
+                      <Label htmlFor="linkedin-profile" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">LinkedIn Profile</Label>
                       <div className="relative">
-                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"><Linkedin size={14} /></span>
-                        <Input value={form.linkedin || ''} onChange={e => set('linkedin', e.target.value)} placeholder="https://linkedin.com/in/username" className="pl-10 rounded-xl font-semibold" />
+                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"><Linkedin size={14} /></span>
+                        <Input id="linkedin-profile" value={form.linkedin || ''} onChange={e => set('linkedin', e.target.value)} placeholder="https://linkedin.com/in/username" className="pl-10 rounded-xl font-semibold" />
                       </div>
                     </div>
                     <div className="space-y-2">
-                      <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Portfolio / Website</Label>
+                      <Label htmlFor="portfolio-website" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Portfolio / Website</Label>
                       <div className="relative">
-                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"><Globe size={14} /></span>
-                        <Input value={form.portfolio || ''} onChange={e => set('portfolio', e.target.value)} placeholder="https://yourportfolio.com" className="pl-10 rounded-xl font-semibold" />
+                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"><Globe size={14} /></span>
+                        <Input id="portfolio-website" value={form.portfolio || ''} onChange={e => set('portfolio', e.target.value)} placeholder="https://yourportfolio.com" className="pl-10 rounded-xl font-semibold" />
                       </div>
                     </div>
                   </div>
@@ -492,7 +447,7 @@ export default function ProfilePage() {
               )}
 
               <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
-                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{saved && 'Changes saved successfully!'}</span>
+                <span className="text-xs font-bold text-positive">{saved && 'Changes saved successfully!'}</span>
                 <GradientButton onClick={saveProfile} disabled={saving} className="px-6 h-11 shadow-md shadow-blue-500/10">
                   {saving ? 'Saving...' : saved ? 'Saved!' : 'Save Changes'}
                 </GradientButton>

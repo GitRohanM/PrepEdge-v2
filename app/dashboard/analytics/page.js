@@ -1,12 +1,15 @@
 'use client';
+import { EmptyState } from '@/components/ui/empty-state';
+import { SkeletonCard } from '@/components/ui/skeleton-card';
+import { CountUp } from '@/components/ui/count-up';
 import { useEffect, useState } from 'react';
 import { ErrorCard } from '@/components/ui/error-card';
 import { Pill } from '@/components/ui/Pill';
 import { Card } from '@/components/ui/PrepCard';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select-2';
-import { TrendingUp, TrendingDown, Minus, Sparkles, Award, Calendar, BarChart2, Zap, BookOpen, Clock, Target } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Sparkles, Award, Calendar, BarChart2, Zap, BookOpen, Clock, Target } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   ResponsiveContainer,
   BarChart, Bar,
@@ -24,6 +27,7 @@ const PERIODS = {
 };
 
 export default function AnalyticsPage() {
+  const reduceMotion = useReducedMotion();
   const [data, setData]       = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]   = useState(null);
@@ -33,7 +37,7 @@ export default function AnalyticsPage() {
     setLoading(true);
     fetch('/api/analytics/overview', { credentials: 'include' })
       .then(r => r.json())
-      .then(d => { if (d.success) setData(d); })
+      .then(d => { if (d.success) setData(d); else setError('Failed to load analytics.'); })
       .catch(() => setError('Failed to load analytics.')).finally(() => setLoading(false));
   };
 
@@ -41,15 +45,7 @@ export default function AnalyticsPage() {
 
   if (error) return <ErrorCard message={error} onRetry={() => { setError(null); load(); }} />;
   
-  if (loading) {
-    return (
-      <div className="p-10 flex flex-col items-center justify-center gap-3 min-h-64">
-        <div style={{ width: 40, height: 40, border: '3px solid #eff6ff', borderTop: '3px solid #3b82f6', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-        <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-        <p className="text-slate-400 text-sm">Loading your analytics...</p>
-      </div>
-    );
-  }
+  if (loading) return <SkeletonCard label="Loading analytics" />;
 
   if (!data || !data.stats?.totalSessions) {
     return (
@@ -59,34 +55,13 @@ export default function AnalyticsPage() {
             <h1 className="text-[28px] font-extrabold tracking-[-0.03em] text-[#0f172a] dark:text-white">
               Performance <span className="gradient-text">Analytics</span>
             </h1>
-            <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Your complete performance breakdown</p>
+            <p className="text-muted-foreground text-sm mt-1">Your complete performance breakdown</p>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-          {[['Total Sessions', '—', '#3b82f6'], ['Total Questions', '—', '#a855f7'], ['Avg Score', '—%', '#10b981'], ['Best Score', '—%', '#f59e0b'], ['Pass Rate', '—%', '#6366f1']].map(([l, v, c]) => (
-            <Card key={l}>
-              <div className="text-[24px] font-bold" style={{ color: c }}>{v}</div>
-              <div className="text-[11px] font-semibold uppercase text-[#94a3b8] tracking-wide mt-1">{l}</div>
-            </Card>
-          ))}
-        </div>
-
-        <div className="rounded-2xl border-2 border-dashed flex flex-col items-center justify-center py-16 px-6 text-center" style={{ borderColor: 'rgba(99,102,241,0.2)', background: 'linear-gradient(135deg, rgba(59,130,246,0.03), rgba(168,85,247,0.03))' }}>
-          <div className="w-16 h-16 rounded-full bg-indigo-50 dark:bg-slate-800 flex items-center justify-center mb-4">
-            <BarChart2 className="w-8 h-8 text-indigo-500" />
-          </div>
-          <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">No analytics yet</h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm leading-relaxed mb-6 font-semibold">
-            Complete your first mock interview session to unlock your performance dashboard — score trends, dimension analysis, role performance, and weekly progress.
-          </p>
-          <a
-            href="/dashboard/interview"
-            className="gradient-btn px-6 py-3 rounded-xl font-bold text-sm text-white shadow-lg shadow-blue-500/10 inline-block text-decoration-none"
-          >
-            Start Mock Interview →
-          </a>
-        </div>
+        <EmptyState icon={BarChart2} title="No analytics yet" description="Complete your first mock interview to see score trends and skill breakdowns.">
+          <a href="/dashboard/interview" className="ink-button small">Start mock interview →</a>
+        </EmptyState>
       </div>
     );
   }
@@ -95,18 +70,18 @@ export default function AnalyticsPage() {
   const dim = data.dimensions || {};
 
   const dimensions = [
-    { label: 'Concept Understanding',  value: dim.conceptUnderstanding   || 0, color: '#3b82f6' },
-    { label: 'Communication Clarity',  value: dim.communicationClarity   || 0, color: '#14b8a6' },
-    { label: 'Real-World Application', value: dim.realWorldApplication   || 0, color: '#f59e0b' },
-    { label: 'Problem-Solving',        value: dim.problemSolvingApproach || 0, color: '#a855f7' },
-  ];
+    { label: 'Concept Understanding',  value: dim.conceptUnderstanding, color: 'var(--meter-blue)' },
+    { label: 'Communication Clarity',  value: dim.communicationClarity, color: 'var(--meter-green)' },
+    { label: 'Real-World Application', value: dim.realWorldApplication, color: 'var(--meter-amber)' },
+    { label: 'Problem-Solving',        value: dim.problemSolvingApproach, color: 'var(--meter-purple)' },
+  ].filter(item => Number.isFinite(item.value));
 
   const statCards = [
     { label: 'Total Sessions',  value: s.totalSessions || 0,    icon: Clock,       color: '#3b82f6' },
-    { label: 'Total Questions', value: s.totalQuestions || 0,   icon: BookOpen,    color: '#a855f7' },
-    { label: 'Avg Score',       value: `${s.avgScore || 0}%`,   icon: Target,      color: '#10b981' },
-    { label: 'Best Score',      value: `${s.bestScore || 0}%`,  icon: Award,       color: '#f59e0b' },
-    { label: 'Pass Rate',       value: `${s.passRate || 0}%`,   icon: Zap,         color: '#6366f1' },
+    { label: 'Total Questions', value: s.totalQuestions ?? '—',   icon: BookOpen,    color: '#a855f7' },
+    { label: 'Avg Score',       value: s.avgScore == null ? '—' : s.avgScore + '%',   icon: Target,      color: '#10b981' },
+    { label: 'Best Score',      value: s.bestScore == null ? '—' : s.bestScore + '%',  icon: Award,       color: '#f59e0b' },
+    { label: 'Pass Rate',       value: s.passRate == null ? '—' : s.passRate + '%',   icon: Zap,         color: '#6366f1' },
   ];
 
   /* Build filtered score trend data */
@@ -158,13 +133,13 @@ export default function AnalyticsPage() {
           <h1 className="text-[28px] font-extrabold tracking-[-0.03em] text-[#0f172a] dark:text-white leading-tight">
             Performance <span className="gradient-text">Analytics</span>
           </h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             Your complete performance breakdown
           </p>
         </div>
 
         <Select value={selectedPeriod} onValueChange={(val) => setSelectedPeriod(val)}>
-          <SelectTrigger className="h-9 w-[160px] text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <SelectTrigger aria-label="Score trend period" className="h-9 w-[160px] text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             {currentPeriod.label}
           </SelectTrigger>
           <SelectContent align="end">
@@ -178,7 +153,7 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Stat Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
         {statCards.map((s) => {
           const Icon = s.icon;
           return (
@@ -191,10 +166,10 @@ export default function AnalyticsPage() {
                   <Icon size={16} style={{ color: s.color }} />
                 </div>
               </div>
-              <div className="text-[26px] font-bold tracking-tight" style={{ color: s.color }}>
-                {s.value}
+              <div className="text-[26px] font-bold tracking-tight">
+                <CountUp value={s.value} />
               </div>
-              <div className="text-[10px] font-semibold uppercase text-[#94a3b8] tracking-wide mt-1">
+              <div className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wide mt-1">
                 {s.label}
               </div>
             </Card>
@@ -208,7 +183,7 @@ export default function AnalyticsPage() {
           <Card>
             <div className="flex items-center justify-between mb-5">
               <h3 className="text-base font-bold text-[#0f172a] dark:text-slate-200 flex items-center gap-2">
-                <BarChart2 className="w-4 h-4 text-blue-500" />
+                <BarChart2 className="w-4 h-4 text-info-strong" />
                 Score Trend ({currentPeriod.label})
               </h3>
               {filteredTrend.length >= 2 && (
@@ -229,12 +204,12 @@ export default function AnalyticsPage() {
                   </defs>
                   <XAxis
                     dataKey="week"
-                    tick={{ fontSize: 11, fill: '#94a3b8', fontWeight: 650 }}
+                    tick={{ fontSize: 11, fill: 'var(--copy)', fontWeight: 650 }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
-                    tick={{ fontSize: 11, fill: '#94a3b8', fontWeight: 650 }}
+                    tick={{ fontSize: 11, fill: 'var(--copy)', fontWeight: 650 }}
                     axisLine={false}
                     tickLine={false}
                     domain={[0, 100]}
@@ -249,10 +224,10 @@ export default function AnalyticsPage() {
                       color: '#f8fafc',
                       boxShadow: '0 10px 15px -3px rgba(0,0,0,0.3)',
                     }}
-                    itemStyle={{ color: '#3b82f6', fontWeight: 600 }}
-                    labelStyle={{ color: '#94a3b8', fontWeight: 700 }}
+                    itemStyle={{ color: '#9ec8ff', fontWeight: 600 }}
+                    labelStyle={{ color: '#e6e1eb', fontWeight: 700 }}
                   />
-                  <Area
+                  <Area isAnimationActive={!reduceMotion}
                     type="monotone"
                     dataKey="score"
                     stroke="#3b82f6"
@@ -268,9 +243,7 @@ export default function AnalyticsPage() {
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-[240px] flex items-center justify-center text-sm text-slate-400 font-semibold">
-                No session data for this period
-              </div>
+              <EmptyState compact title="No sessions in this period" />
             )}
           </Card>
         </div>
@@ -282,27 +255,27 @@ export default function AnalyticsPage() {
               <Sparkles className="w-4 h-4 text-purple-500" />
               Skill Radar
             </h3>
-            <ResponsiveContainer width="100%" height={240}>
+            {!radarData.length ? <EmptyState compact title="No skill scores yet" /> : <ResponsiveContainer width="100%" height={240}>
               <RadarChart data={radarData}>
                 <PolarGrid stroke="rgba(148,163,184,0.15)" />
                 <PolarAngleAxis
                   dataKey="subject"
-                  tick={{ fontSize: 10, fill: '#475569', fontWeight: 600 }}
+                  tick={{ fontSize: 10, fill: 'var(--copy)', fontWeight: 600 }}
                 />
                 <PolarRadiusAxis
                   tick={false}
                   axisLine={false}
                   domain={[0, 100]}
                 />
-                <Radar
+                <Radar isAnimationActive={!reduceMotion}
                   dataKey="A"
-                  stroke="#4f46e5"
-                  fill="#4f46e5"
+                  stroke="var(--meter-purple)"
+                  fill="var(--meter-purple)"
                   fillOpacity={0.15}
                   strokeWidth={2}
                 />
               </RadarChart>
-            </ResponsiveContainer>
+            </ResponsiveContainer>}
           </Card>
         </div>
       </div>
@@ -320,18 +293,18 @@ export default function AnalyticsPage() {
                 <BarChart data={weeklyProgress}>
                   <defs>
                     <linearGradient id="mockGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#3b82f6" />
-                      <stop offset="100%" stopColor="#3b82f6" stopOpacity={0.6} />
+                      <stop offset="0%" stopColor="var(--meter-blue)" />
+                      <stop offset="100%" stopColor="var(--meter-purple)" />
                     </linearGradient>
                   </defs>
                   <XAxis
                     dataKey="name"
-                    tick={{ fontSize: 11, fill: '#94a3b8', fontWeight: 650 }}
+                    tick={{ fontSize: 11, fill: 'var(--copy)', fontWeight: 650 }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
-                    tick={{ fontSize: 11, fill: '#94a3b8', fontWeight: 650 }}
+                    tick={{ fontSize: 11, fill: 'var(--copy)', fontWeight: 650 }}
                     axisLine={false}
                     tickLine={false}
                     allowDecimals={false}
@@ -346,10 +319,10 @@ export default function AnalyticsPage() {
                       color: '#f8fafc',
                       boxShadow: '0 10px 15px -3px rgba(0,0,0,0.3)',
                     }}
-                    itemStyle={{ color: '#3b82f6', fontWeight: 600 }}
-                    labelStyle={{ color: '#94a3b8', fontWeight: 700 }}
+                    itemStyle={{ color: '#9ec8ff', fontWeight: 600 }}
+                    labelStyle={{ color: '#e6e1eb', fontWeight: 700 }}
                   />
-                  <Bar
+                  <Bar isAnimationActive={!reduceMotion}
                     dataKey="mocks"
                     fill="url(#mockGrad)"
                     radius={[6, 6, 0, 0]}
@@ -359,9 +332,7 @@ export default function AnalyticsPage() {
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-[200px] flex items-center justify-center text-sm text-slate-400 font-semibold">
-                No progress tracking data available
-              </div>
+              <EmptyState compact icon={Calendar} title="No weekly activity yet" />
             )}
           </Card>
         </div>
@@ -373,17 +344,18 @@ export default function AnalyticsPage() {
               Dimension Averages
             </h3>
             <div className="space-y-3.5">
+              {!dimensions.length && <EmptyState compact title="No skill scores yet" />}
               {dimensions.map((d) => (
                 <div key={d.label}>
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[13px] font-medium text-[#475569] dark:text-slate-400">
+                    <span className="text-[13px] font-medium text-muted-foreground">
                       {d.label}
                     </span>
                     <span className="text-[13px] font-bold text-[#0f172a] dark:text-slate-200">
                       {d.value}%
                     </span>
                   </div>
-                  <ProgressBar value={d.value} color={d.color} height={6} />
+                  <ProgressBar label={d.label} value={d.value} color={d.color} height={6} />
                 </div>
               ))}
             </div>
@@ -395,7 +367,7 @@ export default function AnalyticsPage() {
       <div className="grid grid-cols-1 gap-6">
         <Card>
           <h3 className="text-base font-bold text-[#0f172a] dark:text-slate-200 mb-4 flex items-center gap-2">
-            <Award className="w-4 h-4 text-amber-500" />
+            <Award className="w-4 h-4 text-caution" />
             Role Performance Breakdown
           </h3>
           {data.rolePerformance?.length > 0 ? (
@@ -407,19 +379,19 @@ export default function AnalyticsPage() {
                 >
                   <div>
                     <span className="text-sm text-slate-800 dark:text-slate-200 font-bold block">{r.role}</span>
-                    <span className="text-xs text-slate-400 font-semibold">{r.attempts} session{r.attempts !== 1 ? 's' : ''} attempts</span>
+                    <span className="text-xs text-muted-foreground font-semibold">{r.attempts} session{r.attempts !== 1 ? 's' : ''} attempts</span>
                   </div>
                   <div className="text-right">
-                    <span className={`text-base font-black ${r.avgScore >= 70 ? 'text-emerald-600 dark:text-emerald-400' : r.avgScore >= 50 ? 'text-amber-600 dark:text-amber-400' : 'text-red-500 dark:text-red-400'}`}>
+                    <span className={`text-base font-black ${r.avgScore >= 70 ? 'text-positive' : r.avgScore >= 50 ? 'text-caution' : 'text-negative'}`}>
                       {r.avgScore}%
                     </span>
-                    <span className="text-[10px] text-slate-400 block uppercase font-bold">Avg Score</span>
+                    <span className="text-[10px] text-muted-foreground block uppercase font-bold">Avg Score</span>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="text-sm text-slate-400 font-semibold py-4">No role performance data recorded yet</div>
+            <EmptyState compact title="No scores by role yet" />
           )}
         </Card>
       </div>

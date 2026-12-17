@@ -1,8 +1,10 @@
 'use client';
+import { EmptyState } from '@/components/ui/empty-state';
+import { CountUp } from '@/components/ui/count-up';
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { handleUpgradeRequired } from '@/lib/handle-upgrade-required';
 import { Card } from '@/components/ui/PrepCard';
 import { GradientButton } from '@/components/ui/GradientButton';
@@ -48,16 +50,16 @@ const ROLES = [
 const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
 
 // Dynamic PlanBadge / stats colors
-const scoreColors = (score) => score >= 80 ? '#10b981' : score >= 60 ? '#f59e0b' : '#ef4444';
+const scoreColors = (score) => score >= 80 ? 'var(--meter-green)' : score >= 60 ? 'var(--meter-amber)' : 'var(--meter-red)';
 
 function DimBar({ label, value, color }) {
   return (
     <div className="mb-3">
       <div className="flex justify-between mb-1.5">
-        <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">{label}</span>
+        <span className="text-xs font-semibold text-slate-600 dark:text-muted-foreground">{label}</span>
         <span className="text-xs font-bold" style={{ color }}>{value}%</span>
       </div>
-      <ProgressBar value={value} color={color} height={6} />
+      <ProgressBar label={label} value={value} color={color} height={6} />
     </div>
   );
 }
@@ -65,53 +67,52 @@ function DimBar({ label, value, color }) {
 function QuestionCard({ q, ev, index }) {
   const [open, setOpen] = useState(false);
   const sentColors = {
-    'Excellent': 'text-emerald-600 dark:text-emerald-400',
-    'Good': 'text-teal-600 dark:text-teal-400',
-    'Average': 'text-amber-600 dark:text-amber-400',
-    'Needs Work': 'text-orange-500 dark:text-orange-400',
-    'Poor': 'text-red-500 dark:text-red-400',
-    'No Answer': 'text-slate-400'
+    'Excellent': 'text-positive',
+    'Good': 'text-positive',
+    'Average': 'text-caution',
+    'Needs Work': 'text-caution',
+    'Poor': 'text-negative',
+    'No Answer': 'text-muted-foreground'
   };
   const dims = [
-    { label: 'Concept', value: ev.conceptUnderstanding, color: '#3b82f6' },
-    { label: 'Clarity', value: ev.communicationClarity, color: '#14b8a6' },
-    { label: 'Application', value: ev.realWorldApplication, color: '#f59e0b' },
-    { label: 'Problem-Solving', value: ev.problemSolvingApproach, color: '#f97316' }
+    { label: 'Concept', value: ev.conceptUnderstanding, color: 'var(--meter-blue)' },
+    { label: 'Clarity', value: ev.communicationClarity, color: 'var(--meter-green)' },
+    { label: 'Application', value: ev.realWorldApplication, color: 'var(--meter-amber)' },
+    { label: 'Problem-Solving', value: ev.problemSolvingApproach, color: 'var(--meter-amber)' }
   ];
   return (
     <Card className="overflow-hidden !p-0">
       <div 
-        className="flex items-center gap-4 px-5 py-4 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-900/30 transition-colors" 
-        onClick={() => setOpen(!open)}
+        className="relative flex items-center gap-4 px-5 py-4 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-900/30 transition-colors"
       >
-        <div className="w-8 h-8 rounded-full bg-violet-50 text-[#a855f7] dark:bg-[rgba(168,85,247,0.1)] flex items-center justify-center text-xs font-bold flex-shrink-0">
+        <div className="w-8 h-8 rounded-full bg-violet-50 text-brand dark:bg-[rgba(168,85,247,0.1)] flex items-center justify-center text-xs font-bold flex-shrink-0">
           Q{index + 1}
         </div>
         <div className="flex-1 min-w-0">
-          <div className="font-bold text-sm text-slate-800 dark:text-slate-200 truncate">{q}</div>
-          <span className={`text-xs font-semibold ${sentColors[ev.sentiment] || 'text-slate-400'}`}>
+          <div className="font-bold text-sm text-slate-800 dark:text-slate-200 truncate"><button type="button" className="row-trigger" aria-expanded={open} onClick={() => setOpen(!open)}>{q}</button></div>
+          <span className={`text-xs font-semibold ${sentColors[ev.sentiment] || 'text-muted-foreground'}`}>
             {ev.sentiment || 'Unevaluated'}
           </span>
         </div>
         <ProgressRing value={ev.score || 0} max={100} size={48} strokeWidth={4} color={scoreColors(ev.score || 0)} />
-        <span className={`text-slate-400 transition-transform duration-200 text-xs ${open ? 'rotate-180' : ''}`}>▼</span>
+        <span className={`text-muted-foreground transition-transform duration-200 text-xs ${open ? 'rotate-180' : ''}`}>▼</span>
       </div>
       {open && (
         <div className="border-t border-slate-100 dark:border-slate-800 p-5 bg-slate-50/50 dark:bg-slate-950/20 space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div>
-              <p className="text-[10px] font-black text-slate-400 dark:text-slate-555 uppercase tracking-wider mb-3">Dimensions</p>
+              <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider mb-3">Dimensions</p>
               {dims.map(d => (
                 <DimBar key={d.label} label={d.label} value={d.value || 0} color={d.color} />
               ))}
             </div>
             <div>
-              <p className="text-[10px] font-black text-slate-400 dark:text-slate-555 uppercase tracking-wider mb-3">Scores</p>
+              <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider mb-3">Scores</p>
               <div className="flex flex-wrap gap-4">
-                <ProgressRing value={ev.clarity || 0} max={100} size={50} strokeWidth={4} label="Clarity" color="#3b82f6" />
-                <ProgressRing value={ev.depth || 0} max={100} size={50} strokeWidth={4} label="Depth" color="#14b8a6" />
-                <ProgressRing value={ev.relevance || 0} max={100} size={50} strokeWidth={4} label="Relevance" color="#f59e0b" />
-                <ProgressRing value={ev.score || 0} max={100} size={50} strokeWidth={4} label="Overall" color="#a855f7" />
+                <ProgressRing value={ev.clarity || 0} max={100} size={50} strokeWidth={4} label="Clarity" color="var(--meter-blue)" />
+                <ProgressRing value={ev.depth || 0} max={100} size={50} strokeWidth={4} label="Depth" color="var(--meter-green)" />
+                <ProgressRing value={ev.relevance || 0} max={100} size={50} strokeWidth={4} label="Relevance" color="var(--meter-amber)" />
+                <ProgressRing value={ev.score || 0} max={100} size={50} strokeWidth={4} label="Overall" color="var(--meter-purple)" />
               </div>
             </div>
           </div>
@@ -121,9 +122,9 @@ function QuestionCard({ q, ev, index }) {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {ev.strengths?.length > 0 && (
               <div className="p-3 bg-emerald-50 dark:bg-emerald-950/10 border border-emerald-250 dark:border-emerald-900/30 rounded-lg">
-                <p className="text-[10px] font-black text-emerald-600 dark:text-emerald-450 uppercase mb-2">Strengths</p>
+                <p className="text-[10px] font-black text-positive dark:text-emerald-450 uppercase mb-2">Strengths</p>
                 {ev.strengths.map((s, i) => (
-                  <p key={i} className="text-xs text-slate-600 dark:text-slate-400 font-semibold mb-1">• {s}</p>
+                  <p key={i} className="text-xs text-slate-600 dark:text-muted-foreground font-semibold mb-1">• {s}</p>
                 ))}
               </div>
             )}
@@ -131,7 +132,7 @@ function QuestionCard({ q, ev, index }) {
               <div className="p-3 bg-red-50 dark:bg-red-950/10 border border-red-200 dark:border-red-900/30 rounded-lg">
                 <p className="text-[10px] font-black text-red-550 dark:text-red-450 uppercase mb-2">Areas to Improve</p>
                 {ev.improvements.map((s, i) => (
-                  <p key={i} className="text-xs text-slate-600 dark:text-slate-400 font-semibold mb-1">• {s}</p>
+                  <p key={i} className="text-xs text-slate-600 dark:text-muted-foreground font-semibold mb-1">• {s}</p>
                 ))}
               </div>
             )}
@@ -140,7 +141,7 @@ function QuestionCard({ q, ev, index }) {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
               {ev.keywordsMatched?.length > 0 && (
                 <div>
-                  <p className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 mb-2 uppercase">✓ Keywords Matched</p>
+                  <p className="text-[10px] font-black text-positive mb-2 uppercase">✓ Keywords Matched</p>
                   <div className="flex flex-wrap gap-1.5">
                     {ev.keywordsMatched.map(k => (
                       <span key={k} className="px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/30 rounded-full text-[10px] font-bold text-emerald-700 dark:text-emerald-400">{k}</span>
@@ -153,7 +154,7 @@ function QuestionCard({ q, ev, index }) {
                   <p className="text-[10px] font-black text-red-550 dark:text-red-400 mb-2 uppercase">✗ Keywords Missed</p>
                   <div className="flex flex-wrap gap-1.5">
                     {ev.keywordsMissed.map(k => (
-                      <span key={k} className="px-2 py-0.5 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 rounded-full text-[10px] font-bold text-red-600 dark:text-red-400">{k}</span>
+                      <span key={k} className="px-2 py-0.5 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 rounded-full text-[10px] font-bold text-negative">{k}</span>
                     ))}
                   </div>
                 </div>
@@ -162,8 +163,8 @@ function QuestionCard({ q, ev, index }) {
           )}
           {ev.modelAnswerHint && (
             <div className="p-3 bg-amber-50 dark:bg-amber-950/10 border border-amber-200 dark:border-amber-900/30 rounded-lg">
-              <p className="text-[10px] font-black text-amber-600 dark:text-amber-450 uppercase mb-1">Model Answer Hint</p>
-              <p className="text-xs text-slate-700 dark:text-slate-400 font-semibold">{ev.modelAnswerHint}</p>
+              <p className="text-[10px] font-black text-caution dark:text-amber-450 uppercase mb-1">Model Answer Hint</p>
+              <p className="text-xs text-slate-700 dark:text-muted-foreground font-semibold">{ev.modelAnswerHint}</p>
             </div>
           )}
         </div>
@@ -205,6 +206,7 @@ function generateReport(questions, evaluations, summary, role) {
 }
 
 export default function InterviewPage() {
+  const reduceMotion = useReducedMotion();
   const router = useRouter();
   const [phase, setPhase] = useState('setup');
   const [modal, setModal] = useState({
@@ -291,16 +293,16 @@ export default function InterviewPage() {
             >
               <button
                 onClick={modal.onCancel}
-                className="absolute right-4 top-4 p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="absolute right-4 top-4 p-1 rounded-lg text-muted-foreground hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 <X size={16} />
               </button>
               <div className="flex flex-col items-center text-center">
                 <div className={cn(
                   "w-12 h-12 rounded-full flex items-center justify-center mb-4",
-                  modal.type === 'danger' ? "bg-red-50 dark:bg-red-950/30 text-red-500" :
+                  modal.type === 'danger' ? "bg-red-50 dark:bg-red-950/30 text-negative" :
                   modal.type === 'confirm' ? "bg-indigo-50 dark:bg-indigo-950/30 text-indigo-500" :
-                  "bg-blue-50 dark:bg-blue-950/30 text-blue-500"
+                  "bg-blue-50 dark:bg-blue-950/30 text-info-strong"
                 )}>
                   {modal.type === 'danger' ? <AlertCircle size={24} /> :
                    modal.type === 'confirm' ? <Brain size={24} /> :
@@ -762,7 +764,7 @@ export default function InterviewPage() {
           <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2">
             Mock <span className="gradient-text">interview</span>
           </h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm font-semibold max-w-lg">
+          <p className="text-muted-foreground text-sm font-semibold max-w-lg">
             Set up your practice round and get a scorecard when you finish.
           </p>
         </motion.div>
@@ -775,7 +777,7 @@ export default function InterviewPage() {
           >
             <div>
               <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">Active Interview Round Found</h4>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-semibold leading-relaxed">
+              <p className="text-xs text-muted-foreground mt-1 font-semibold leading-relaxed">
                 You have a pending {inProgressSession.role} ({inProgressSession.difficulty}) interview round. You can resume it or discard it to start fresh.
               </p>
             </div>
@@ -788,7 +790,7 @@ export default function InterviewPage() {
               </button>
               <button
                 onClick={discardSession}
-                className="px-5 py-2.5 border border-red-200 dark:border-red-900/30 hover:bg-red-50/50 dark:hover:bg-red-950/10 text-red-600 dark:text-red-400 rounded-xl text-xs font-bold transition-all"
+                className="px-5 py-2.5 border border-red-200 dark:border-red-900/30 hover:bg-red-50/50 dark:hover:bg-red-950/10 text-negative rounded-xl text-xs font-bold transition-all"
               >
                 Discard & Remove
               </button>
@@ -810,7 +812,7 @@ export default function InterviewPage() {
 
               {/* Target Role */}
               <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Target role</label>
+                <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Target role</label>
                 <div className="relative">
                   <select aria-label="Target role"
                     value={config.role}
@@ -826,7 +828,7 @@ export default function InterviewPage() {
 
               {/* Question Type */}
               <div className="space-y-2.5">
-                <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Question type</label>
+                <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Question type</label>
                 <SegmentedControl
                   options={questionTypeOptions}
                   value={config.questionType}
@@ -838,7 +840,7 @@ export default function InterviewPage() {
 
               {/* Difficulty */}
               <div className="space-y-2.5">
-                <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Difficulty</label>
+                <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Difficulty</label>
                 <SegmentedControl
                   options={difficultyOptions}
                   value={config.difficulty}
@@ -851,7 +853,7 @@ export default function InterviewPage() {
               {/* Number of questions — range slider */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Number of questions</label>
+                  <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Number of questions</label>
                   <span className="inline-flex items-center justify-center min-w-[32px] rounded-full bg-indigo-50 dark:bg-indigo-950/30 px-2.5 py-0.5 text-xs font-bold text-indigo-600 dark:text-indigo-400">
                     {config.count}
                   </span>
@@ -872,7 +874,7 @@ export default function InterviewPage() {
                         key={t}
                         className={cn(
                           "absolute text-[10px] font-bold transition-colors",
-                          config.count === t ? "text-indigo-600 dark:text-indigo-400" : "text-slate-400 dark:text-slate-500"
+                          config.count === t ? "text-indigo-600 dark:text-indigo-400" : "text-muted-foreground"
                         )}
                         style={{
                           left: `${pct}%`,
@@ -888,7 +890,7 @@ export default function InterviewPage() {
 
               {/* Answer Mode */}
               <div className="space-y-2.5">
-                <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Answer mode</label>
+                <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Answer mode</label>
                 <SegmentedControl
                   options={answerModeOptions}
                   value={config.answerMode}
@@ -897,7 +899,7 @@ export default function InterviewPage() {
                   layoutId="setup-mode"
                 />
                 {config.answerMode === 'voice' && (
-                  <p className="text-xs text-emerald-600 bg-emerald-50 dark:bg-emerald-950/10 dark:text-emerald-400 px-3 py-2.5 rounded-lg border border-emerald-100 dark:border-emerald-900/30 font-semibold mt-2">
+                  <p className="text-xs text-positive bg-emerald-50 dark:bg-emerald-950/10 dark:text-emerald-400 px-3 py-2.5 rounded-lg border border-emerald-100 dark:border-emerald-900/30 font-semibold mt-2">
                     Select the microphone to record and press it again to stop. Review the transcript before submitting.
                   </p>
                 )}
@@ -934,7 +936,7 @@ export default function InterviewPage() {
                     { label: 'Mode', value: config.answerMode === 'voice' ? 'Voice + Type' : 'Type Answer' },
                   ].map(row => (
                     <div key={row.label} className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800 last:border-0">
-                      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{row.label}</span>
+                      <span className="text-xs font-semibold text-muted-foreground">{row.label}</span>
                       <span className="text-sm font-bold text-slate-800 dark:text-slate-200">{row.value}</span>
                     </div>
                   ))}
@@ -944,7 +946,7 @@ export default function InterviewPage() {
                   {starting ? 'Preparing questions…' : 'Start interview →'}
                 </GradientButton>
 
-                <p className="text-center text-[11px] text-slate-400 dark:text-slate-500 font-medium">
+                <p className="text-center text-[11px] text-muted-foreground font-medium">
                   Your session can be paused and resumed anytime.
                 </p>
               </div>
@@ -965,7 +967,7 @@ export default function InterviewPage() {
 
     const mins = Math.floor(timeLeft / 60);
     const secs = timeLeft % 60;
-    const timerClass = timeLeft < 30 ? 'text-red-500 animate-pulse' : 'text-slate-600 dark:text-slate-400';
+    const timerClass = timeLeft < 30 ? 'text-negative animate-pulse' : 'text-slate-600 dark:text-muted-foreground';
 
     // Analytics score trends
     const rawTrend = analytics?.scoreTrend || [];
@@ -992,12 +994,12 @@ export default function InterviewPage() {
         <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
           <div>
             <h2 className="text-xl font-extrabold text-slate-900 dark:text-white leading-tight">Active Interview Round</h2>
-            <p className="text-slate-500 dark:text-slate-400 text-xs font-semibold">
+            <p className="text-muted-foreground text-xs font-semibold">
               Role: {config.role} · Mode: {config.answerMode === 'voice' ? 'Voice Transcription' : 'Keyboard Typing'}
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-bold text-muted-foreground">
               Question {currentIdx + 1} of {questions.length}
             </span>
             <div className={cn("font-mono text-sm font-bold px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm", timerClass)}>
@@ -1014,7 +1016,7 @@ export default function InterviewPage() {
             <div className="flex flex-col sm:flex-row sm:items-center gap-3">
               <select
                 disabled
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-sm font-semibold text-slate-500 bg-slate-50 dark:bg-slate-900 focus:outline-none"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-sm font-semibold text-muted-foreground bg-slate-50 dark:bg-slate-900 focus:outline-none"
               >
                 <option>{config.role}</option>
               </select>
@@ -1027,7 +1029,7 @@ export default function InterviewPage() {
                       "flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-semibold transition-all border",
                       qDifficulty === d
                         ? "text-white border-transparent"
-                        : "text-[#475569] dark:text-slate-400 bg-slate-50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800"
+                        : "text-muted-foreground bg-slate-50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800"
                     )}
                     style={{
                       background: qDifficulty === d ? 'linear-gradient(135deg, #3b82f6, #a855f7)' : undefined
@@ -1046,7 +1048,7 @@ export default function InterviewPage() {
                 borderLeftColor: '#4f46e5'
               }}
             >
-              <div className="text-[10px] font-black uppercase text-[#94a3b8] tracking-[0.08em] mb-2.5">
+              <div className="text-[10px] font-black uppercase text-muted-foreground tracking-[0.08em] mb-2.5">
                 {qCategory} — Question {currentIdx + 1}
               </div>
               <p className="text-base text-[#0f172a] dark:text-slate-100 font-bold leading-relaxed">
@@ -1057,7 +1059,7 @@ export default function InterviewPage() {
             {/* Scrollable Conversation Logs */}
             {chatHistory.length > 2 && (
               <div className="border border-slate-200/60 dark:border-slate-800 bg-white/40 dark:bg-slate-950/20 rounded-2xl p-4 max-h-[180px] overflow-y-auto space-y-3">
-                <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block border-b border-slate-100 dark:border-slate-800 pb-1.5 mb-2">
+                <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest block border-b border-slate-100 dark:border-slate-800 pb-1.5 mb-2">
                   Conversation Log
                 </span>
                 {chatHistory.slice(1, -1).map((msg, i) => {
@@ -1072,15 +1074,15 @@ export default function InterviewPage() {
                   }
                   if (msg.sender === 'system-evaluation') {
                     return (
-                      <div key={i} className="text-[11px] font-semibold text-slate-500 bg-slate-50/50 dark:bg-slate-900/30 border border-slate-100 dark:border-slate-850 p-2 rounded-xl">
+                      <div key={i} className="text-[11px] font-semibold text-muted-foreground bg-slate-50/50 dark:bg-slate-900/30 border border-slate-100 dark:border-slate-850 p-2 rounded-xl">
                         AI Score: <strong className="text-indigo-500">{msg.score}/100</strong>. Feedback: {msg.feedback}
                       </div>
                     );
                   }
                   return (
                     <div key={i} className="flex gap-2 items-start text-xs">
-                      <span className="font-extrabold text-blue-500 shrink-0">AI:</span>
-                      <p className="text-slate-600 dark:text-slate-400 font-medium leading-relaxed">{msg.text}</p>
+                      <span className="font-extrabold text-info-strong shrink-0">AI:</span>
+                      <p className="text-slate-600 dark:text-muted-foreground font-medium leading-relaxed">{msg.text}</p>
                     </div>
                   );
                 })}
@@ -1095,7 +1097,7 @@ export default function InterviewPage() {
                 value={answer}
                 onChange={e => setAnswer(e.target.value)}
                 disabled={evaluating}
-                className="w-full min-h-[160px] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm text-[#0f172a] dark:text-slate-250 leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                className="w-full min-h-[160px] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm text-[#0f172a] dark:text-slate-200 leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-indigo-100"
               />
               {config.answerMode === 'voice' && (
                 <button
@@ -1123,7 +1125,7 @@ export default function InterviewPage() {
               <button
                 onClick={() => submitAnswer(true)}
                 disabled={evaluating}
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold text-[#475569] dark:text-slate-400 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-550/5 transition-colors"
+                className="px-5 py-2.5 rounded-xl text-sm font-semibold text-muted-foreground border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-550/5 transition-colors"
               >
                 Skip
               </button>
@@ -1134,14 +1136,14 @@ export default function InterviewPage() {
                   type: 'info',
                   confirmText: 'Got it'
                 })}
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold text-amber-600 bg-amber-50 dark:bg-amber-950/10 dark:text-amber-400 border border-amber-100 dark:border-amber-900/30 hover:bg-amber-100/50 transition-colors"
+                className="px-5 py-2.5 rounded-xl text-sm font-semibold text-caution bg-amber-50 dark:bg-amber-950/10 dark:text-amber-400 border border-amber-100 dark:border-amber-900/30 hover:bg-amber-100/50 transition-colors"
               >
                 Hint
               </button>
               <button 
                 onClick={endSession}
                 disabled={evaluating}
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold text-red-600 bg-red-50 dark:bg-red-950/10 dark:text-red-400 border border-red-100 dark:border-red-900/30 hover:bg-red-100/50 transition-colors"
+                className="px-5 py-2.5 rounded-xl text-sm font-semibold text-negative bg-red-50 dark:bg-red-950/10 dark:text-red-400 border border-red-100 dark:border-red-900/30 hover:bg-red-100/50 transition-colors"
               >
                 End Session
               </button>
@@ -1149,24 +1151,24 @@ export default function InterviewPage() {
 
             {/* Horizontal progress */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
                 <span>Question {currentIdx + 1} of {questions.length}</span>
                 <span>{Math.round(((currentIdx + 1) / questions.length) * 100)}%</span>
               </div>
-              <ProgressBar value={Math.round(((currentIdx + 1) / questions.length) * 100)} gradient />
+              <ProgressBar label="Interview progress" value={Math.round(((currentIdx + 1) / questions.length) * 100)} gradient />
             </div>
 
             {/* Pro Tip Card */}
             <Card>
               <div className="flex items-start gap-3">
                 <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/20 flex items-center justify-center flex-shrink-0">
-                  <Lightbulb size={16} className="text-amber-500" />
+                  <Lightbulb size={16} className="text-caution" />
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-[#0f172a] dark:text-white mb-1">
                     Pro Tip
                   </h4>
-                  <p className="text-xs text-[#475569] dark:text-slate-400 leading-relaxed font-semibold">
+                  <p className="text-xs text-muted-foreground leading-relaxed font-semibold">
                     Structure answers using the STAR format (Situation, Task, Action, Result) to maximize depth and clarity ratings.
                   </p>
                 </div>
@@ -1182,11 +1184,11 @@ export default function InterviewPage() {
                 Live AI Feedback
               </h3>
               <div className="space-y-3.5">
-                <DimBar label="Clarity" value={liveClarity} color="#10b981" />
-                <DimBar label="Technical Accuracy" value={liveTech} color="#f59e0b" />
-                <DimBar label="Communication" value={liveComm} color="#10b981" />
+                <DimBar label="Clarity" value={liveClarity} color="var(--meter-green)" />
+                <DimBar label="Technical Accuracy" value={liveTech} color="var(--meter-amber)" />
+                <DimBar label="Communication" value={liveComm} color="var(--meter-green)" />
               </div>
-              <p className="mt-4 text-[13px] text-[#475569] dark:text-slate-400 italic leading-relaxed font-semibold">
+              <p className="mt-4 text-[13px] text-muted-foreground italic leading-relaxed font-semibold">
                 {lastEv.feedback ? `"${lastEv.feedback.slice(0, 72)}..."` : '"Answer questions to receive instant feedback score breakdowns."'}
               </p>
             </Card>
@@ -1198,16 +1200,16 @@ export default function InterviewPage() {
               </h3>
               <div className="flex gap-2">
                 {[
-                  { label: 'Answered', value: `${evaluations.length}`, color: '#3b82f6' },
-                  { label: 'Skipped', value: `${evaluations.filter(e => e.sentiment === 'No Answer').length}`, color: '#94a3b8' },
-                  { label: 'Avg Score', value: `${sessionScore}`, color: '#a855f7' },
+                  { label: 'Answered', value: `${evaluations.length}`, color: 'var(--meter-blue)' },
+                  { label: 'Skipped', value: `${evaluations.filter(e => e.sentiment === 'No Answer').length}`, color: 'var(--copy)' },
+                  { label: 'Avg Score', value: `${sessionScore}`, color: 'var(--meter-purple)' },
                 ].map((s) => (
                   <div
                      key={s.label}
                      className="flex-1 text-center py-2.5 rounded-xl border border-slate-200/60 dark:border-slate-800 bg-white/40 dark:bg-slate-900/10"
                   >
-                    <div className="text-lg font-extrabold" style={{ color: s.color }}>{s.value}</div>
-                    <div className="text-[10px] font-bold uppercase text-[#94a3b8] tracking-wide mt-0.5">{s.label}</div>
+                    <div className="text-lg font-extrabold" style={{ color: s.color }}><CountUp value={s.value} /></div>
+                    <div className="text-[10px] font-bold uppercase text-muted-foreground tracking-wide mt-0.5">{s.label}</div>
                   </div>
                 ))}
               </div>
@@ -1225,8 +1227,8 @@ export default function InterviewPage() {
                     className={cn(
                       "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all shrink-0",
                       config.answerMode === 'text' 
-                        ? 'bg-white dark:bg-slate-800 text-[#4f46e5] dark:text-indigo-400 shadow-xs' 
-                        : 'text-[#94a3b8]'
+                        ? 'bg-white dark:bg-slate-800 text-brand shadow-xs'
+                        : 'text-muted-foreground'
                     )}
                   >
                     <Type size={13} /> Text
@@ -1236,8 +1238,8 @@ export default function InterviewPage() {
                     className={cn(
                       "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all shrink-0",
                       config.answerMode === 'voice' 
-                        ? 'bg-white dark:bg-slate-800 text-[#4f46e5] dark:text-indigo-400 shadow-xs' 
-                        : 'text-[#94a3b8]'
+                        ? 'bg-white dark:bg-slate-800 text-brand shadow-xs'
+                        : 'text-muted-foreground'
                     )}
                   >
                     <Mic size={13} /> Voice
@@ -1251,13 +1253,13 @@ export default function InterviewPage() {
               <h3 className="text-sm font-bold text-[#0f172a] dark:text-white mb-3">
                 Past interview scores
               </h3>
-              {!chartData.length ? <p className="text-sm">Finish a round to see your score history.</p> : <div className="h-32 w-full">
+              {!chartData.length ? <EmptyState compact title="No score history yet" description="Finish a round to see your scores." /> : <div className="h-32 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData} margin={{ top: 5, right: 0, left: -32, bottom: 0 }}>
-                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 9, fill: '#94a3b8' }} />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 9, fill: '#94a3b8' }} domain={[0, 100]} />
+                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 9, fill: 'var(--copy)' }} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 9, fill: 'var(--copy)' }} domain={[0, 100]} />
                     <Tooltip cursor={{ fill: 'rgba(99,102,241,0.03)' }} />
-                    <Bar dataKey="score" fill="#a855f7" radius={[4, 4, 4, 4]} maxBarSize={14} />
+                    <Bar isAnimationActive={!reduceMotion} dataKey="score" fill="var(--meter-purple)" radius={[4, 4, 4, 4]} maxBarSize={14} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>}
@@ -1274,13 +1276,13 @@ export default function InterviewPage() {
     const safe = evaluations.filter(e => e.conceptUnderstanding != null);
     const avg = key => safe.length ? Math.round(safe.reduce((a, b) => a + (b[key] || 0), 0) / safe.length) : 0;
     const gradeColor = {
-      'A+': 'text-emerald-500',
-      'A': 'text-teal-500',
-      'B': 'text-[#a855f7]',
-      'C': 'text-amber-500',
+      'A+': 'text-positive',
+      'A': 'text-positive',
+      'B': 'text-brand',
+      'C': 'text-caution',
       'D': 'text-orange-400',
-      'F': 'text-red-500'
-    }[summary.grade] || 'text-slate-400';
+      'F': 'text-negative'
+    }[summary.grade] || 'text-muted-foreground';
     const allTopics = [...new Set(evaluations.flatMap(e => e.suggestedTopics || []))];
     
     return (
@@ -1288,12 +1290,12 @@ export default function InterviewPage() {
         <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
           <div>
             <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-1">Interview scorecard</h1>
-            <p className="text-slate-500 text-sm font-semibold">Detailed diagnostic report for {config.role}</p>
+            <p className="text-muted-foreground text-sm font-semibold">Detailed diagnostic report for {config.role}</p>
           </div>
           <div className="flex gap-2.5">
             <button
               onClick={() => generateReport(questions, evaluations, summary, config.role)}
-              className="px-4 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 rounded-xl text-xs font-bold hover:bg-slate-50"
+              className="px-4 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-muted-foreground rounded-xl text-xs font-bold hover:bg-slate-50"
             >
               Download Report
             </button>
@@ -1304,17 +1306,17 @@ export default function InterviewPage() {
         </div>
 
         {/* Stats Row */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
           {[
             { v: `${summary.avgScore}%`, l: 'Avg Score', cn: 'text-indigo-500' },
             { v: summary.grade, l: 'Grade', cn: gradeColor },
-            { v: `${summary.answeredQuestions}/${summary.totalQuestions}`, l: 'Answered', cn: 'text-[#3b82f6]' },
-            { v: summary.passed ? 'PASSED' : 'FAILED', l: 'Result', cn: summary.passed ? 'text-emerald-600' : 'text-red-500' },
-            { v: `${Math.floor((summary.totalTimeSpent || 0) / 60)}m`, l: 'Time Spent', cn: 'text-[#a855f7]' }
+            { v: `${summary.answeredQuestions}/${summary.totalQuestions}`, l: 'Answered', cn: 'text-info-strong' },
+            { v: summary.passed ? 'PASSED' : 'FAILED', l: 'Result', cn: summary.passed ? 'text-positive' : 'text-negative' },
+            { v: `${Math.floor((summary.totalTimeSpent || 0) / 60)}m`, l: 'Time Spent', cn: 'text-brand' }
           ].map(s => (
             <Card key={s.l} className="!p-4 text-center">
-              <div className={cn("text-xl font-extrabold", s.cn)}>{s.v}</div>
-              <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wide mt-1">{s.l}</div>
+              <div className={cn("text-xl font-extrabold", s.cn)}><CountUp value={s.v} /></div>
+              <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide mt-1">{s.l}</div>
             </Card>
           ))}
         </div>
@@ -1323,10 +1325,10 @@ export default function InterviewPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <Card>
             <h3 className="font-bold text-slate-800 dark:text-white mb-4 text-sm">Performance Dimensions</h3>
-            <DimBar label="Concept Understanding" value={avg('conceptUnderstanding')} color="#3b82f6" />
-            <DimBar label="Communication Clarity" value={avg('communicationClarity')} color="#14b8a6" />
-            <DimBar label="Real-World Application" value={avg('realWorldApplication')} color="#f59e0b" />
-            <DimBar label="Problem-Solving" value={avg('problemSolvingApproach')} color="#f97316" />
+            <DimBar label="Concept Understanding" value={avg('conceptUnderstanding')} color="var(--meter-blue)" />
+            <DimBar label="Communication Clarity" value={avg('communicationClarity')} color="var(--meter-green)" />
+            <DimBar label="Real-World Application" value={avg('realWorldApplication')} color="var(--meter-amber)" />
+            <DimBar label="Problem-Solving" value={avg('problemSolvingApproach')} color="var(--meter-amber)" />
           </Card>
           
           <Card>
@@ -1334,13 +1336,13 @@ export default function InterviewPage() {
             {allTopics.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {allTopics.map(t => (
-                  <span key={t} className="px-2.5 py-1 bg-[#eff6ff] dark:bg-[rgba(59,130,246,0.15)] border border-blue-200/50 rounded-full text-xs text-[#3b82f6] dark:text-blue-400 font-bold uppercase tracking-wider">
+                  <span key={t} className="px-2.5 py-1 bg-[#eff6ff] dark:bg-[rgba(59,130,246,0.15)] border border-blue-200/50 rounded-full text-xs text-info-strong font-bold uppercase tracking-wider">
                     {t}
                   </span>
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-slate-400 font-semibold italic">No study recommendations needed. Solid performance!</p>
+              <EmptyState compact title="No study recommendations yet" />
             )}
           </Card>
         </div>

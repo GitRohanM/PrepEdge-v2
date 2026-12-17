@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Bell, X, Check } from 'lucide-react';
+import { EmptyState } from './empty-state';
+import { ErrorCard } from './error-card';
+import { SkeletonCard } from './skeleton-card';
 import { Button } from './button';
 import { Badge } from './badge';
 
@@ -9,17 +12,19 @@ export function NotificationBell({ className }) {
   const [showDropdown, setShowDropdown] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  const [failed, setFailed] = useState(false);
+
   const loadNotifications = async () => {
     setLoading(true);
     try {
       const res = await fetch('/api/notifications?limit=10', { credentials: 'include' });
       const data = await res.json();
-      if (data.success) {
-        setNotifications(data.notifications);
-        setUnreadCount(data.notifications.filter(n => !n.isRead).length);
-      }
-    } catch (err) {
-      console.error('Failed to load notifications:', err);
+      if (!data.success || !Array.isArray(data.notifications)) throw new Error();
+      setFailed(false);
+      setNotifications(data.notifications);
+      setUnreadCount(data.notifications.filter(n => !n.isRead).length);
+    } catch {
+      setFailed(true);
     }
     setLoading(false);
   };
@@ -91,7 +96,7 @@ export function NotificationBell({ className }) {
   };
 
   return (
-    <div className={`relative ${className}`}>
+    <div className={`relative ${className}`} onKeyDown={event => { if (event.key === 'Escape') setShowDropdown(false); }}>
       <button
         onClick={() => {
           const nextShow = !showDropdown;
@@ -133,14 +138,11 @@ export function NotificationBell({ className }) {
 
           <div className="max-h-96 overflow-y-auto">
             {loading && notifications.length === 0 ? (
-              <div className="p-4 text-center text-slate-500">
-                Loading notifications...
-              </div>
+              <SkeletonCard label="Loading notifications" />
+            ) : failed && !notifications.length ? (
+              <ErrorCard compact message="We couldn’t load notifications." onRetry={loadNotifications} />
             ) : notifications.length === 0 ? (
-              <div className="p-8 text-center text-slate-500">
-                <Bell size={32} className="mx-auto mb-2 opacity-50" />
-                <p>No notifications yet</p>
-              </div>
+              <EmptyState compact icon={Bell} title="No notifications yet" />
             ) : (
               notifications.map((notification) => (
                 <div
@@ -157,13 +159,13 @@ export function NotificationBell({ className }) {
                           <div className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0" />
                         )}
                         <h4 className="font-medium text-slate-900 dark:text-slate-100 text-sm truncate">
-                          {notification.title}
+                          <button type="button" className="text-left focus:underline" onClick={event => { event.stopPropagation(); handleNotificationClick(notification); }}>{notification.title}</button>
                         </h4>
                       </div>
                       <p className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed">
                         {notification.message}
                       </p>
-                      <p className="text-xs text-slate-400 mt-1">
+                      <p className="text-xs text-muted-foreground mt-1">
                         {new Date(notification.createdAt).toLocaleDateString('en-IN', {
                           day: 'numeric',
                           month: 'short',
@@ -179,7 +181,7 @@ export function NotificationBell({ className }) {
                       }}
                       aria-label="Delete notification" className="ml-2 p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700"
                     >
-                      <X size={14} className="text-slate-400" />
+                      <X size={14} className="text-muted-foreground" />
                     </button>
                   </div>
                 </div>

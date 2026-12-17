@@ -1,4 +1,8 @@
 'use client';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorCard } from '@/components/ui/error-card';
+import { CountUp } from '@/components/ui/count-up';
+import { ProgressBar } from '@/components/ui/ProgressBar';
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
@@ -8,7 +12,7 @@ import toast from 'react-hot-toast';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 
 const PLAN_BLURBS = {
-  free:  { Icon: Sparkles, color: '#64748b', desc: 'Free forever — perfect for getting started.' },
+  free:  { Icon: Sparkles, color: 'var(--copy)', desc: 'Free forever — perfect for getting started.' },
   pro:   { Icon: Zap,      color: '#3b82f6', desc: 'Unlimited mock interviews, resume analysis, study plans, and AI Coach memory.' },
   elite: { Icon: Crown,    color: '#f59e0b', desc: 'Everything in Pro, plus 20% off expert sessions and priority support.' },
 };
@@ -41,6 +45,7 @@ export default function BillingPage() {
   const [data, setData]       = useState(null);
   const [me,   setMe]         = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [busyPlan, setBusyPlan]   = useState(null);
   const [cancelling, setCancelling] = useState(false);
   const [annual, setAnnual] = useState(false);
@@ -60,6 +65,7 @@ export default function BillingPage() {
   }, []);
 
   const refresh = useCallback(async () => {
+    setLoadError('');
     try {
       const [subRes, meRes] = await Promise.all([
         fetch('/api/subscriptions/me', { credentials: 'include', cache: 'no-store' }),
@@ -75,7 +81,7 @@ export default function BillingPage() {
         window.dispatchEvent(new CustomEvent('prepedge:user-updated', { detail: meData.user }));
       }
     } catch (err) {
-      toast.error(err.message || 'Could not load billing');
+      setLoadError(err.message || 'Could not load billing');
     } finally {
       setLoading(false);
     }
@@ -169,7 +175,9 @@ export default function BillingPage() {
     );
   }
 
-  const plan      = data?.plan;
+  if (loadError) return <ErrorCard message={loadError} onRetry={() => { setLoading(true); refresh(); }} />;
+
+  const plan = data?.plan;
   const usage     = data?.usage || {};
   const history   = data?.history || [];
   const planId    = plan?.plan || 'free';
@@ -177,12 +185,12 @@ export default function BillingPage() {
   const PlanIcon  = blurb.Icon;
 
   return (
-    <div style={{ padding: '24px 28px 60px', maxWidth: 1100, margin: '0 auto', fontFamily: "'Inter',system-ui,sans-serif" }}>
+    <div style={{ paddingBottom: 60, maxWidth: 1100, margin: '0 auto' }}>
       <header style={{ marginBottom: 24 }}>
         <h1 style={{ fontSize: 26, fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a', letterSpacing: '-0.025em', margin: 0 }}>
           Billing & Subscription
         </h1>
-        <p style={{ color: isDark ? '#94a3b8' : '#64748b', fontSize: 14, marginTop: 6 }}>
+        <p style={{ color: 'var(--copy)', fontSize: 14, marginTop: 6 }}>
           Manage your PrepEdge plan, see your usage, and review payment history.
         </p>
       </header>
@@ -225,17 +233,17 @@ export default function BillingPage() {
                 fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 99,
                 textTransform: 'uppercase', letterSpacing: '0.06em',
                 background: plan?.status === 'cancelled' ? (isDark ? 'rgba(239, 68, 68, 0.15)' : '#fef2f2') : (isDark ? 'rgba(16, 185, 129, 0.15)' : '#dcfce7'),
-                color:      plan?.status === 'cancelled' ? '#ef4444' : '#10b981',
+                color: plan?.status === 'cancelled' ? 'var(--meter-red)' : 'var(--meter-green)',
               }}>
                 {plan?.status === 'cancelled' ? 'Cancelled' : 'Active'}
               </span>
               {plan?.billingCycle && (
-                <span style={{ fontSize: 12, color: isDark ? '#94a3b8' : '#64748b' }}>· {plan.billingCycle}</span>
+                <span style={{ fontSize: 12, color: 'var(--copy)' }}>· {plan.billingCycle}</span>
               )}
             </div>
-            <p style={{ color: isDark ? '#cbd5e1' : '#475569', fontSize: 13.5, margin: '6px 0 0', lineHeight: 1.6 }}>{blurb.desc}</p>
+            <p style={{ color: 'var(--copy)', fontSize: 13.5, margin: '6px 0 0', lineHeight: 1.6 }}>{blurb.desc}</p>
             {plan?.expiresAt && (
-              <p style={{ color: isDark ? '#94a3b8' : '#64748b', fontSize: 12.5, margin: '8px 0 0' }}>
+              <p style={{ color: 'var(--copy)', fontSize: 12.5, margin: '8px 0 0' }}>
                 {plan.status === 'cancelled' ? 'Access until' : 'Renews / expires on'}: <strong style={{ color: isDark ? '#ffffff' : '#0f172a' }}>{fmtDate(plan.expiresAt)}</strong>
               </p>
             )}
@@ -274,33 +282,33 @@ export default function BillingPage() {
             {planId === 'free' ? 'Upgrade your plan' : 'Renew or switch plan'}
           </h2>
           {/* Billing Toggle imported from landing page */}
-          <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-955/20 p-1 shadow-sm backdrop-blur-md transition-all">
+          <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-900 p-1 shadow-sm backdrop-blur-md transition-all">
             <button
-              onClick={() => setAnnual(false)}
+              aria-pressed={!annual} onClick={() => setAnnual(false)}
               className={`rounded-lg px-4 py-1.5 text-xs font-bold transition-all ${
                 !annual
                   ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm"
-                  : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  : "text-muted-foreground hover:text-slate-900 dark:hover:text-white"
               }`}
             >
               Monthly
             </button>
             <button
-              onClick={() => setAnnual(true)}
+              aria-pressed={annual} onClick={() => setAnnual(true)}
               className={`rounded-lg px-4 py-1.5 text-xs font-bold transition-all flex items-center gap-1.5 ${
                 annual
                   ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm"
-                  : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  : "text-muted-foreground hover:text-slate-900 dark:hover:text-white"
               }`}
             >
               Annual
-              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[9px] font-extrabold text-emerald-600 dark:text-emerald-400">
+              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[9px] font-extrabold text-positive">
                 Save 20%
               </span>
             </button>
           </div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16 }}>
           <PlanCard
             id="pro"  name="Pro"   monthly={499}  annual={4788}
             features={['Unlimited mock interviews', 'Unlimited resume analyses', 'AI Coach memory', 'Study plans + analytics']}
@@ -320,9 +328,9 @@ export default function BillingPage() {
             isDark={isDark}
           />
         </div>
-        <p style={{ marginTop: 12, fontSize: 12, color: '#94a3b8' }}>
+        <p style={{ marginTop: 12, fontSize: 12, color: 'var(--copy)' }}>
           Upgrades take effect immediately. Renewing the same plan extends your expiry date.
-          See full feature list on the <Link href="/pricing" style={{ color: '#3b82f6', textDecoration: 'none', fontWeight: 600 }}>pricing page</Link>.
+          See full feature list on the <Link href="/pricing" style={{ color: 'var(--grape)', textDecoration: 'none', fontWeight: 600 }}>pricing page</Link>.
         </p>
       </section>
 
@@ -339,20 +347,18 @@ export default function BillingPage() {
           <h2 style={{ fontSize: 16, fontWeight: 700, color: isDark ? '#ffffff' : '#0f172a', margin: 0 }}>Payment history</h2>
         </div>
         {history.length === 0 ? (
-          <div style={{ padding: '32px 20px', color: isDark ? '#cbd5e1' : '#64748b', fontSize: 14, textAlign: 'center' }}>
-            No payments yet. Your subscription receipts will show up here.
-          </div>
+          <EmptyState compact title="No payments yet" description="Your subscription receipts will appear here." />
         ) : (
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
                 <tr style={{ background: isDark ? 'rgba(15, 23, 42, 0.6)' : '#f8fafc', textAlign: 'left' }}>
-                  <th style={{ ...th, color: isDark ? '#94a3b8' : '#64748b' }}>Date</th>
-                  <th style={{ ...th, color: isDark ? '#94a3b8' : '#64748b' }}>Plan</th>
-                  <th style={{ ...th, color: isDark ? '#94a3b8' : '#64748b' }}>Cycle</th>
-                  <th style={{ ...th, color: isDark ? '#94a3b8' : '#64748b' }}>Amount</th>
-                  <th style={{ ...th, color: isDark ? '#94a3b8' : '#64748b' }}>Status</th>
-                  <th style={{ ...th, color: isDark ? '#94a3b8' : '#64748b' }}>Order ID</th>
+                  <th style={{ ...th, color: 'var(--copy)' }}>Date</th>
+                  <th style={{ ...th, color: 'var(--copy)' }}>Plan</th>
+                  <th style={{ ...th, color: 'var(--copy)' }}>Cycle</th>
+                  <th style={{ ...th, color: 'var(--copy)' }}>Amount</th>
+                  <th style={{ ...th, color: 'var(--copy)' }}>Status</th>
+                  <th style={{ ...th, color: 'var(--copy)' }}>Order ID</th>
                 </tr>
               </thead>
               <tbody>
@@ -369,7 +375,7 @@ export default function BillingPage() {
                         ...statusBadge(row.status, isDark),
                       }}>{row.status}</span>
                     </td>
-                    <td style={{ ...td, fontFamily: 'ui-monospace, monospace', fontSize: 11.5, color: isDark ? '#94a3b8' : '#64748b' }}>
+                    <td style={{ ...td, fontFamily: 'ui-monospace, monospace', fontSize: 11.5, color: 'var(--copy)' }}>
                       {row.razorpayOrderId}
                     </td>
                   </tr>
@@ -380,8 +386,8 @@ export default function BillingPage() {
         )}
       </section>
 
-      <p style={{ marginTop: 16, fontSize: 12, color: '#94a3b8', textAlign: 'center' }}>
-        Need a refund or invoice? <Link href="/contact" style={{ color: '#3b82f6', textDecoration: 'none', fontWeight: 600 }}>Contact support <ExternalLink size={11} style={{ display: 'inline', verticalAlign: '-1px' }} /></Link>
+      <p style={{ marginTop: 16, fontSize: 12, color: 'var(--copy)', textAlign: 'center' }}>
+        Need a refund or invoice? <Link href="/contact" style={{ color: 'var(--grape)', textDecoration: 'none', fontWeight: 600 }}>Contact support <ExternalLink size={11} style={{ display: 'inline', verticalAlign: '-1px' }} /></Link>
       </p>
     </div>
   );
@@ -397,9 +403,9 @@ function statusBadge(status, isDark) {
       case 'pending':  return { background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b' };
       case 'failed':   return { background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444' };
       case 'refunded': return { background: 'rgba(99, 102, 241, 0.15)', color: '#818cf8' };
-      case 'expired':  return { background: 'rgba(148, 163, 184, 0.15)', color: '#94a3b8' };
+      case 'expired':  return { background: 'rgba(148, 163, 184, 0.15)', color: 'var(--copy)' };
       case 'cancelled':return { background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444' };
-      default:         return { background: 'rgba(148, 163, 184, 0.15)', color: '#94a3b8' };
+      default:         return { background: 'rgba(148, 163, 184, 0.15)', color: 'var(--copy)' };
     }
   }
   switch (status) {
@@ -427,19 +433,17 @@ function UsageStat({ label, stat, suffix, isDark }) {
       padding: 14,
       border: isDark ? '1px solid rgba(255, 255, 255, 0.05)' : 'none'
     }}>
-      <div style={{ fontSize: 11.5, fontWeight: 600, color: isDark ? '#94a3b8' : '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+      <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--copy)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
         {label}
       </div>
       <div style={{ marginTop: 6, display: 'flex', alignItems: 'baseline', gap: 6 }}>
-        <span style={{ fontSize: 22, fontWeight: 800, color: danger ? '#ef4444' : (isDark ? '#ffffff' : '#0f172a') }}>{used}</span>
-        <span style={{ fontSize: 12, color: '#94a3b8' }}>
+        <span style={{ fontSize: 22, fontWeight: 800, color: danger ? '#ef4444' : (isDark ? '#ffffff' : '#0f172a') }}><CountUp value={used} /></span>
+        <span style={{ fontSize: 12, color: 'var(--copy)' }}>
           {limit ? `/ ${limit}` : '· unlimited'} {limit ? suffix : ''}
         </span>
       </div>
       {limit && (
-        <div style={{ marginTop: 8, height: 5, background: isDark ? '#334155' : '#e2e8f0', borderRadius: 99, overflow: 'hidden' }}>
-          <div style={{ width: `${pct}%`, height: '100%', background: danger ? '#ef4444' : '#3b82f6', transition: 'width 0.25s' }} />
-        </div>
+        <ProgressBar className="mt-2" label={label} value={pct} height={6} color={danger ? 'var(--meter-red)' : 'var(--meter-blue)'} />
       )}
     </div>
   );
@@ -453,7 +457,7 @@ function PlanCard({ id, name, monthly, annual, features, featured, current, busy
   return (
     <div style={{
       borderRadius: 16, padding: 20, position: 'relative',
-      background: featured ? 'linear-gradient(135deg, #3b82f6, #a855f7)' : (isDark ? 'rgba(15, 23, 42, 0.45)' : 'white'),
+      background: featured ? 'var(--billing-feature)' : (isDark ? 'rgba(15, 23, 42, 0.45)' : 'white'),
       color:      featured ? 'white' : (isDark ? '#ffffff' : '#0f172a'),
       border:     featured ? 'none' : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid #e5e7eb'),
       boxShadow:  featured ? '0 16px 40px rgba(59,130,246,0.25)' : (isDark ? 'none' : '0 1px 3px rgba(0,0,0,0.04)'),
@@ -464,17 +468,17 @@ function PlanCard({ id, name, monthly, annual, features, featured, current, busy
           position: 'absolute', top: 14, right: 14,
           fontSize: 10.5, fontWeight: 700, padding: '3px 9px', borderRadius: 99,
           background: featured ? 'rgba(255,255,255,0.18)' : (isDark ? 'rgba(16, 185, 129, 0.15)' : '#dcfce7'),
-          color: featured ? 'white' : '#10b981',
+          color: featured ? 'white' : 'var(--meter-green)',
           textTransform: 'uppercase', letterSpacing: '0.06em',
         }}>Current</span>
       )}
-      <div style={{ fontSize: 13, fontWeight: 700, opacity: featured ? 0.7 : 1, color: featured ? 'rgba(255,255,255,0.7)' : (isDark ? '#94a3b8' : '#64748b') }}>{name}</div>
+      <div style={{ fontSize: 13, fontWeight: 700, color: featured ? 'white' : 'var(--copy)' }}>{name}</div>
       <div style={{ marginTop: 4, display: 'flex', alignItems: 'baseline', gap: 4 }}>
         <span style={{ fontSize: 32, fontWeight: 900, letterSpacing: '-0.03em' }}>₹{fmtINR(displayPrice)}</span>
-        <span style={{ fontSize: 13, color: featured ? 'rgba(255,255,255,0.7)' : '#94a3b8' }}>/ month</span>
+        <span style={{ fontSize: 13, color: featured ? 'white' : 'var(--copy)' }}>/ month</span>
       </div>
       {isAnnual && (
-        <div style={{ marginTop: 2, fontSize: 11, color: featured ? 'rgba(255,255,255,0.8)' : (isDark ? '#94a3b8' : '#64748b') }}>
+        <div style={{ marginTop: 2, fontSize: 11, color: featured ? 'white' : 'var(--copy)' }}>
           Billed ₹{fmtINR(annual)}/year
         </div>
       )}
@@ -492,8 +496,8 @@ function PlanCard({ id, name, monthly, annual, features, featured, current, busy
             width: '100%', padding: '10px 12px', borderRadius: 10, fontSize: 13, fontWeight: 700,
             border: featured ? 'none' : (isDark ? '1px solid rgba(59, 130, 246, 0.3)' : 'none'),
             cursor: busyPlan ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
-            background: featured ? 'white' : (isDark ? 'rgba(59, 130, 246, 0.15)' : '#3b82f6'),
-            color: featured ? '#3b82f6' : (isDark ? '#3b82f6' : 'white'),
+            background: featured ? 'white' : 'var(--button-fill)',
+            color: featured ? 'var(--avatar-fill)' : 'white',
             opacity: busy ? 0.7 : 1,
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
           }}>

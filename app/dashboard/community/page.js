@@ -1,4 +1,7 @@
 'use client';
+import { EmptyState } from '@/components/ui/empty-state';
+import { SkeletonCard } from '@/components/ui/skeleton-card';
+import { CountUp } from '@/components/ui/count-up';
 import { useState, useEffect, useCallback } from 'react';
 import { ErrorCard } from '@/components/ui/error-card';
 import { Card } from '@/components/ui/PrepCard';
@@ -9,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MessageSquare, ArrowUp, Pin, Clock, X, MessageCircle, Send, Award, TrendingUp, Users } from 'lucide-react';
+import { MessageSquare, ArrowUp, Pin, X, MessageCircle, Send, Award, TrendingUp, Users } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const CATEGORIES = ['All', 'General', 'System Design', 'Frontend', 'Backend', 'Behavioural', 'Interview Experiences', 'Tips & Tricks', 'Questions', 'Job Opportunities', 'Success Stories', 'Resources', 'Off Topic'];
@@ -64,7 +67,7 @@ export default function CommunityPage() {
             setPosts(p => sortPosts([...p, ...(d.posts || [])]));
           }
           setPagination(d.pagination);
-        }
+        } else setError('Failed to load posts.');
         setLoading(false);
       })
       .catch(() => { setLoading(false); setError('Failed to load posts.'); });
@@ -152,7 +155,7 @@ export default function CommunityPage() {
   };
 
   const getAuthorColor = (name) => {
-    const colors = ['#ef4444', '#f59e0b', '#3b82f6', '#10b981', '#a855f7', '#0ea5e9'];
+    const colors = ['var(--avatar-warm)', 'var(--avatar-fill)', 'var(--avatar-cool)'];
     let sum = 0;
     for (let i = 0; i < (name || '').length; i++) {
       sum += name.charCodeAt(i);
@@ -175,7 +178,7 @@ export default function CommunityPage() {
           <h1 className="text-[28px] font-extrabold tracking-[-0.03em] text-[#0f172a] dark:text-white leading-tight">
             PrepEdge <span className="gradient-text">Community</span>
           </h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             Connect with fellow students, share experiences, and help each other prepare.
           </p>
         </div>
@@ -205,8 +208,8 @@ export default function CommunityPage() {
                 <h3 className="font-extrabold text-slate-900 dark:text-white text-base">Create a Post</h3>
                 <div className="space-y-3">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Title</Label>
-                    <Input
+                    <Label htmlFor="title" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Title</Label>
+                    <Input id="title"
                       value={newPost.title}
                       onChange={e => setNewPost({ ...newPost, title: e.target.value })}
                       placeholder="Title — what's this about?"
@@ -215,8 +218,8 @@ export default function CommunityPage() {
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Category</Label>
-                      <select
+                      <Label htmlFor="category" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Category</Label>
+                      <select id="category"
                         className="w-full px-4 py-2.5 rounded-xl border text-sm font-semibold text-[#0f172a] bg-white dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                         style={{ borderColor: 'rgba(0,0,0,0.07)' }}
                         value={newPost.category}
@@ -229,8 +232,8 @@ export default function CommunityPage() {
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Content</Label>
-                    <Textarea
+                    <Label htmlFor="content" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Content</Label>
+                    <Textarea id="content"
                       value={newPost.body}
                       onChange={e => setNewPost({ ...newPost, body: e.target.value })}
                       placeholder="Share your thoughts, question, or experience..."
@@ -275,7 +278,7 @@ export default function CommunityPage() {
             >
               <button
                 onClick={() => setOpenPost(null)}
-                className="absolute top-4 right-4 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 dark:text-slate-500"
+                className="absolute top-4 right-4 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-muted-foreground"
               >
                 <X size={16} />
               </button>
@@ -285,7 +288,7 @@ export default function CommunityPage() {
                   <Pill variant="purple">{detailPost.category}</Pill>
                 </div>
                 <h2 className="font-extrabold text-xl text-slate-900 dark:text-white mb-2 leading-snug">{detailPost.title}</h2>
-                <p className="text-xs text-slate-450 dark:text-slate-400 mb-4 font-semibold">
+                <p className="text-xs text-muted-foreground mb-4 font-semibold">
                   <strong className="text-slate-800 dark:text-slate-200">{detailPost.author?.name}</strong> · {detailPost.author?.currentCompany || detailPost.author?.role} · {timeAgo(detailPost.createdAt)}
                 </p>
                 <p className="text-sm text-slate-700 dark:text-slate-355 leading-relaxed whitespace-pre-wrap font-semibold">
@@ -305,10 +308,10 @@ export default function CommunityPage() {
                       key={i}
                       className="bg-slate-50 dark:bg-slate-955/40 rounded-2xl p-4 border border-slate-100 dark:border-slate-800/80"
                     >
-                      <p className="text-[10px] text-slate-450 dark:text-slate-400 mb-1.5 font-bold">
+                      <p className="text-[10px] text-muted-foreground mb-1.5 font-bold">
                         <strong className="text-slate-800 dark:text-slate-200">{r.author?.name || 'User'}</strong> · {timeAgo(r.createdAt)}
                       </p>
-                      <p className="text-xs text-slate-700 dark:text-slate-400 leading-relaxed font-semibold">
+                      <p className="text-xs text-slate-700 dark:text-muted-foreground leading-relaxed font-semibold">
                         {r.body}
                       </p>
                     </div>
@@ -344,12 +347,12 @@ export default function CommunityPage() {
             {CATEGORIES.map(c => (
               <button
                 key={c}
-                onClick={() => setCategory(c)}
+                aria-pressed={category === c} onClick={() => setCategory(c)}
                 className={cn(
                   "px-3.5 py-1.5 rounded-full text-xs font-bold border-2 transition-all shadow-sm shrink-0",
                   category === c
-                    ? "bg-[#3b82f6] text-white border-[#3b82f6]"
-                    : "bg-white dark:bg-slate-900 text-slate-550 border-slate-150 dark:border-slate-800 hover:border-[#3b82f6]/40 hover:text-[#3b82f6] dark:text-slate-400"
+                    ? "bg-[var(--button-fill)] text-white border-transparent"
+                    : "bg-white dark:bg-slate-900 text-muted-foreground border-slate-150 dark:border-slate-800 hover:border-[#3b82f6]/40 hover:text-[#3b82f6] dark:text-muted-foreground"
                 )}
               >
                 {c}
@@ -360,19 +363,9 @@ export default function CommunityPage() {
           {error ? (
             <ErrorCard message={error} onRetry={() => { setError(null); load(category); }} />
           ) : loading ? (
-            <div className="text-slate-400 dark:text-slate-500 font-semibold py-8">Loading posts...</div>
+            <SkeletonCard label="Loading posts" />
           ) : posts.length === 0 ? (
-            <Card className="py-16 text-center border-2 border-dashed border-slate-200 dark:border-slate-800">
-              <div className="flex justify-center mb-4">
-                <div className="w-16 h-16 rounded-full bg-slate-50 dark:bg-slate-950 flex items-center justify-center border border-slate-100 dark:border-slate-850">
-                  <MessageSquare className="w-6 h-6 text-slate-405" />
-                </div>
-              </div>
-              <h3 className="font-extrabold text-slate-900 dark:text-white mb-2">No posts yet</h3>
-              <p className="text-slate-500 dark:text-slate-450 text-xs font-semibold max-w-xs mx-auto">
-                Start the conversation! Share your interview experience, tips, or ask a question.
-              </p>
-            </Card>
+            <EmptyState icon={MessageSquare} title="No posts yet" description="Start a conversation by sharing an interview tip or asking a question." />
           ) : (
             <div className="space-y-4">
               {posts.map(p => {
@@ -382,7 +375,6 @@ export default function CommunityPage() {
                   <Card
                     key={p._id}
                     hover
-                    onClick={() => setOpenPost(p)}
                     className="group cursor-pointer !p-5 relative"
                   >
                     {/* Header: User initials / Name */}
@@ -398,11 +390,11 @@ export default function CommunityPage() {
                           <span className="text-[14px] font-bold text-[#0f172a] dark:text-slate-200 truncate">
                             {p.author?.name}
                           </span>
-                          <span className="text-[12px] text-[#94a3b8] font-semibold">
+                          <span className="text-[12px] text-muted-foreground font-semibold">
                             · {timeAgo(p.createdAt)}
                           </span>
                         </div>
-                        <span className="text-[12px] text-[#475569] dark:text-slate-400 font-semibold block truncate">
+                        <span className="text-[12px] text-muted-foreground font-semibold block truncate">
                           {p.author?.currentCompany || p.author?.role || 'Student'}
                         </span>
                       </div>
@@ -410,15 +402,15 @@ export default function CommunityPage() {
 
                     {/* Content */}
                     <h3 className="text-[15px] font-bold text-[#0f172a] dark:text-white mb-1.5 group-hover:text-[#3b82f6] transition-colors line-clamp-1 leading-snug">
-                      {p.title}
+                      <button type="button" className="row-trigger" onClick={() => setOpenPost(p)}>{p.title}</button>
                     </h3>
-                    <p className="text-[13px] text-[#475569] dark:text-slate-400 leading-relaxed mb-3 line-clamp-3 font-semibold">
+                    <p className="text-[13px] text-muted-foreground leading-relaxed mb-3 line-clamp-3 font-semibold">
                       {p.body}
                     </p>
 
                     <div className="flex flex-wrap gap-1.5 mb-3">
                       {p.isPinned && (
-                        <span className="flex items-center gap-1 text-[10px] font-black uppercase text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/20 px-2 py-0.5 rounded-md border border-amber-100 dark:border-amber-900/30">
+                        <span className="flex items-center gap-1 text-[10px] font-black uppercase text-caution bg-amber-50 dark:bg-amber-950/20 px-2 py-0.5 rounded-md border border-amber-100 dark:border-amber-900/30">
                           <Pin size={10} /> Pinned
                         </span>
                       )}
@@ -428,18 +420,18 @@ export default function CommunityPage() {
                     </div>
 
                     {/* Actions footer */}
-                    <div className="flex items-center gap-5 pt-3 border-t border-slate-100 dark:border-slate-800/80 mt-3 text-[13px] font-bold text-[#94a3b8]">
+                    <div className="flex items-center gap-5 pt-3 border-t border-slate-100 dark:border-slate-800/80 mt-3 text-[13px] font-bold text-muted-foreground">
                       <button
                         onClick={e => {
                           e.stopPropagation();
                           upvote(p._id);
                         }}
-                        className="flex items-center gap-1.5 hover:text-blue-500 transition-colors"
+                        aria-label="Upvote post" className="relative flex items-center gap-1.5 hover:text-blue-500 transition-colors"
                       >
                         <ArrowUp size={15} />
                         <span>{p.upvotes || 0}</span>
                       </button>
-                      <button className="flex items-center gap-1.5 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
+                      <button onClick={() => setOpenPost(p)} aria-label="View replies" className="relative flex items-center gap-1.5 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
                         <MessageSquare size={15} />
                         <span>{p.replies?.length || 0}</span>
                       </button>
@@ -473,7 +465,7 @@ export default function CommunityPage() {
           {/* Leaderboard */}
           <Card>
             <div className="flex items-center gap-2 mb-4">
-              <Award size={18} className="text-amber-500 animate-badge-float" />
+              <Award size={18} className="text-caution animate-badge-float" />
               <h3 className="text-base font-bold text-[#0f172a] dark:text-white">
                 Sample leaderboard
               </h3>
@@ -482,9 +474,9 @@ export default function CommunityPage() {
               {leaderboard.map((user) => (
                 <div key={user.rank} className="flex items-center gap-3">
                   <span
-                    className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${user.rank <= 3 ? 'text-white' : 'text-[#94a3b8] bg-slate-100 dark:bg-slate-800'}`}
+                    className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${user.rank <= 3 ? 'text-slate-950' : 'text-muted-foreground bg-slate-100 dark:bg-slate-800'}`}
                     style={user.rank <= 3 ? {
-                      background: user.rank === 1 ? '#f59e0b' : user.rank === 2 ? '#94a3b8' : '#cd7f32'
+                      background: user.rank === 1 ? '#f59e0b' : user.rank === 2 ? '#94a3b8' : '#e1a266'
                     } : {}}
                   >
                     {user.rank}
@@ -492,7 +484,7 @@ export default function CommunityPage() {
                   <span className="text-[13px] font-semibold text-[#0f172a] dark:text-slate-200 flex-1 truncate">
                     {user.name}
                   </span>
-                  <span className="text-[13px] font-black text-[#3b82f6]">
+                  <span className="text-[13px] font-black text-info-strong">
                     {user.points.toLocaleString()}
                   </span>
                 </div>
@@ -525,7 +517,7 @@ export default function CommunityPage() {
                 Sample community stats
               </h3>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {[
                 { label: 'Members', value: '12.4K' },
                 { label: 'Posts Today', value: '89' },
@@ -534,9 +526,9 @@ export default function CommunityPage() {
               ].map((s) => (
                 <div key={s.label} className="text-center py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
                   <div className="text-lg font-bold text-[#0f172a] dark:text-white">
-                    {s.value}
+                    <CountUp value={s.value} />
                   </div>
-                  <div className="text-[10px] font-semibold uppercase text-[#94a3b8] tracking-wide mt-0.5">
+                  <div className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wide mt-0.5">
                     {s.label}
                   </div>
                 </div>

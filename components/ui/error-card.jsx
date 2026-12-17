@@ -1,31 +1,17 @@
 'use client';
-import { AlertTriangle, RefreshCw } from 'lucide-react';
 
-/**
- * Shared error state component for dashboard pages.
- * Usage:
- *   const [error, setError] = useState(null);
- *   if (error) return <ErrorCard message={error} onRetry={() => { setError(null); loadData(); }} />;
- */
-export function ErrorCard({ message = 'Something went wrong.', onRetry, className = '' }) {
+import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { EmptyState } from './empty-state';
+
+export function ErrorCard({ message = 'Something went wrong.', onRetry, className = '', compact }) {
   return (
-    <div className={`flex flex-col items-center justify-center min-h-[260px] gap-4 p-8 ${className}`}>
-      <div className="w-14 h-14 rounded-2xl bg-red-50 border border-red-100 flex items-center justify-center">
-        <AlertTriangle size={26} className="text-red-400" />
-      </div>
-      <div className="text-center max-w-xs">
-        <p className="font-semibold text-slate-800 mb-1">Unable to load data</p>
-        <p className="text-sm text-slate-500 leading-relaxed">{message}</p>
-      </div>
+    <EmptyState role="alert" title="Unable to load data" description={message}
+      icon={AlertTriangle} className={className} compact={compact}>
       {onRetry && (
-        <button
-          onClick={onRetry}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-700 transition-colors"
-        >
-          <RefreshCw size={14} />
-          Try again
+        <button type="button" onClick={onRetry} className="ink-button small">
+          <RefreshCw size={15} aria-hidden="true" /> Try again
         </button>
       )}
-    </div>
+    </EmptyState>
   );
 }

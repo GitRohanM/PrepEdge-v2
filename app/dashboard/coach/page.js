@@ -1,4 +1,7 @@
 'use client';
+import { ErrorCard } from '@/components/ui/error-card';
+import { SkeletonCard } from '@/components/ui/skeleton-card';
+import { CountUp } from '@/components/ui/count-up';
 import { useState, useRef, useEffect } from 'react';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { useRouter } from 'next/navigation';
@@ -7,10 +10,9 @@ import { Card } from '@/components/ui/PrepCard';
 import { GradientButton } from '@/components/ui/GradientButton';
 import { Pill } from '@/components/ui/Pill';
 import { ProgressBar } from '@/components/ui/ProgressBar';
-import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
-import { Sparkles, Trash2, Cpu, Bot, Send, Brain, Target, BookOpen, Clock, Activity, MessageSquare } from 'lucide-react';
+import { Sparkles, Trash2, Bot, Send, Brain, Clock, Activity } from 'lucide-react';
 
 const SUGGESTIONS = [
   'Explain useEffect',
@@ -242,14 +244,19 @@ export default function CoachPage() {
     if (list) list.scrollTop = list.scrollHeight;
   }, [messages]);
 
+  const [historyState, setHistoryState] = useState('loading');
+  const [attempt, setAttempt] = useState(0);
+
   // Load conversation history on mount
   useEffect(() => {
     let active = true;
     const fetchHistory = async () => {
+      setHistoryState('loading');
       try {
         const res = await fetch('/api/users/coach', { credentials: 'include' });
         const data = await res.json();
-        if (active && data.success && data.messages && data.messages.length > 0) {
+        if (!data.success) throw new Error();
+        if (active && data.messages?.length) {
           const formatted = data.messages.map(m => ({
             role: m.role,
             content: m.content
@@ -257,17 +264,18 @@ export default function CoachPage() {
           setMessages(formatted);
           setMsgCount(formatted.filter(m => m.role === 'user').length);
         }
-      } catch (err) {
-        console.error('Failed to load coach conversation history:', err);
+        if (active) setHistoryState('ready');
+      } catch {
+        if (active) setHistoryState('error');
       }
     };
     fetchHistory();
     return () => { active = false; };
-  }, []);
+  }, [attempt]);
 
   const send = async (textToSubmit) => {
     const msg = (textToSubmit || input).trim();
-    if (!msg || loading) return;
+    if (!msg || loading || historyState === 'loading') return;
     setInput('');
     setLoading(true);
 
@@ -342,9 +350,9 @@ export default function CoachPage() {
             </h1>
 
           </div>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             Work through an interview question or explore a new topic.
-            {msgCount > 0 && <span className="ml-2 text-blue-500 font-semibold">{msgCount} messages</span>}
+            {msgCount > 0 && <span className="ml-2 text-info-strong font-semibold">{msgCount} messages</span>}
           </p>
         </div>
 
@@ -353,7 +361,7 @@ export default function CoachPage() {
           {msgCount > 2 && (
             <button
               onClick={clearMemory}
-              className="text-xs text-slate-400 hover:text-red-500 transition-colors flex items-center gap-1.5 px-3 py-2 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/20 border border-transparent hover:border-red-100 dark:hover:border-red-900 font-bold"
+              className="text-xs text-muted-foreground hover:text-red-500 transition-colors flex items-center gap-1.5 px-3 py-2 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/20 border border-transparent hover:border-red-100 dark:hover:border-red-900 font-bold"
             >
               <Trash2 size={13} />
               Clear Memory
@@ -370,7 +378,11 @@ export default function CoachPage() {
 
             {/* Messages */}
             <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 bg-slate-50/10 dark:bg-slate-950/5">
-              {messages.map((msg, i) => (
+              {historyState === 'loading' && <SkeletonCard label="Loading conversation" />}
+              {historyState === 'error' && !msgCount && (
+                <ErrorCard compact message="We couldn’t load your conversation." onRetry={() => setAttempt(n => n + 1)} />
+              )}
+              {historyState !== 'loading' && messages.map((msg, i) => (
                 <div key={i} className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
                   <div
                     className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${msg.role === 'assistant' ? 'bg-indigo-50 dark:bg-slate-800' : ''}`}
@@ -383,7 +395,7 @@ export default function CoachPage() {
                     )}
                   </div>
                   <div
-                    className={`max-w-[75%] px-4 py-3 rounded-2xl text-[15px] leading-relaxed font-medium break-words ${msg.role === 'user' ? 'bg-indigo-50 dark:bg-slate-800 text-[#0f172a] dark:text-slate-200 rounded-tr-md' : 'bg-[#f8fafc] dark:bg-slate-900/60 text-[#475569] dark:text-slate-400 rounded-tl-md border border-slate-100/50 dark:border-slate-850'}`}
+                    className={`max-w-[75%] px-4 py-3 rounded-2xl text-[15px] leading-relaxed font-medium break-words ${msg.role === 'user' ? 'bg-indigo-50 dark:bg-slate-800 text-[#0f172a] dark:text-slate-200 rounded-tr-md' : 'bg-[#f8fafc] dark:bg-slate-900/60 text-muted-foreground rounded-tl-md border border-slate-100/50 dark:border-slate-850'}`}
                   >
                     {renderContent(msg.content)}
                   </div>
@@ -410,13 +422,13 @@ export default function CoachPage() {
             {/* Suggested Topics Panel */}
             {messages.length <= 1 && (
               <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-850 bg-slate-50/20 dark:bg-slate-950/10">
-                <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-2 font-bold uppercase tracking-wider">Start with a topic</p>
+                <p className="text-[10px] text-muted-foreground mb-2 font-bold uppercase tracking-wider">Start with a topic</p>
                 <div className="flex gap-1.5 flex-wrap">
                   {SUGGESTIONS.map(s => (
                     <button
                       key={s}
                       onClick={() => send(s)}
-                      className="text-xs px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:border-[#3b82f6]/40 hover:text-[#3b82f6] hover:bg-[#eff6ff] dark:hover:bg-[rgba(59,130,246,0.15)] transition-colors shadow-sm font-semibold"
+                      className="text-xs px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-muted-foreground hover:border-[#3b82f6]/40 hover:text-[#3b82f6] hover:bg-[#eff6ff] dark:hover:bg-[rgba(59,130,246,0.15)] transition-colors shadow-sm font-semibold"
                     >
                       {s}
                     </button>
@@ -440,7 +452,7 @@ export default function CoachPage() {
                 
                 <GradientButton
                   aria-label="Send message" onClick={() => send()}
-                  disabled={loading || !input.trim()}
+                  disabled={loading || historyState === 'loading' || !input.trim()}
                   className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 !p-0"
                 >
                   <Send size={16} />
@@ -462,27 +474,27 @@ export default function CoachPage() {
             <p className="text-xs mb-4">Estimates based on the length and wording of your messages.</p>
             <div className="space-y-4">
               <div>
-                <div className="flex items-center justify-between mb-1.5 text-xs font-bold text-slate-600 dark:text-slate-400">
+                <div className="flex items-center justify-between mb-1.5 text-xs font-bold text-slate-600 dark:text-muted-foreground">
                   <span>Communication</span>
                   <span>{feedback.communication}/10</span>
                 </div>
-                <ProgressBar value={feedback.communication * 10} color="#3b82f6" height={6} />
+                <ProgressBar label="Communication" value={feedback.communication * 10} color="var(--meter-blue)" height={6} />
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1.5 text-xs font-bold text-slate-600 dark:text-slate-400">
+                <div className="flex items-center justify-between mb-1.5 text-xs font-bold text-slate-600 dark:text-muted-foreground">
                   <span>Confidence</span>
                   <span>{feedback.confidence}/10</span>
                 </div>
-                <ProgressBar value={feedback.confidence * 10} color="#a855f7" height={6} />
+                <ProgressBar label="Confidence" value={feedback.confidence * 10} color="var(--meter-purple)" height={6} />
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1.5 text-xs font-bold text-slate-600 dark:text-slate-400">
+                <div className="flex items-center justify-between mb-1.5 text-xs font-bold text-slate-600 dark:text-muted-foreground">
                   <span>Technical Accuracy</span>
                   <span>{feedback.accuracy}/10</span>
                 </div>
-                <ProgressBar value={feedback.accuracy * 10} color="#10b981" height={6} />
+                <ProgressBar label="Technical accuracy" value={feedback.accuracy * 10} color="var(--meter-green)" height={6} />
               </div>
             </div>
           </Card>
@@ -495,8 +507,8 @@ export default function CoachPage() {
             </h3>
             <ul className="space-y-3.5">
               {feedback.suggestions.map((s, idx) => (
-                <li key={idx} className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400 font-semibold leading-relaxed">
-                  <span className="text-[#3b82f6] mt-0.5 font-bold">•</span>
+                <li key={idx} className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-muted-foreground font-semibold leading-relaxed">
+                  <span className="text-info-strong mt-0.5 font-bold">•</span>
                   <span>{s}</span>
                 </li>
               ))}
@@ -510,19 +522,19 @@ export default function CoachPage() {
             </h3>
             <div className="space-y-3">
               {[
-                { label: 'Topics Covered', value: `${sessionStats.topicsCovered}`, color: '#3b82f6', icon: Brain },
-                { label: 'Coaching Hours', value: `${sessionStats.coachingHours.toFixed(1)}`, color: '#a855f7', icon: Clock },
-                { label: 'Improvement Rate', value: `${sessionStats.improvementRate >= 0 ? '+' : ''}${sessionStats.improvementRate}%`, color: '#10b981', icon: Activity }
+                { label: 'Topics Covered', value: `${sessionStats.topicsCovered}`, color: 'var(--meter-blue)', icon: Brain },
+                { label: 'Coaching Hours', value: `${sessionStats.coachingHours.toFixed(1)}`, color: 'var(--meter-purple)', icon: Clock },
+                { label: 'Improvement Rate', value: `${sessionStats.improvementRate >= 0 ? '+' : ''}${sessionStats.improvementRate}%`, color: 'var(--meter-green)', icon: Activity }
               ].map((s) => {
                 const Icon = s.icon;
                 return (
                   <div key={s.label} className="flex items-center justify-between py-2 border-b last:border-0 dark:border-slate-800">
-                    <span className="text-[13px] text-[#475569] dark:text-slate-450 flex items-center gap-1.5">
-                      <Icon size={14} className="text-slate-400" />
+                    <span className="text-[13px] text-muted-foreground flex items-center gap-1.5">
+                      <Icon size={14} className="text-muted-foreground" />
                       {s.label}
                     </span>
                     <span className="text-lg font-bold" style={{ color: s.color }}>
-                      {s.value}
+                      <CountUp value={s.value} />
                     </span>
                   </div>
                 );

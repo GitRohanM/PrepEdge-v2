@@ -1,4 +1,7 @@
 'use client';
+import { EmptyState } from '@/components/ui/empty-state';
+import { SkeletonCard } from '@/components/ui/skeleton-card';
+import { CountUp } from '@/components/ui/count-up';
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
@@ -7,12 +10,7 @@ import { ArrowRight, ChartColumn, CheckCheck, FileSearch, History, Lightbulb, Me
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { ErrorCard } from '@/components/ui/error-card';
 import { Card } from '@/components/ui/PrepCard';
-
-const skills = [
-  ['communicationClarity', 'Communication', '#9358ef'],
-  ['conceptUnderstanding', 'Technical ability', '#42bd88'],
-  ['problemSolvingApproach', 'Problem solving', '#ffbb33'],
-];
+import { SkillBreakdown } from '@/components/ui/skill-breakdown';
 
 const shortcuts = [
   ['/dashboard/resume', FileSearch, 'Analyze a resume', '#ffdf84'],
@@ -40,8 +38,8 @@ export default function DashboardPage() {
   const firstName = user?.name?.trim().split(' ')[0];
   const metrics = [
     [CheckCheck, 'Completed interviews', stats?.totalSessions ?? 0, '#b0edc9'],
-    [Target, 'Average score', hasSessions ? Math.round(stats.avgScore) + '%' : '—', '#dbbaff'],
-    [ChartColumn, 'Best score', hasSessions ? stats.bestScore + '%' : '—', '#ffdc73'],
+    [Target, 'Average score', hasSessions && stats.avgScore != null ? Math.round(stats.avgScore) + '%' : '—', '#dbbaff'],
+    [ChartColumn, 'Best score', hasSessions && stats.bestScore != null ? stats.bestScore + '%' : '—', '#ffdc73'],
   ];
 
   return (
@@ -55,35 +53,34 @@ export default function DashboardPage() {
         </div>
         <Image src="/landing/interview-coach.webp" alt="" width={260} height={208} unoptimized />
       </section>
-      {failed ? <ErrorCard message="We couldn’t load your progress." onRetry={() => { setFailed(false); setAttempt(attempt + 1); }} /> : (
+      {failed ? <ErrorCard message="We couldn’t load your progress." onRetry={() => { setFailed(false); setAttempt(attempt + 1); }} /> : !data ? (
+        <div role="status" aria-label="Loading your progress" className="overview">
+          <div className="metric-grid">{metrics.map(([, name]) => <SkeletonCard key={name} label={'Loading ' + name} />)}</div>
+          <div className="progress-columns"><SkeletonCard label="Loading skills" /><SkeletonCard label="Loading interviews" /></div>
+        </div>
+      ) : (
         <>
           <section className="metric-grid" aria-label="Interview statistics" aria-busy={!data}>
             {metrics.map(([Icon, name, value, color]) => (
               <Card key={name} className="metric">
                 <span className="sticker" style={{ background: color }}><Icon size={22} /></span>
-                <div><p>{name}</p><b>{data ? value : '…'}</b></div>
+                <div><p>{name}</p><b><CountUp value={value} /></b></div>
               </Card>
             ))}
           </section>
           <div className="progress-columns">
             <Card>
               <div className="panel-title"><h2>Skill breakdown</h2><Link href="/dashboard/analytics">Analytics <ArrowRight size={15}/></Link></div>
-              {skills.map(([key, name, color]) => {
-                const score = dimensions?.[key] ?? 0;
-                return <div className="skill-meter" key={key}>
-                  <div>{name}<b>{hasSessions ? score + '%' : '—'}</b></div>
-                  <div><span style={{ width: score + '%', background: color }} /></div>
-                </div>;
-              })}
+              <SkillBreakdown dimensions={hasSessions ? dimensions : null} />
             </Card>
             <Card>
               <div className="panel-title"><h2>Recent interviews</h2><Link href="/dashboard/history">History <ArrowRight size={15}/></Link></div>
-              {!data ? <p role="status">Loading interviews…</p> : !recentSessions.length ?
-                <div className="history-empty"><History size={30} /><p>Your completed interviews and scores will appear here.</p></div> :
+              {!recentSessions.length ?
+                <EmptyState compact icon={History} title="No interviews yet" description="Your completed interviews and scores will appear here." /> :
                 recentSessions.slice(0, 3).map(item => (
                   <div className="recent-session" key={item._id}>
                     <div><b>{item.role}</b><small>{new Date(item.completedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · {item.difficulty}</small></div>
-                    <strong>{item.avgScore ?? 0}%</strong>
+                    <strong>{item.avgScore == null ? '—' : item.avgScore + '%'}</strong>
                   </div>
                 ))}
             </Card>

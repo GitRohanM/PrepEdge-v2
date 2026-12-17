@@ -13,6 +13,10 @@ module.exports = {
     extend: {
       colors: {
         // shadcn tokens — used by Card, Button, Badge etc.
+        positive: 'var(--meter-green)',
+        caution: 'var(--meter-amber)',
+        negative: 'var(--meter-red)',
+        'info-strong': 'var(--meter-blue)',
         border:      "hsl(var(--border))",
         input:       "hsl(var(--input))",
         ring:        "hsl(var(--ring))",
