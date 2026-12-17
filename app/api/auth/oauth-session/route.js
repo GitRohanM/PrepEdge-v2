@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth-options';
+import { auth } from '@/lib/auth-options';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
 import { setAuthCookies } from '@/lib/auth';
@@ -8,7 +7,7 @@ import { logError, logWarn } from '@/lib/logger';
 
 export async function POST() {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await auth();
 
     if (!session?.user?.email) {
       return NextResponse.json({ success: false, message: 'No active OAuth session' }, { status: 401 });
