@@ -1,9 +1,8 @@
 import React from 'react'
 
-interface GradientButtonProps {
+interface GradientButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   children: React.ReactNode
   className?: string
-  onClick?: () => void
   fullWidth?: boolean
   size?: 'sm' | 'md' | 'lg'
 }
@@ -11,9 +10,9 @@ interface GradientButtonProps {
 export function GradientButton({
   children,
   className = '',
-  onClick,
   fullWidth = false,
   size = 'md',
+  ...props
 }: GradientButtonProps) {
   const sizeClasses = {
     sm: 'px-3 py-1.5 text-xs rounded-lg',
@@ -23,7 +22,7 @@ export function GradientButton({
   return (
     <button
       className={`gradient-btn ${sizeClasses[size]} ${fullWidth ? 'w-full' : ''} flex items-center justify-center gap-2 font-semibold ${className}`}
-      onClick={onClick}
+      {...props}
     >
       {children}
     </button>

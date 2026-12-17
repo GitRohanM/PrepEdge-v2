@@ -165,7 +165,7 @@ function AdminPageInner() {
         <div className="absolute inset-0 border-4 border-slate-200 dark:border-slate-800 rounded-full" />
         <div className="absolute inset-0 border-4 border-t-indigo-600 rounded-full animate-spin" />
       </div>
-      <p className="text-sm font-bold tracking-wide animate-pulse">Loading SaaS Admin Telemetry...</p>
+      <p className="text-sm font-bold tracking-wide animate-pulse">Loading overview…</p>
     </div>
   );
 
@@ -203,36 +203,14 @@ function AdminPageInner() {
 
   return (
     <div className="relative min-h-[85vh] space-y-6">
-      {/* ── Visual Ambient haze background blobs ── */}
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden>
-        <div className="absolute -top-40 -left-40 w-[500px] h-[500px] rounded-full bg-indigo-500/10 dark:bg-indigo-900/10 blur-[120px]" />
-        <div className="absolute top-20 right-0 w-[400px] h-[400px] rounded-full bg-purple-500/8 dark:bg-purple-900/8 blur-[120px]" />
-        <div className="absolute bottom-10 left-1/4 w-[360px] h-[360px] rounded-full bg-pink-500/5 dark:bg-pink-900/5 blur-[120px]" />
-      </div>
-
-      {/* Header Banner */}
-      <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 rounded-3xl p-6 sm:p-8 text-white border border-slate-800 shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-[300px] h-[300px] bg-indigo-500/10 rounded-full blur-[100px] -mr-20 -mt-20 pointer-events-none" />
-        
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative z-10">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-white/10 dark:bg-white/5 border border-white/15 flex items-center justify-center shadow-inner">
-              <ShieldCheck size={22} className="text-indigo-400" strokeWidth={1.8} />
-            </div>
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight m-0" style={{ fontFamily: "'Clash Display', sans-serif" }}>
-                Admin <span className="text-indigo-400">Panel</span>
-              </h1>
-              <p className="text-slate-400 text-xs sm:text-sm font-medium mt-1">
-                Full telemetry control · Users, mock questions, corporate jobs, and parameters.
-              </p>
-            </div>
+      <div className="admin-summary">
+        <div className="flex justify-between items-center gap-4 flex-wrap">
+          <div>
+            <h1>Admin <span className="gradient-text">overview</span></h1>
+            <p className="mt-2 text-sm">Manage accounts, interview questions, jobs and platform settings.</p>
           </div>
-          <button 
-            onClick={loadAll} 
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-white text-xs font-bold hover:bg-white/15 transition-all shadow-md select-none hover:scale-[1.02] active:scale-[0.98]"
-          >
-            <RefreshCw size={13} className="animate-spin-slow" /> Refresh Telemetry
+          <button onClick={loadAll} className="ink-button small">
+            <RefreshCw size={16} /> Refresh
           </button>
         </div>
 
@@ -242,7 +220,7 @@ function AdminPageInner() {
             <motion.div 
               key={label}
               whileHover={{ y: -2 }}
-              className="bg-white/5 hover:bg-white/10 dark:bg-slate-900/40 dark:hover:bg-slate-900/60 rounded-2xl p-4 border border-white/10 dark:border-slate-800 transition-all flex flex-col justify-between min-h-[110px]"
+              className="admin-metric"
             >
               <div className="flex justify-between items-start">
                 <span className="text-[11px] text-slate-400 font-extrabold uppercase tracking-wider">{label}</span>
@@ -254,7 +232,7 @@ function AdminPageInner() {
                 </div>
               </div>
               <div className="mt-3">
-                <div className="text-2xl sm:text-3xl font-black tracking-tight leading-none text-white">{value}</div>
+                <div className="text-2xl sm:text-3xl font-bold tracking-tight leading-none">{value}</div>
                 <div className="text-[10px] text-slate-400 mt-1 font-semibold">{desc}</div>
               </div>
             </motion.div>
@@ -585,7 +563,7 @@ function AdminPageInner() {
 
                 {/* Scrollable Vault list */}
                 <div className="xl:col-span-7">
-                  <div className="bg-white/80 dark:bg-slate-900/60 backdrop-blur-xl rounded-3xl border border-slate-200/60 dark:border-slate-800/40 overflow-hidden shadow-lg">
+                  <div className="card-base !p-0 overflow-hidden">
                     <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800/80 flex justify-between items-center bg-slate-50/50 dark:bg-slate-950/20">
                       <div className="flex items-center gap-2">
                         <HelpCircle size={16} className="text-indigo-500" />

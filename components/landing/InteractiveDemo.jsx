@@ -1,137 +1,85 @@
-"use client";
+'use client';
 
-import { useEffect, useRef, useState } from "react";
-import { Bot, User, Sparkles } from "lucide-react";
-import { Card3D } from "@/components/ui/card-3d";
+import { useState } from 'react';
+import { ArrowRight, RotateCcw, Sparkles, Check, Lightbulb, Mic } from 'lucide-react';
 
-const fullAnswer =
-  "Sure — I'm a product engineer with 4 years scaling React platforms. At Acme I led a checkout rebuild that lifted conversion 22%. I love turning ambiguous problems into measurable outcomes.";
-
-const scores = [
-  { label: "Communication", value: 8 },
-  { label: "Confidence", value: 7 },
-  { label: "Technical Accuracy", value: 9 },
+const rounds = [
+  {
+    topic: 'Behavioral',
+    question: 'Tell me about a time you disagreed with a teammate.',
+    answers: [
+      ['We argued about the launch date, but we worked it out and shipped on time.', 'The outcome is clear. Explain how you resolved the disagreement so the interviewer can see your role in it.'],
+      ['A teammate wanted to delay our launch for testing. I proposed a pilot with ten customers. We caught two bugs and still shipped on time.', 'You showed what was at stake, the action you took and a concrete result. Add how your teammate responded to your proposal.'],
+    ], best: 1,
+  },
+  {
+    topic: 'Technical',
+    question: 'How would you speed up a slow database query?',
+    answers: [
+      ['I’d inspect the query plan for full table scans, test an index on the filtered columns, then compare latency and write costs.', 'You gave a diagnostic step and a way to verify the fix. To go further, explain what you would try if the index didn’t help.'],
+      ['I’d add indexes to every column so searches run faster.', 'Indexes can slow writes and use extra space. Start by looking at the query plan and narrow the change to the columns in use.'],
+    ], best: 0,
+  },
+  {
+    topic: 'System design',
+    question: 'How would you prevent a popular link from overloading a URL shortener?',
+    answers: [
+      ['I’d run more copies of the app behind a load balancer.', 'Extra servers help with traffic, but repeated lookups can still overload the database. Explain how you would cache popular links.'],
+      ['I’d cache redirects at the edge, set a short expiry for editable links and monitor cache misses and database load.', 'You addressed the hot link and the risk of stale data. You could also discuss what happens when a cache entry expires during a traffic spike.'],
+    ], best: 1,
+  },
 ];
 
-const suggestions = ["Mention specific achievements", "Be more concise", "Project more confidence"];
-
 export function InteractiveDemo() {
-  const ref = useRef(null);
-  const [typed, setTyped] = useState("");
-  const [started, setStarted] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => e.isIntersecting && setStarted(true), { threshold: 0.3 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (!started) return;
-    let i = 0;
-    const id = setInterval(() => {
-      i++;
-      setTyped(fullAnswer.slice(0, i));
-      if (i >= fullAnswer.length) clearInterval(id);
-    }, 22);
-    return () => clearInterval(id);
-  }, [started]);
-
+  const [topic, setTopic] = useState(0);
+  const [choice, setChoice] = useState(null);
+  const round = rounds[topic];
+  function changeTopic(next) {
+    setTopic(next);
+    setChoice(null);
+  }
+  const best = choice === round.best;
   return (
-    <section id="demo" ref={ref} className="relative flex flex-col justify-center overflow-hidden py-16 sm:py-20">
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-10 h-[420px] w-[760px] -translate-x-1/2 rounded-full bg-brand/10 blur-[120px]" />
-      </div>
-
-      <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="mx-auto max-w-2xl text-center">
-          <div className="text-xs font-semibold uppercase tracking-[0.18em] text-brand animate-badge-float">Live demo</div>
-          <h2 className="mt-3 text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-semibold tracking-tight">
-            Watch the AI coach <span className="text-gradient">in action</span>.
-          </h2>
-          <p className="mt-3 sm:mt-4 text-sm sm:text-base text-muted-foreground">A real interview turn — question, answer, and tactical feedback in seconds.</p>
+    <section id="how-it-works" className="demo-section">
+      <div className="wrap demo-layout section-block" id="demo">
+        <div>
+          <span className="kicker">How it works</span>
+          <h2>Take a <em>practice round.</em></h2>
+          <ol className="demo-steps">
+            <li><b>Pick an interview.</b><p>Choose a topic to see a sample question.</p></li>
+            <li><b>Try an answer.</b><p>Select a sample response. In a full interview you can speak or type your own.</p></li>
+            <li><b>Review the feedback.</b><p>Compare both answers and see what makes one stronger.</p></li>
+          </ol>
         </div>
-
-        <div className="mt-8 sm:mt-10 grid items-stretch gap-4 sm:gap-6 lg:mt-12 lg:grid-cols-2">
-          {/* Chat */}
-          <Card3D className="flex h-full flex-col glass-mesh-card p-6 shadow-elevated">
-            <div className="flex items-center justify-between border-b border-border/50 pb-4">
-              <div className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full bg-red-400/80" />
-                <span className="h-2.5 w-2.5 rounded-full bg-yellow-400/80" />
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
-              </div>
-              <div className="text-xs text-muted-foreground">Behavioral · Round 1</div>
-            </div>
-
-            <div className="mt-6 flex-1 space-y-5">
-              {/* AI bubble */}
-              <div className="flex items-start gap-3">
-                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-gradient text-brand-foreground shadow-soft">
-                  <Bot className="h-4 w-4" />
+        <div className="sample-round">
+          <div className="topic-row" role="group" aria-label="Interview topic">
+            {rounds.map(({ topic: title }, i) =>
+              <button key={title} onClick={() => changeTopic(i)} aria-pressed={i === topic}>{title}</button>
+            )}
+          </div>
+          <div className="sample-content">
+            <div className="sample-label"><Mic size={16} /> Sample question</div>
+            <h3>{round.question}</h3>
+            {round.answers.map(([answer], i) => (
+              <button key={answer} className="choice" aria-pressed={choice === i} onClick={() => setChoice(i)}>
+                <span>{i === 0 ? 'A' : 'B'}</span>{answer}
+              </button>
+            ))}
+            <div aria-live="polite">
+              {choice !== null && (
+                <div className="sample-feedback">
+                  <strong>{best ? <Check size={17} /> : <Lightbulb size={17} />}{best ? 'Stronger answer' : 'Room to improve'}</strong>
+                  <p>{round.answers[choice][1]}</p>
+                  <button onClick={() => changeTopic((topic + 1) % rounds.length)}>
+                    {topic === rounds.length - 1 ? <>Start over <RotateCcw size={15} /></> : <>Next question <ArrowRight size={16} /></>}
+                  </button>
                 </div>
-                <div className="max-w-[80%] rounded-2xl rounded-tl-sm border border-border bg-background/70 px-4 py-3 text-sm leading-relaxed shadow-soft">
-                  <span className="font-semibold text-foreground">AI Coach:</span>{" "}
-                  <span className="text-muted-foreground">Tell me about yourself.</span>
-                </div>
-              </div>
-
-              {/* User bubble with typing */}
-              <div className="flex items-start justify-end gap-3">
-                <div className="max-w-[80%] rounded-2xl rounded-tr-sm bg-brand-gradient px-4 py-3 text-sm leading-relaxed text-brand-foreground shadow-soft">
-                  {typed}
-                  {typed.length < fullAnswer.length && (
-                    <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse bg-brand-foreground" />
-                  )}
-                </div>
-                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-border bg-card text-foreground shadow-soft">
-                  <User className="h-4 w-4" />
-                </div>
-              </div>
+              )}
+              {choice === null && <span className="sample-hint"><Sparkles size={16} /> Pick an answer to see sample feedback</span>}
             </div>
-          </Card3D>
-
-          {/* Feedback */}
-          <Card3D className="flex h-full flex-col glass-mesh-card p-6 shadow-elevated">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <Sparkles className="h-4 w-4 text-brand" />
-              Instant AI Feedback
-            </div>
-
-            <div className="mt-6 space-y-4">
-              {scores.map((s, i) => (
-                <div key={s.label}>
-                  <div className="mb-1.5 flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">{s.label}</span>
-                    <span className="font-semibold text-foreground">{s.value}/10</span>
-                  </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                    <div
-                      className="h-full rounded-full bg-brand-gradient transition-[width] duration-1000 ease-out"
-                      style={{ width: started ? `${s.value * 10}%` : "0%", transitionDelay: `${i * 0.15}s` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-6 glass-mesh-card p-4">
-              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Suggestions</div>
-              <ul className="mt-3 space-y-2 text-sm">
-                {suggestions.map((sg) => (
-                  <li key={sg} className="flex items-start gap-2">
-                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
-                    <span className="text-foreground/90">{sg}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </Card3D>
+          </div>
         </div>
       </div>
     </section>
   );
 }
-

@@ -11,14 +11,14 @@ interface ProgressBarProps {
 
 export function ProgressBar({
   value,
-  color = '#3b82f6',
+  color = '#8142ee',
   height = 8,
   className = '',
   gradient = false,
 }: ProgressBarProps) {
   const bgStyle = gradient
     ? {
-        background: 'linear-gradient(135deg, #3b82f6, #a855f7)',
+        background: 'linear-gradient(135deg, #8142ee, #a855f7)',
       }
     : {
         background: color,
@@ -28,7 +28,7 @@ export function ProgressBar({
       className={`w-full rounded-full overflow-hidden ${className}`}
       style={{
         height,
-        background: '#f1f5f9',
+        background: 'var(--rule)',
       }}
     >
       <motion.div

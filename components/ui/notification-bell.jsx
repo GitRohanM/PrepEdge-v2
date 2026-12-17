@@ -100,9 +100,9 @@ export function NotificationBell({ className }) {
             markAllAsRead();
           }
         }}
-        className="relative p-2 rounded-lg hover:bg-slate-100 transition-colors"
+        aria-label="Notifications" aria-expanded={showDropdown} className="relative icon-action"
       >
-        <Bell size={20} className="text-slate-600" />
+        <Bell size={20} />
         {unreadCount > 0 && (
           <Badge
             variant="destructive"
@@ -114,10 +114,10 @@ export function NotificationBell({ className }) {
       </button>
 
       {showDropdown && (
-        <div className="absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-lg border border-slate-200 z-50">
+        <div className="notification-list">
           <div className="p-4 border-b border-slate-200">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-slate-900">Notifications</h3>
+              <h3 className="font-semibold text-slate-900 dark:text-slate-100">Notifications</h3>
               {unreadCount > 0 && (
                 <Button
                   variant="ghost"
@@ -145,8 +145,8 @@ export function NotificationBell({ className }) {
               notifications.map((notification) => (
                 <div
                   key={notification._id}
-                  className={`p-4 border-b border-slate-100 hover:bg-slate-50 cursor-pointer transition-colors group ${
-                    !notification.isRead ? 'bg-blue-50' : ''
+                  className={`p-4 border-b border-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors group ${
+                    !notification.isRead ? 'bg-blue-50 dark:bg-violet-950' : ''
                   }`}
                   onClick={() => handleNotificationClick(notification)}
                 >
@@ -156,11 +156,11 @@ export function NotificationBell({ className }) {
                         {!notification.isRead && (
                           <div className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0" />
                         )}
-                        <h4 className="font-medium text-slate-900 text-sm truncate">
+                        <h4 className="font-medium text-slate-900 dark:text-slate-100 text-sm truncate">
                           {notification.title}
                         </h4>
                       </div>
-                      <p className="text-slate-600 text-sm leading-relaxed">
+                      <p className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed">
                         {notification.message}
                       </p>
                       <p className="text-xs text-slate-400 mt-1">
@@ -177,7 +177,7 @@ export function NotificationBell({ className }) {
                         e.stopPropagation();
                         deleteNotification(notification._id);
                       }}
-                      className="ml-2 p-1 rounded hover:bg-slate-200 transition-colors opacity-0 group-hover:opacity-100"
+                      aria-label="Delete notification" className="ml-2 p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700"
                     >
                       <X size={14} className="text-slate-400" />
                     </button>

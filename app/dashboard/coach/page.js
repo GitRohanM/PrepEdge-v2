@@ -1,5 +1,6 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
+import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { useRouter } from 'next/navigation';
 import { handleUpgradeRequired } from '@/lib/handle-upgrade-required';
 import { Card } from '@/components/ui/PrepCard';
@@ -24,10 +25,12 @@ const SUGGESTIONS = [
 
 export default function CoachPage() {
   const router = useRouter();
+  const user = useWorkspaceUser();
+  const memory = user?.planSummary?.limits?.coachMemoryEnabled;
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      content: "Hi! I'm your PrepEdge AI Coach.\n\nJust say **\"Explain [topic]\"** and I'll give you a complete, code-included breakdown ready for interviews.\n\n**I can explain:** useState · useEffect · useMemo · useCallback · useRef · useContext · Virtual DOM · Closures · Event Loop · Promises · async/await · CORS · JWT · REST API · Node.js · MongoDB · SQL · System Design · Docker · Git · STAR Method · Salary Negotiation · Tell me about yourself\n\nWhat do you want to learn today?",
+      content: "What would you like to practice? Ask me about a technical concept or share an interview answer you want to improve.",
     },
   ]);
   const [input, setInput] = useState('');
@@ -235,7 +238,8 @@ export default function CoachPage() {
   }, [messages]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const list = bottomRef.current?.parentElement;
+    if (list) list.scrollTop = list.scrollHeight;
   }, [messages]);
 
   // Load conversation history on mount
@@ -334,18 +338,18 @@ export default function CoachPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-[28px] font-extrabold tracking-[-0.03em] text-[#0f172a] dark:text-white leading-tight">
-              AI Study <span className="gradient-text">Coach</span>
+              AI <span className="gradient-text">coach</span>
             </h1>
-            <Pill variant="purple">LangChain Memory</Pill>
+
           </div>
           <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-            Remembers your conversation · Ask it to explain any topic in depth
-            {msgCount > 0 && <span className="ml-2 text-blue-500 font-semibold">{msgCount} messages in memory</span>}
+            Work through an interview question or explore a new topic.
+            {msgCount > 0 && <span className="ml-2 text-blue-500 font-semibold">{msgCount} messages</span>}
           </p>
         </div>
 
         <div className="flex gap-2 flex-wrap items-center">
-          <Pill variant="success">Memory Active</Pill>
+          {memory && <Pill variant="success">Memory on</Pill>}
           {msgCount > 2 && (
             <button
               onClick={clearMemory}
@@ -360,31 +364,9 @@ export default function CoachPage() {
 
       <div className="grid grid-cols-12 gap-4">
         {/* Chat Panel */}
-        <div className="col-span-12 lg:col-span-9 flex flex-col h-[500px] lg:h-[calc(100vh-180px)]">
+        <div className="col-span-12 lg:col-span-9 flex flex-col h-[max(520px,calc(100dvh-215px))]">
           <Card className="flex-1 flex flex-col !p-0 overflow-hidden relative">
-            {/* Header */}
-            <div className="px-5 py-3.5 border-b flex items-center justify-between" style={{ borderColor: 'rgba(0,0,0,0.07)' }}>
-              <div className="flex items-center gap-2.5">
-                <div
-                  className="w-9 h-9 rounded-xl flex items-center justify-center"
-                  style={{ background: 'linear-gradient(135deg, #3b82f6, #a855f7)' }}
-                >
-                  <Bot size={18} className="text-white" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-[#0f172a] dark:text-slate-200">
-                    PrepEdge AI Coach
-                  </h3>
-                  <span className="text-[11px] text-emerald-500 font-medium flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    Online
-                  </span>
-                </div>
-              </div>
-              <span className="text-[10px] text-[#94a3b8] font-bold uppercase tracking-wider flex items-center gap-1.5">
-                <Cpu size={12} className="text-blue-500 animate-pulse" /> Live Session Console
-              </span>
-            </div>
+            <div className="coach-heading"><Bot size={22} />PrepEdge AI coach</div>
 
             {/* Messages */}
             <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 bg-slate-50/10 dark:bg-slate-950/5">
@@ -397,11 +379,11 @@ export default function CoachPage() {
                     {msg.role === 'assistant' ? (
                       <Bot size={15} className="text-indigo-500 dark:text-indigo-400" />
                     ) : (
-                      <span className="text-white text-[10px] font-bold">RM</span>
+                      <span className="text-white text-[12px] font-bold">{user?.name?.[0]}</span>
                     )}
                   </div>
                   <div
-                    className={`max-w-[75%] px-4 py-3 rounded-2xl text-[13px] leading-relaxed font-semibold shadow-sm ${msg.role === 'user' ? 'bg-indigo-50 dark:bg-slate-800 text-[#0f172a] dark:text-slate-200 rounded-tr-md' : 'bg-[#f8fafc] dark:bg-slate-900/60 text-[#475569] dark:text-slate-400 rounded-tl-md border border-slate-100/50 dark:border-slate-850'}`}
+                    className={`max-w-[75%] px-4 py-3 rounded-2xl text-[15px] leading-relaxed font-medium break-words ${msg.role === 'user' ? 'bg-indigo-50 dark:bg-slate-800 text-[#0f172a] dark:text-slate-200 rounded-tr-md' : 'bg-[#f8fafc] dark:bg-slate-900/60 text-[#475569] dark:text-slate-400 rounded-tl-md border border-slate-100/50 dark:border-slate-850'}`}
                   >
                     {renderContent(msg.content)}
                   </div>
@@ -428,7 +410,7 @@ export default function CoachPage() {
             {/* Suggested Topics Panel */}
             {messages.length <= 1 && (
               <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-850 bg-slate-50/20 dark:bg-slate-950/10">
-                <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-2 font-bold uppercase tracking-wider">Suggested Topics:</p>
+                <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-2 font-bold uppercase tracking-wider">Start with a topic</p>
                 <div className="flex gap-1.5 flex-wrap">
                   {SUGGESTIONS.map(s => (
                     <button
@@ -451,13 +433,13 @@ export default function CoachPage() {
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
-                  placeholder="Ask your AI coach anything..."
+                  aria-label="Message your coach" placeholder="Ask your coach…"
                   className="flex-1 px-4 py-2.5 rounded-xl border bg-white dark:bg-slate-950 text-sm text-[#0f172a] dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-200 placeholder:text-[#94a3b8] dark:placeholder:text-[#475569]"
                   style={{ borderColor: 'rgba(0,0,0,0.07)' }}
                 />
                 
                 <GradientButton
-                  onClick={() => send()}
+                  aria-label="Send message" onClick={() => send()}
                   disabled={loading || !input.trim()}
                   className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 !p-0"
                 >
@@ -470,13 +452,14 @@ export default function CoachPage() {
 
         {/* Right Panel: Evaluators & Suggestions */}
         <div className="col-span-12 lg:col-span-3 flex flex-col space-y-4">
-          {/* Instant AI Feedback Evaluator */}
+          {msgCount > 0 && <>
           <Card>
             <h3 className="text-base font-bold text-[#0f172a] dark:text-white mb-4 flex items-center gap-2">
               <Sparkles size={16} className="text-indigo-500" />
-              <span>Instant AI Feedback</span>
+              <span>Practice estimates</span>
             </h3>
             
+            <p className="text-xs mb-4">Estimates based on the length and wording of your messages.</p>
             <div className="space-y-4">
               <div>
                 <div className="flex items-center justify-between mb-1.5 text-xs font-bold text-slate-600 dark:text-slate-400">
@@ -504,7 +487,8 @@ export default function CoachPage() {
             </div>
           </Card>
 
-          {/* Actionable Suggestions */}
+          </>}
+          {/* Practice tips */}
           <Card>
             <h3 className="text-sm font-bold text-[#0f172a] dark:text-white mb-3">
               Actionable Suggestions
@@ -519,10 +503,10 @@ export default function CoachPage() {
             </ul>
           </Card>
 
-          {/* Session Insights */}
+          {msgCount > 0 && (
           <Card>
             <h3 className="text-base font-bold text-[#0f172a] dark:text-white mb-3">
-              Session Insights
+              Session estimates
             </h3>
             <div className="space-y-3">
               {[
@@ -545,6 +529,7 @@ export default function CoachPage() {
               })}
             </div>
           </Card>
+          )}
         </div>
       </div>
     </motion.div>

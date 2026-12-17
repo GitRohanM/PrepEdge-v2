@@ -49,11 +49,11 @@ export default function CompanyDashboard() {
       {/* Page Header */}
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
         <div>
-          <h1>{user?.companyName || 'Company'} Portal 🏢</h1>
+          <h1>{user?.companyName || 'Company'}</h1>
           <p>Manage jobs, review candidates, and grow your team.</p>
         </div>
-        <Link href="/company/jobs" className="btn-primary-v2" style={{ background: 'linear-gradient(135deg, #3b82f6, #a855f7)', boxShadow: '0 4px 14px rgba(59,130,246,0.3)' }}>
-          <Plus size={15} /> Post Job
+        <Link href="/company/jobs" className="btn-primary-v2">
+          <Plus size={15} /> Post a job
         </Link>
       </div>
 
@@ -127,7 +127,7 @@ export default function CompanyDashboard() {
               </div>
               <h3>No jobs posted yet</h3>
               <p>Post your first job to start receiving applications from PrepEdge students</p>
-              <Link href="/company/jobs" className="btn-primary-v2" style={{ fontSize: 13, background: 'linear-gradient(135deg,#3b82f6,#a855f7)', boxShadow: '0 4px 14px rgba(59,130,246,0.3)' }}>
+              <Link href="/company/jobs" className="btn-primary-v2">
                 <Plus size={13} /> Post Job
               </Link>
             </div>

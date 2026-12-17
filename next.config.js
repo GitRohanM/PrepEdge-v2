@@ -35,7 +35,7 @@ const nextConfig = {
     return [
       {
         source: '/favicon.ico',
-        destination: '/logo-active.png?v=21',
+        destination: '/mark.svg',
         permanent: false,
       },
     ];

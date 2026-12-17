@@ -56,9 +56,9 @@ module.exports = {
         sm: "calc(var(--radius) - 4px)",
       },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
+        sans: ['DM Sans Variable', 'sans-serif'],
         mono: ['JetBrains Mono', 'monospace'],
-        display: ['Sora', 'Space Grotesk', 'Inter', 'system-ui', 'sans-serif'],
+        display: ['Bricolage Grotesque Variable', 'system-ui', 'sans-serif'],
       },
       backgroundImage: {
         "brand-gradient": "var(--gradient-brand)",

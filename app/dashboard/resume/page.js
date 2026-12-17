@@ -80,7 +80,7 @@ export default function ResumePage() {
             Resume <span className="gradient-text">Analyzer</span>
           </h1>
           <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-            Deep ATS analysis with section-by-section intelligent feedback
+            Check how well your resume matches a role and see what to improve.
           </p>
         </div>
 
@@ -105,9 +105,9 @@ export default function ResumePage() {
               <div className="space-y-6">
                 <div className="space-y-2">
                   <label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">
-                    Target Role
+                    Target role
                   </label>
-                  <select
+                  <select aria-label="Target role"
                     className="w-full px-4 py-2.5 rounded-xl border text-sm font-semibold text-[#0f172a] bg-white dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                     style={{ borderColor: 'rgba(0,0,0,0.07)' }}
                     value={targetRole}
@@ -123,13 +123,14 @@ export default function ResumePage() {
                   accept=".pdf,.txt,application/pdf,text/plain"
                   multiple={false}
                   maxFiles={1}
-                  label="Upload your resume"
+                  label="Choose a resume or drop it here" disabled={loading}
                   sublabel="PDF or TXT files only"
                   onFileSelect={(f) => {
                     if (f && (f.type === 'application/pdf' || f.type === 'text/plain' || f.name.endsWith('.txt'))) {
                       setFile(f);
                       setError('');
                     } else if (f) {
+                      setFile(null);
                       setError('Please upload a PDF or TXT file.');
                     } else {
                       setFile(null);
@@ -145,14 +146,14 @@ export default function ResumePage() {
                   </Alert>
                 )}
 
-                <GradientButton onClick={analyze} fullWidth size="lg" className="h-12 shadow-lg shadow-blue-500/10">
+                <GradientButton onClick={analyze} disabled={!file || loading} fullWidth size="lg" className="h-12 shadow-lg shadow-blue-500/10">
                   {loading ? (
                     <span className="flex items-center gap-2">
                       <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                       Analyzing with AI...
                     </span>
                   ) : (
-                    'Analyze Resume →'
+                    'Analyze resume →'
                   )}
                 </GradientButton>
               </div>

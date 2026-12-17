@@ -29,7 +29,6 @@ export default function DashboardLayout({ children }) {
     <DashboardShell
       navItems={NAV}
       roleName="Student"
-      themeKey="student"
       basePath="/dashboard"
       accountTypeCheck={user => user.accountType === 'student' && !user.isAdmin}
     >

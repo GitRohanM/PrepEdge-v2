@@ -53,11 +53,11 @@ export default function InterviewerDashboard() {
       {/* Page Header */}
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
         <div>
-          <h1>Welcome, {user?.name?.split(' ')[0] || 'Interviewer'} 👋</h1>
+          <h1>Welcome, {user?.name?.split(' ')[0] || 'Interviewer'}</h1>
           <p>Manage your services, availability, and booked sessions.</p>
         </div>
-        <Link href="/interviewer/slots" className="btn-primary-v2" style={{ background: 'linear-gradient(135deg, #3b82f6, #a855f7)', boxShadow: '0 4px 14px rgba(59,130,246,0.3)' }}>
-          <Plus size={15} /> Add Slots
+        <Link href="/interviewer/slots" className="btn-primary-v2">
+          <Plus size={15} /> Add availability
         </Link>
       </div>
 

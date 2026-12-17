@@ -46,6 +46,10 @@ jest.mock('@langchain/core/messages', () => ({
 const { ChatGroq } = require('@langchain/groq');
 const { getCoachMemory, clearCoachMemory } = require('@/services/langchain');
 
+test('importing API dependencies does not initialize Groq during a build', () => {
+  expect(ChatGroq).not.toHaveBeenCalled();
+});
+
 describe('coach memory persistence', () => {
   beforeEach(() => {
     findOneMock.mockReset();

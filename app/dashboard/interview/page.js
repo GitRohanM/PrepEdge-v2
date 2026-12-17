@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { handleUpgradeRequired } from '@/lib/handle-upgrade-required';
@@ -9,7 +10,6 @@ import { ProgressBar } from '@/components/ui/ProgressBar';
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import { Pill } from '@/components/ui/Pill';
 import { Textarea } from '@/components/ui/textarea';
-import { Alert, AlertDesc } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 import SegmentedControl from '@/components/ui/SegmentedControl';
@@ -20,7 +20,6 @@ import {
   ChevronLeft, 
   AlertCircle, 
   Award, 
-  Sparkles, 
   Terminal, 
   ArrowRight,
   Brain,
@@ -31,7 +30,6 @@ import {
   Flame,
   Zap,
   Keyboard,
-  ChevronDown,
   Clock,
   X
 } from 'lucide-react';
@@ -559,7 +557,9 @@ export default function InterviewPage() {
     return () => clearInterval(timerRef.current);
   }, [currentIdx, phase]);
 
+  const [starting, setStarting] = useState(false);
   const startInterview = async () => {
+    setStarting(true);
     try {
       const res = await fetch('/api/interviews/start', {
         method: 'POST',
@@ -604,6 +604,8 @@ export default function InterviewPage() {
         type: 'danger',
         confirmText: 'OK'
       });
+    } finally {
+      setStarting(false);
     }
   };
 
@@ -750,14 +752,6 @@ export default function InterviewPage() {
 
     return (
       <div className="relative min-h-[80vh]">
-        {/* ── Pastel haze background blobs ── */}
-        <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden>
-          <div className="absolute -top-32 -left-32 w-[480px] h-[480px] rounded-full bg-indigo-200/40 dark:bg-indigo-900/20 blur-[100px]" />
-          <div className="absolute top-20 right-0 w-[380px] h-[380px] rounded-full bg-purple-200/30 dark:bg-purple-900/15 blur-[100px]" />
-          <div className="absolute bottom-0 left-1/3 w-[340px] h-[340px] rounded-full bg-pink-200/25 dark:bg-pink-900/10 blur-[100px]" />
-          <div className="absolute -bottom-20 right-1/4 w-[300px] h-[300px] rounded-full bg-sky-200/30 dark:bg-sky-900/15 blur-[100px]" />
-        </div>
-
         {/* ── Header ── */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -765,11 +759,11 @@ export default function InterviewPage() {
           transition={{ duration: 0.5 }}
           className="mb-8"
         >
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2" style={{ fontFamily: "'Clash Display', sans-serif" }}>
-            Mock <span className="gradient-text">Interview</span>
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2">
+            Mock <span className="gradient-text">interview</span>
           </h1>
           <p className="text-slate-500 dark:text-slate-400 text-sm font-semibold max-w-lg">
-            AI-generated questions tailored to your role · Structured scorecard evaluation at the end
+            Set up your practice round and get a scorecard when you finish.
           </p>
         </motion.div>
 
@@ -812,13 +806,13 @@ export default function InterviewPage() {
             transition={{ duration: 0.5, delay: 0.1 }}
             className="lg:col-span-7"
           >
-            <div className="bg-white/80 dark:bg-slate-900/60 backdrop-blur-xl rounded-3xl border border-slate-200/60 dark:border-slate-700/40 shadow-lg p-6 sm:p-8 space-y-7">
+            <div className="card-base interview-settings space-y-6">
 
               {/* Target Role */}
               <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Target Role</label>
+                <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Target role</label>
                 <div className="relative">
-                  <select
+                  <select aria-label="Target role"
                     value={config.role}
                     onChange={e => setConfig({ ...config, role: e.target.value })}
                     className="w-full px-4 py-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-semibold text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-800 appearance-none pr-10 transition-shadow"
@@ -827,13 +821,12 @@ export default function InterviewPage() {
                       <option key={r} value={r}>{r}</option>
                     ))}
                   </select>
-                  <ChevronDown size={16} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                 </div>
               </div>
 
               {/* Question Type */}
               <div className="space-y-2.5">
-                <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Question Type</label>
+                <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Question type</label>
                 <SegmentedControl
                   options={questionTypeOptions}
                   value={config.questionType}
@@ -855,16 +848,16 @@ export default function InterviewPage() {
                 />
               </div>
 
-              {/* Questions Count — range slider */}
+              {/* Number of questions — range slider */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Questions Count</label>
+                  <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Number of questions</label>
                   <span className="inline-flex items-center justify-center min-w-[32px] rounded-full bg-indigo-50 dark:bg-indigo-950/30 px-2.5 py-0.5 text-xs font-bold text-indigo-600 dark:text-indigo-400">
                     {config.count}
                   </span>
                 </div>
                 <input
-                  type="range"
+                  type="range" aria-label="Question count"
                   min={3}
                   max={10}
                   value={config.count}
@@ -895,7 +888,7 @@ export default function InterviewPage() {
 
               {/* Answer Mode */}
               <div className="space-y-2.5">
-                <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Answer Mode</label>
+                <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Answer mode</label>
                 <SegmentedControl
                   options={answerModeOptions}
                   value={config.answerMode}
@@ -905,17 +898,12 @@ export default function InterviewPage() {
                 />
                 {config.answerMode === 'voice' && (
                   <p className="text-xs text-emerald-600 bg-emerald-50 dark:bg-emerald-950/10 dark:text-emerald-400 px-3 py-2.5 rounded-lg border border-emerald-100 dark:border-emerald-900/30 font-semibold mt-2">
-                    Uses <strong>Groq Whisper AI</strong> for accurate transcription. Click 🎙 to record, and click again to transcribe. You can review and edit text before submitting.
+                    Select the microphone to record and press it again to stop. Review the transcript before submitting.
                   </p>
                 )}
               </div>
 
-              {/* Info box */}
-              <Alert variant="info" className="rounded-xl bg-blue-50/80 dark:bg-blue-950/10 text-blue-700 dark:text-blue-400 border-blue-100 dark:border-blue-900/30">
-                <AlertDesc className="text-xs font-semibold">
-                  Questions are customized based on the role. You will receive a structured dashboard evaluation once complete.
-                </AlertDesc>
-              </Alert>
+
             </div>
           </motion.div>
 
@@ -926,21 +914,14 @@ export default function InterviewPage() {
             transition={{ duration: 0.5, delay: 0.25 }}
             className="lg:col-span-5 lg:sticky lg:top-24"
           >
-            <div className="bg-white/80 dark:bg-slate-900/60 backdrop-blur-xl rounded-3xl border border-slate-200/60 dark:border-slate-700/40 shadow-lg overflow-hidden">
-              {/* Gradient header visual (CSS gradient, no THREE.js) */}
-              <div className="relative h-32 w-full overflow-hidden">
-                <div className="absolute inset-0 bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-400" />
-                <div className="absolute inset-0 opacity-30">
-                  <div className="absolute top-4 left-8 w-16 h-16 rounded-full bg-white/20 blur-xl" />
-                  <div className="absolute bottom-2 right-6 w-24 h-24 rounded-full bg-white/15 blur-2xl" />
-                  <div className="absolute top-10 right-16 w-10 h-10 rounded-full bg-indigo-300/30 blur-lg" />
+            <div className="card-base !p-0 overflow-hidden">
+              <div className="interview-summary">
+                <div>
+                  <span className="kicker">Your session</span>
+                  <h2>{config.count} questions</h2>
+                  <p>About {estimatedMinutes} minutes</p>
                 </div>
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="text-center">
-                    <Sparkles size={28} className="text-white/90 mx-auto mb-1" />
-                    <p className="text-white/90 text-sm font-bold">Session Preview</p>
-                  </div>
-                </div>
+                <Image src="/landing/interview-coach.webp" width={144} height={115} alt="" unoptimized />
               </div>
 
               {/* Summary details */}
@@ -950,9 +931,7 @@ export default function InterviewPage() {
                     { label: 'Role', value: config.role },
                     { label: 'Type', value: config.questionType },
                     { label: 'Difficulty', value: config.difficulty },
-                    { label: 'Questions', value: config.count },
                     { label: 'Mode', value: config.answerMode === 'voice' ? 'Voice + Type' : 'Type Answer' },
-                    { label: 'Est. Time', value: `~${estimatedMinutes} min` },
                   ].map(row => (
                     <div key={row.label} className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800 last:border-0">
                       <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{row.label}</span>
@@ -961,8 +940,8 @@ export default function InterviewPage() {
                   ))}
                 </div>
 
-                <GradientButton fullWidth size="lg" onClick={startInterview}>
-                  Start New Interview →
+                <GradientButton fullWidth size="lg" onClick={startInterview} disabled={starting}>
+                  {starting ? 'Preparing questions…' : 'Start interview →'}
                 </GradientButton>
 
                 <p className="text-center text-[11px] text-slate-400 dark:text-slate-500 font-medium">
@@ -990,13 +969,12 @@ export default function InterviewPage() {
 
     // Analytics score trends
     const rawTrend = analytics?.scoreTrend || [];
-    const defaultTrend = [{ score: 65 }, { score: 70 }, { score: 60 }, { score: 78 }, { score: 72 }, { score: 85 }];
-    const chartData = (rawTrend.length > 0 ? rawTrend : defaultTrend).slice(-6).map((s, idx) => ({
+    const chartData = rawTrend.slice(-6).map((s, idx) => ({
       name: `S${idx + 1}`,
       score: s.score || s.avgScore || 0
     }));
 
-    const avgScore = analytics?.stats?.avgScore || 75;
+
     
     // Live feedback stats from last evaluated response
     const lastEv = evaluations[evaluations.length - 1] || {};
@@ -1113,7 +1091,7 @@ export default function InterviewPage() {
             {/* Answer Typing Area */}
             <div className="relative">
               <Textarea
-                placeholder="Type your response here... Structure your reasoning and give a practical example."
+                aria-label="Interview answer" placeholder="Type your response here. Include a practical example."
                 value={answer}
                 onChange={e => setAnswer(e.target.value)}
                 disabled={evaluating}
@@ -1271,9 +1249,9 @@ export default function InterviewPage() {
             {/* Historical Score trend chart */}
             <Card>
               <h3 className="text-sm font-bold text-[#0f172a] dark:text-white mb-3">
-                Historical Score Trend
+                Past interview scores
               </h3>
-              <div className="h-32 w-full">
+              {!chartData.length ? <p className="text-sm">Finish a round to see your score history.</p> : <div className="h-32 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData} margin={{ top: 5, right: 0, left: -32, bottom: 0 }}>
                     <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 9, fill: '#94a3b8' }} />
@@ -1282,7 +1260,7 @@ export default function InterviewPage() {
                     <Bar dataKey="score" fill="#a855f7" radius={[4, 4, 4, 4]} maxBarSize={14} />
                   </BarChart>
                 </ResponsiveContainer>
-              </div>
+              </div>}
             </Card>
           </div>
         </div>

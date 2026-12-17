@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { handleUpgradeRequired } from '@/lib/handle-upgrade-required';
 import { Button } from '@/components/ui/button';
@@ -33,7 +33,7 @@ export default function StudyPlanPage() {
   const [selectedRoleType, setSelectedRoleType] = useState('fullstack'); // preset id or 'custom'
   const [customRoleInput, setCustomRoleInput] = useState('');
 
-  const checkEligibility = async () => {
+  const checkEligibility = useCallback(async () => {
     setInitialChecking(true);
     setError('');
     try {
@@ -74,11 +74,11 @@ export default function StudyPlanPage() {
       setError('Failed to load study plan state. Please try again.');
     }
     setInitialChecking(false);
-  };
+  }, [router]);
 
   useEffect(() => {
     checkEligibility();
-  }, []);
+  }, [checkEligibility]);
 
   const generatePlan = async (chosenRole) => {
     setLoading(true);
@@ -393,7 +393,7 @@ export default function StudyPlanPage() {
           <h3 className="font-extrabold text-slate-800 dark:text-slate-200">No sessions yet</h3>
           <p className="text-slate-400 text-sm font-semibold max-w-sm mx-auto">{error}</p>
           {!error.includes('Upgrade') && (
-            <Button onClick={() => router.push('/dashboard/interview')} className="font-bold rounded-xl px-5 h-11 bg-gradient-to-r from-blue-600 to-violet-600 text-white select-none shadow-md">
+            <Button onClick={() => router.push('/dashboard/interview')} className="font-bold rounded-xl px-5 h-11 gradient-btn text-white select-none shadow-md">
               Start a Mock Interview →
             </Button>
           )}

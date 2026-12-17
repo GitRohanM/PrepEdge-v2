@@ -15,10 +15,8 @@ export default function InterviewerLayout({ children }) {
     <DashboardShell
       navItems={NAV}
       roleName="Interviewer"
-      themeKey="interviewer"
       basePath="/interviewer"
       accountTypeCheck={user => user.accountType === 'interviewer'}
-      redirectOnFail="/dashboard"
     >
       {children}
     </DashboardShell>

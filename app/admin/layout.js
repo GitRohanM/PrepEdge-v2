@@ -14,13 +14,7 @@ const NAV = [
 
 function AdminBadge() {
   return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 5,
-      padding: '4px 10px', borderRadius: 99,
-      background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: 'white',
-      fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em',
-      boxShadow: '0 2px 8px rgba(59,130,246,0.35)',
-    }}>
+    <span className="plan-link inline-flex items-center gap-1">
       <Shield size={10} /> Admin
     </span>
   );
@@ -31,10 +25,8 @@ function AdminLayoutInner({ children }) {
     <DashboardShell
       navItems={NAV}
       roleName="Admin"
-      themeKey="admin"
       basePath="/admin"
       accountTypeCheck={user => user.isAdmin === true}
-      redirectOnFail="/login"
       topBarExtra={<AdminBadge />}
     >
       {children}

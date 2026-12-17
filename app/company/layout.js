@@ -14,10 +14,8 @@ export default function CompanyLayout({ children }) {
     <DashboardShell
       navItems={NAV}
       roleName="Company"
-      themeKey="company"
       basePath="/company"
       accountTypeCheck={user => user.accountType === 'company'}
-      redirectOnFail="/dashboard"
     >
       {children}
     </DashboardShell>

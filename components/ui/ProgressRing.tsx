@@ -15,7 +15,7 @@ interface ProgressRingProps {
 function getGrade(score: number): { letter: string; color: string } {
   if (score >= 90) return { letter: 'A+', color: '#10b981' }
   if (score >= 80) return { letter: 'A', color: '#22c55e' }
-  if (score >= 70) return { letter: 'B', color: '#3b82f6' }
+  if (score >= 70) return { letter: 'B', color: '#8142ee' }
   if (score >= 60) return { letter: 'C', color: '#f59e0b' }
   if (score >= 45) return { letter: 'D', color: '#f97316' }
   return { letter: 'F', color: '#ef4444' }
@@ -23,7 +23,7 @@ function getGrade(score: number): { letter: string; color: string } {
 
 function getScoreColor(score: number): string {
   if (score >= 80) return '#10b981'
-  if (score >= 60) return '#3b82f6'
+  if (score >= 60) return '#8142ee'
   if (score >= 45) return '#f59e0b'
   return '#ef4444'
 }
@@ -33,7 +33,7 @@ export function ProgressRing({
   max,
   size = 100,
   strokeWidth = 8,
-  color = '#3b82f6',
+  color = '#8142ee',
   label,
   className = '',
   showGrade = false,
@@ -74,7 +74,7 @@ export function ProgressRing({
               x2="100%"
               y2="100%"
             >
-              <stop offset="0%" stopColor="#3b82f6" />
+              <stop offset="0%" stopColor="#8142ee" />
               <stop offset="100%" stopColor="#a855f7" />
             </linearGradient>
           </defs>

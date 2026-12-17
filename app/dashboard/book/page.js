@@ -15,6 +15,7 @@ const EXPERTISE = ['All', 'Frontend Developer', 'Backend Engineer', 'Full Stack 
 export default function BookSessionPage() {
   const router = useRouter();
   const [user, setUser] = useState(null);
+  const [failed, setFailed] = useState(false);
   const [interviewers, setInterviewers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('All');
@@ -34,10 +35,14 @@ export default function BookSessionPage() {
     ])
       .then(([userData, interviewerData]) => {
         if (userData.success) setUser(userData.user);
-        if (interviewerData.success) setInterviewers(interviewerData.interviewers);
+        if (interviewerData.success && Array.isArray(interviewerData.interviewers)) {
+          setInterviewers(interviewerData.interviewers);
+        } else {
+          setFailed(true);
+        }
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch(() => { setFailed(true); setLoading(false); });
   }, []);
 
   const openInterviewer = async (iv) => {
@@ -47,7 +52,7 @@ export default function BookSessionPage() {
     setPickedSlot(null);
     const res = await fetch(`/api/slots?interviewer=${iv._id}`);
     const d = await res.json();
-    setSlots(d.success ? d.slots : []);
+    setSlots(d.success && Array.isArray(d.slots) ? d.slots : []);
     setStep('detail');
   };
 
@@ -245,7 +250,7 @@ export default function BookSessionPage() {
               className={cn(
                 "px-3.5 py-1.5 rounded-full text-xs font-bold border-2 transition-all shadow-sm shrink-0",
                 filter === e
-                  ? "bg-[#3b82f6] text-white border-[#3b82f6]"
+                  ? "bg-violet-700 text-white border-violet-700"
                   : "bg-white dark:bg-slate-900 text-slate-550 border-slate-150 dark:border-slate-800 hover:border-[#3b82f6]/40 hover:text-[#3b82f6] dark:text-slate-400"
               )}
             >
@@ -256,6 +261,11 @@ export default function BookSessionPage() {
 
         {loading ? (
           <div className="text-slate-400 dark:text-slate-500 font-semibold py-10">Loading interviewers...</div>
+        ) : failed ? (
+          <Card className="text-center">
+            <p role="alert">We couldn’t load the interviewer list.</p>
+            <button className="text-link mt-3" onClick={() => window.location.reload()}>Try again</button>
+          </Card>
         ) : filtered.length === 0 ? (
           <Card className="py-16 text-center border-2 border-dashed border-slate-200 dark:border-slate-800">
             <div className="flex justify-center mb-4">

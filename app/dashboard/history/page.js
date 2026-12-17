@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { ErrorCard } from '@/components/ui/error-card';
 import { Card } from '@/components/ui/PrepCard';
 import { Pill } from '@/components/ui/Pill';
@@ -18,7 +18,7 @@ export default function HistoryPage() {
   const [expanded, setExpanded] = useState(null);
   const PER_PAGE = 10;
 
-  const load = () => {
+  const load = useCallback(() => {
     setLoading(true);
     fetch(`/api/interviews/sessions?status=completed&page=${page}&limit=${PER_PAGE}`, { credentials: 'include' })
       .then(r => r.json())
@@ -30,11 +30,11 @@ export default function HistoryPage() {
       })
       .catch(() => setError('Failed to load history.'))
       .finally(() => setLoading(false));
-  };
+  }, [page]);
 
   useEffect(() => {
     load();
-  }, [page]);
+  }, [load]);
 
   const gradeVariant = g => ({
     'A+': 'success',

@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { ErrorCard } from '@/components/ui/error-card';
 import { Card } from '@/components/ui/PrepCard';
 import { GradientButton } from '@/components/ui/GradientButton';
@@ -20,6 +20,14 @@ const timeAgo = (d) => {
   if (s < 3600) return `${Math.floor(s / 60)}m ago`;
   if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
   return `${Math.floor(s / 86400)}d ago`;
+};
+
+const sortPosts = (list) => {
+  return [...list].sort((a, b) => {
+    if (a.isPinned && !b.isPinned) return -1;
+    if (!a.isPinned && b.isPinned) return 1;
+    return new Date(b.createdAt) - new Date(a.createdAt);
+  });
 };
 
 const leaderboard = [
@@ -43,15 +51,7 @@ export default function CommunityPage() {
   const [pagination, setPagination] = useState(null);
   const [page, setPage] = useState(1);
 
-  const sortPosts = (list) => {
-    return [...list].sort((a, b) => {
-      if (a.isPinned && !b.isPinned) return -1;
-      if (!a.isPinned && b.isPinned) return 1;
-      return new Date(b.createdAt) - new Date(a.createdAt);
-    });
-  };
-
-  const load = (cat = 'All', pg = 1) => {
+  const load = useCallback((cat = 'All', pg = 1) => {
     setLoading(true);
     const params = cat !== 'All' ? `?category=${encodeURIComponent(cat)}&page=${pg}` : `?page=${pg}`;
     fetch(`/api/community/posts${params}`, { credentials: 'include' })
@@ -67,13 +67,13 @@ export default function CommunityPage() {
         }
         setLoading(false);
       })
-      .catch(() => setError('Failed to load posts.'));
-  };
+      .catch(() => { setLoading(false); setError('Failed to load posts.'); });
+  }, []);
 
   useEffect(() => {
     setPage(1);
     load(category, 1);
-  }, [category]);
+  }, [category, load]);
 
   const submitPost = async () => {
     if (!newPost.title.trim() || !newPost.body.trim()) {
@@ -475,7 +475,7 @@ export default function CommunityPage() {
             <div className="flex items-center gap-2 mb-4">
               <Award size={18} className="text-amber-500 animate-badge-float" />
               <h3 className="text-base font-bold text-[#0f172a] dark:text-white">
-                Leaderboard
+                Sample leaderboard
               </h3>
             </div>
             <div className="space-y-3.5">
@@ -505,7 +505,7 @@ export default function CommunityPage() {
             <div className="flex items-center gap-2 mb-3">
               <TrendingUp size={16} className="text-indigo-500" />
               <h3 className="text-sm font-bold text-[#0f172a] dark:text-white">
-                Trending Topics
+                Topics to explore
               </h3>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -522,7 +522,7 @@ export default function CommunityPage() {
             <div className="flex items-center gap-2 mb-3">
               <Users size={16} className="text-indigo-500" />
               <h3 className="text-sm font-bold text-[#0f172a] dark:text-white">
-                Community Stats
+                Sample community stats
               </h3>
             </div>
             <div className="grid grid-cols-2 gap-3">

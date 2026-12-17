@@ -1,4 +1,9 @@
+import '@fontsource-variable/dm-sans';
+import '@fontsource-variable/bricolage-grotesque';
 import './globals.css';
+import './design.css';
+import './public.css';
+import './workspace.css';
 import Providers from './providers';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { Analytics } from '@vercel/analytics/react';
@@ -12,7 +17,7 @@ export const metadata = {
     default: 'PrepEdge — AI-Powered Interview Preparation',
     template: '%s | PrepEdge',
   },
-  description: 'Practice mock interviews with Groq LLaMA 3.3, get instant AI feedback, analyse your resume for ATS compatibility, and land your dream job at Google, Amazon, Microsoft, Flipkart.',
+  description: 'Practice role-specific interviews, review feedback on each answer and get resume suggestions with PrepEdge.',
   keywords: ['interview preparation', 'mock interview', 'AI interview coach', 'resume analyser', 'ATS score', 'LangChain', 'Groq LLaMA', 'job preparation'],
   authors: [{ name: 'PrepEdge' }],
   openGraph: {
@@ -20,21 +25,21 @@ export const metadata = {
     siteName: 'PrepEdge',
     title: 'PrepEdge — AI-Powered Interview Preparation',
     description: 'Practice mock interviews, get AI feedback, and land your dream job.',
-    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'PrepEdge' }],
+    images: [{ url: '/landing/interview-coach.webp', width: 1402, height: 1122, alt: 'PrepEdge' }],
   },
   twitter: { card: 'summary_large_image', title: 'PrepEdge', description: 'AI Interview Preparation with Groq LLaMA 3.3' },
   robots: { index: true, follow: true },
   icons: {
     icon: [
-      { url: '/logo-active.png?v=21', type: 'image/png' }
+      { url: '/mark.svg', type: 'image/svg+xml' }
     ],
-    shortcut: '/logo-active.png?v=21',
-    apple: '/logo-active.png?v=21',
+    shortcut: '/mark.svg',
+    apple: '/mark.svg',
   },
 };
 
 export const viewport = {
-  themeColor: '#3b82f6',
+  themeColor: '#743ee4',
   width: 'device-width',
   initialScale: 1,
 };
