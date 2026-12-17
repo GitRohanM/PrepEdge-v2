@@ -1,4 +1,8 @@
 'use client';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorCard } from '@/components/ui/error-card';
+import { SkeletonCard } from '@/components/ui/skeleton-card';
+import { CountUp } from '@/components/ui/count-up';
 import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -40,6 +44,7 @@ function AdminPageInner() {
   const [questions, setQs] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState('');
   const [userFilter, setUF] = useState('all');
   const [copiedKey, setCopiedKey] = useState(null);
@@ -62,6 +67,7 @@ function AdminPageInner() {
   useEffect(() => { loadAll(); }, []);
 
   const loadAll = async () => {
+    setFailed(false);
     setLoading(true);
     try {
       const [sRes, uRes, qRes, jRes] = await Promise.all([
@@ -70,12 +76,13 @@ function AdminPageInner() {
         fetch('/api/admin/questions', { credentials: 'include' }).then(r => r.json()),
         fetch('/api/jobs').then(r => r.json()),
       ]);
-      if (sRes.success) setStats(sRes.stats);
+      if (!sRes.success || !uRes.success || !qRes.success || !jRes.success) throw new Error();
+      setStats(sRes.stats);
       if (uRes.success) setUsers(uRes.users);
       if (qRes.success) setQs(qRes.questions);
       if (jRes.success) setJobs(jRes.jobs);
     } catch (e) {
-      console.error(e);
+      setFailed(true);
     } finally { setLoading(false); }
   };
 
@@ -159,15 +166,8 @@ function AdminPageInner() {
 
   const byType = (type) => users.filter(u => u.accountType === type).length;
 
-  if (loading) return (
-    <div className="flex items-center justify-center flex-col gap-4 min-h-[500px] text-slate-400 dark:text-slate-500">
-      <div className="relative w-12 h-12">
-        <div className="absolute inset-0 border-4 border-slate-200 dark:border-slate-800 rounded-full" />
-        <div className="absolute inset-0 border-4 border-t-indigo-600 rounded-full animate-spin" />
-      </div>
-      <p className="text-sm font-bold tracking-wide animate-pulse">Loading overview…</p>
-    </div>
-  );
+  if (failed) return <ErrorCard message="We couldn’t load the admin overview." onRetry={loadAll} />;
+  if (loading) return <SkeletonCard label="Loading overview" />;
 
   const primaryStats = [
     { label: 'Students', value: byType('student'), icon: GraduationCap, color: '#3b82f6', desc: 'Active learners' },
@@ -184,9 +184,9 @@ function AdminPageInner() {
   ];
 
   const DIFF_STYLE = {
-    Hard: 'bg-red-500/10 border border-red-500/30 text-red-500',
-    Medium: 'bg-amber-500/10 border border-amber-500/30 text-amber-500',
-    Easy: 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-500',
+    Hard: 'bg-red-500/10 border border-red-500/30 text-negative',
+    Medium: 'bg-amber-500/10 border border-amber-500/30 text-caution',
+    Easy: 'bg-emerald-500/10 border border-emerald-500/30 text-positive',
   };
 
   const TYPE_GRADIENT = {
@@ -215,15 +215,14 @@ function AdminPageInner() {
         </div>
 
         {/* Primary Stat Bento Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-8 relative z-10">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-8 relative z-10">
           {primaryStats.map(({ label, value, icon: Icon, color, desc }) => (
             <motion.div 
               key={label}
-              whileHover={{ y: -2 }}
               className="admin-metric"
             >
               <div className="flex justify-between items-start">
-                <span className="text-[11px] text-slate-400 font-extrabold uppercase tracking-wider">{label}</span>
+                <span className="text-[11px] text-muted-foreground font-extrabold uppercase tracking-wider">{label}</span>
                 <div 
                   className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
                   style={{ backgroundColor: `${color}15`, color }}
@@ -232,8 +231,8 @@ function AdminPageInner() {
                 </div>
               </div>
               <div className="mt-3">
-                <div className="text-2xl sm:text-3xl font-bold tracking-tight leading-none">{value}</div>
-                <div className="text-[10px] text-slate-400 mt-1 font-semibold">{desc}</div>
+                <div className="text-2xl sm:text-3xl font-bold tracking-tight leading-none"><CountUp value={value} /></div>
+                <div className="text-[10px] text-muted-foreground mt-1 font-semibold">{desc}</div>
               </div>
             </motion.div>
           ))}
@@ -241,7 +240,7 @@ function AdminPageInner() {
       </div>
 
       {/* Secondary Metrics Bar */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {secondaryStats.map(({ label, value, icon: Icon, color, bg }) => (
           <Card key={label} className="!p-4 relative hover:scale-[1.01] transition-all">
             <div className="flex items-center gap-3.5">
@@ -249,8 +248,8 @@ function AdminPageInner() {
                 <Icon size={18} style={{ color }} strokeWidth={2.2} />
               </div>
               <div className="min-w-0">
-                <div className="text-2xl font-black tracking-tight leading-none" style={{ color }}>{value}</div>
-                <div className="text-[10px] text-slate-400 uppercase tracking-wider font-bold mt-1.5">{label}</div>
+                <div className="text-2xl font-black tracking-tight leading-none"><CountUp value={value} /></div>
+                <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold mt-1.5">{label}</div>
               </div>
             </div>
           </Card>
@@ -268,7 +267,7 @@ function AdminPageInner() {
               className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all shrink-0 border-none outline-none ${
                 isActive
                   ? 'bg-indigo-50 dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 bg-transparent'
+                  : 'text-muted-foreground hover:text-slate-800 dark:text-muted-foreground dark:hover:text-slate-200 bg-transparent'
               }`}
             >
               <Icon size={14} strokeWidth={2.2} />
@@ -296,14 +295,14 @@ function AdminPageInner() {
                   <Card className="h-full">
                     <div className="flex items-center gap-2.5 mb-6">
                       <Activity size={16} className="text-indigo-500" />
-                      <h3 className="font-extrabold text-sm text-slate-805 dark:text-slate-100 uppercase tracking-wider">User Distribution Breakdown</h3>
+                      <h3 className="font-extrabold text-sm text-slate-900 dark:text-slate-100 uppercase tracking-wider">User Distribution Breakdown</h3>
                     </div>
                     
                     <div className="space-y-5">
                       {[
-                        ['Students', 'student', '#3b82f6', GraduationCap],
-                        ['Interviewers', 'interviewer', '#10b981', UserCheck],
-                        ['Companies', 'company', '#f59e0b', Building2]
+                        ['Students', 'student', 'var(--meter-blue)', GraduationCap],
+                        ['Interviewers', 'interviewer', 'var(--meter-green)', UserCheck],
+                        ['Companies', 'company', 'var(--meter-amber)', Building2]
                       ].map(([label, type, color, Icon]) => {
                         const count = byType(type);
                         const pct = users.length ? Math.round((count / users.length) * 100) : 0;
@@ -317,10 +316,10 @@ function AdminPageInner() {
                                 {label}
                               </span>
                               <span className="font-black text-sm" style={{ color }}>
-                                {count} <span className="text-[10px] text-slate-400 font-bold ml-1">({pct}%)</span>
+                                {count} <span className="text-[10px] text-muted-foreground font-bold ml-1">({pct}%)</span>
                               </span>
                             </div>
-                            <ProgressBar value={pct} color={color} height={8} />
+                            <ProgressBar label={label} value={pct} color={color} height={8} />
                           </div>
                         );
                       })}
@@ -333,7 +332,7 @@ function AdminPageInner() {
                   <Card>
                     <div className="flex items-center gap-2.5 mb-5">
                       <Settings size={16} className="text-indigo-500" />
-                      <h3 className="font-extrabold text-sm text-slate-805 dark:text-slate-100 uppercase tracking-wider">System Operations Log</h3>
+                      <h3 className="font-extrabold text-sm text-slate-900 dark:text-slate-100 uppercase tracking-wider">System Operations Log</h3>
                     </div>
                     
                     <div className="space-y-1">
@@ -346,7 +345,7 @@ function AdminPageInner() {
                         ['Historical Readiness Avg', `${stats?.avgScore || 0}%`, '🏆'],
                       ].map(([l, v, emoji]) => (
                         <div key={l} className="flex justify-between items-center py-3.5 border-b border-slate-100 dark:border-slate-800 last:border-0">
-                          <span className="text-xs font-semibold text-slate-500 dark:text-slate-450 flex items-center gap-2">
+                          <span className="text-xs font-semibold text-muted-foreground flex items-center gap-2">
                             <span className="text-sm">{emoji}</span> {l}
                           </span>
                           <span className="text-sm font-black text-slate-800 dark:text-slate-100">{v}</span>
@@ -364,24 +363,25 @@ function AdminPageInner() {
                 {/* Filter / Search Actions */}
                 <div className="bg-white/80 dark:bg-slate-900/60 backdrop-blur-xl rounded-2xl border border-slate-200/60 dark:border-slate-800/40 p-4 flex flex-col md:flex-row md:items-center gap-3">
                   <div className="relative flex-1">
-                    <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
                     <input 
                       value={search} 
                       onChange={e => setSearch(e.target.value)} 
-                      placeholder="Search accounts by name or email ID..."
+                      aria-label="Search accounts by name or email ID" placeholder="Search accounts by name or email ID..."
                       className="w-full pl-10 pr-4 py-2.5 rounded-xl border bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 border-slate-100 dark:border-slate-800/80 text-slate-800 dark:text-slate-100 font-semibold"
                     />
                   </div>
                   
                   <div className="flex items-center gap-3">
                     <div className="flex items-center gap-2">
-                      <Filter size={14} className="text-slate-400" />
-                      <select 
-                        value={userFilter} 
+                      <Filter size={14} className="text-muted-foreground" />
+                      <select
+                        aria-label="Filter by account type"
+                        value={userFilter}
                         onChange={e => setUF(e.target.value)} 
                         className="px-3.5 py-2.5 rounded-xl border bg-white dark:bg-slate-950 text-xs font-bold text-slate-700 dark:text-slate-300 outline-none focus:ring-2 focus:ring-indigo-500 border-slate-100 dark:border-slate-800/80"
                       >
-                        <option value="all">All Profiles Types</option>
+                        <option value="all">All profile types</option>
                         <option value="student">Students Only</option>
                         <option value="interviewer">Assessors Only</option>
                         <option value="company">Corporate Entities</option>
@@ -395,6 +395,7 @@ function AdminPageInner() {
                 </div>
 
                 {/* User Cards Grid */}
+                {!filteredUsers.length && <EmptyState compact icon={Users} title="No matching users" />}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {filteredUsers.map(u => (
                     <Card key={u._id} hover className="!p-4.5 flex flex-col justify-between gap-4">
@@ -405,7 +406,7 @@ function AdminPageInner() {
                         
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-extrabold text-sm text-slate-805 dark:text-slate-100 truncate">{u.name}</span>
+                            <span className="font-extrabold text-sm text-slate-900 dark:text-slate-100 truncate">{u.name}</span>
                             {u.isAdmin && (
                               <span className="bg-indigo-500/10 border border-indigo-500/30 text-indigo-500 text-[9px] font-black rounded-md px-1.5 py-0.5 tracking-wide">
                                 ADMIN
@@ -417,19 +418,19 @@ function AdminPageInner() {
                             {u.accountType === 'interviewer' && (
                               <span className={`text-[9px] font-black rounded-md px-1.5 py-0.5 tracking-wide ${
                                 u.isApprovedInterviewer 
-                                  ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-500' 
-                                  : 'bg-amber-500/10 border border-amber-500/30 text-amber-500'
+                                  ? 'bg-emerald-500/10 border border-emerald-500/30 text-positive'
+                                  : 'bg-amber-500/10 border border-amber-500/30 text-caution'
                               }`}>
                                 {u.isApprovedInterviewer ? 'VERIFIED COACH' : 'PENDING APPROVAL'}
                               </span>
                             )}
                             {!u.isActive && (
-                              <span className="bg-red-500/10 border border-red-500/30 text-red-500 text-[9px] font-black rounded-md px-1.5 py-0.5 tracking-wide">
+                              <span className="bg-red-500/10 border border-red-500/30 text-negative text-[9px] font-black rounded-md px-1.5 py-0.5 tracking-wide">
                                 SUSPENDED
                               </span>
                             )}
                           </div>
-                          <div className="text-xs text-slate-400 dark:text-slate-500 mt-1 font-semibold truncate">{u.email}</div>
+                          <div className="text-xs text-muted-foreground mt-1 font-semibold truncate">{u.email}</div>
                         </div>
                       </div>
 
@@ -440,7 +441,7 @@ function AdminPageInner() {
                             onClick={() => toggleAdmin(u._id, u.isAdmin)} 
                             className={`flex-1 py-2 rounded-xl text-[11px] font-bold transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer border ${
                               u.isAdmin 
-                                ? 'bg-amber-500/10 hover:bg-amber-500/15 border-amber-500/25 text-amber-600 dark:text-amber-400' 
+                                ? 'bg-amber-500/10 hover:bg-amber-500/15 border-amber-500/25 text-caution'
                                 : 'bg-slate-100 dark:bg-slate-950 hover:bg-slate-200 dark:hover:bg-slate-900 border-slate-200/50 dark:border-slate-800 text-slate-600 dark:text-slate-300'
                             }`}
                           >
@@ -450,8 +451,8 @@ function AdminPageInner() {
                             onClick={() => toggleUser(u._id, u.isActive)} 
                             className={`flex-1 py-2 rounded-xl text-[11px] font-bold transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer border ${
                               u.isActive 
-                                ? 'bg-red-500/10 hover:bg-red-500/15 border-red-500/25 text-red-600 dark:text-red-400' 
-                                : 'bg-emerald-500/10 hover:bg-emerald-500/15 border-emerald-500/25 text-emerald-600 dark:text-emerald-400'
+                                ? 'bg-red-500/10 hover:bg-red-500/15 border-red-500/25 text-negative'
+                                : 'bg-emerald-500/10 hover:bg-emerald-500/15 border-emerald-500/25 text-positive'
                             }`}
                           >
                             {u.isActive ? 'Suspend User' : 'Restore User'}
@@ -484,13 +485,13 @@ function AdminPageInner() {
                   <Card className="h-fit">
                     <div className="flex items-center gap-2 mb-5">
                       <Plus size={16} className="text-indigo-500" />
-                      <h3 className="font-extrabold text-sm text-slate-805 dark:text-slate-100 uppercase tracking-wider">Add Diagnostic Question</h3>
+                      <h3 className="font-extrabold text-sm text-slate-900 dark:text-slate-100 uppercase tracking-wider">Add Diagnostic Question</h3>
                     </div>
                     
                     <div className="space-y-4">
                       <div>
-                        <label className="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider block mb-1.5">Question Content *</label>
-                        <textarea 
+                        <label htmlFor="question-content" className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block mb-1.5">Question Content *</label>
+                        <textarea id="question-content"
                           value={qForm.text} 
                           onChange={e => setQ('text', e.target.value)} 
                           placeholder="Type target interview prompt text here..." 
@@ -501,9 +502,9 @@ function AdminPageInner() {
                       </div>
                       
                       <div>
-                        <label className="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider block mb-1.5">Focus Track Role</label>
+                        <label htmlFor="focus-track-role" className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block mb-1.5">Focus Track Role</label>
                         <div className="relative">
-                          <select 
+                          <select id="focus-track-role"
                             value={qForm.role} 
                             onChange={e => setQ('role', e.target.value)} 
                             className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs font-bold text-slate-700 dark:text-slate-300 outline-none focus:ring-2 focus:ring-indigo-500 appearance-none cursor-pointer"
@@ -515,8 +516,8 @@ function AdminPageInner() {
 
                       <div className="grid grid-cols-2 gap-4">
                         <div>
-                          <label className="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider block mb-1.5">Category</label>
-                          <select 
+                          <label htmlFor="category" className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block mb-1.5">Category</label>
+                          <select id="category"
                             value={qForm.category} 
                             onChange={e => setQ('category', e.target.value)} 
                             className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs font-bold text-slate-700 dark:text-slate-300 outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
@@ -527,8 +528,8 @@ function AdminPageInner() {
                           </select>
                         </div>
                         <div>
-                          <label className="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider block mb-1.5">Difficulty</label>
-                          <select 
+                          <label htmlFor="difficulty" className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block mb-1.5">Difficulty</label>
+                          <select id="difficulty"
                             value={qForm.difficulty} 
                             onChange={e => setQ('difficulty', e.target.value)} 
                             className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs font-bold text-slate-700 dark:text-slate-300 outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
@@ -541,12 +542,12 @@ function AdminPageInner() {
                       </div>
 
                       <div>
-                        <label className="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider block mb-1.5">Required Concepts (comma-separated)</label>
-                        <input 
+                        <label htmlFor="required-concepts" className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block mb-1.5">Required Concepts (comma-separated)</label>
+                        <input id="required-concepts"
                           value={qForm.keyConcepts} 
                           onChange={e => setQ('keyConcepts', e.target.value)} 
                           placeholder="e.g. Closures, Garbage Collector, Execution Context" 
-                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-slate-805 dark:text-slate-200 bg-white dark:bg-slate-950 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"
+                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-200 bg-white dark:bg-slate-950 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"
                         />
                       </div>
 
@@ -567,7 +568,7 @@ function AdminPageInner() {
                     <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800/80 flex justify-between items-center bg-slate-50/50 dark:bg-slate-950/20">
                       <div className="flex items-center gap-2">
                         <HelpCircle size={16} className="text-indigo-500" />
-                        <h3 className="font-extrabold text-sm text-slate-805 dark:text-slate-100 uppercase tracking-wider">Question Bank Vault</h3>
+                        <h3 className="font-extrabold text-sm text-slate-900 dark:text-slate-100 uppercase tracking-wider">Question Bank Vault</h3>
                       </div>
                       <Pill variant="info" className="text-xs font-black tracking-wide py-1 px-3">
                         {questions.length} Active
@@ -576,10 +577,7 @@ function AdminPageInner() {
                     
                     <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[600px] overflow-y-auto">
                       {questions.length === 0 ? (
-                        <div className="text-center py-16 text-slate-400 dark:text-slate-500">
-                          <HelpCircle size={32} className="mx-auto text-slate-400 mb-2.5 opacity-60" />
-                          <p className="text-xs font-bold">No questions loaded in this track yet.</p>
-                        </div>
+                        <EmptyState icon={HelpCircle} title="No questions in this track" />
                       ) : (
                         questions.map(q => (
                           <div key={q._id} className="p-5 hover:bg-slate-50/50 dark:hover:bg-slate-950/10 transition-colors flex gap-4 items-start">
@@ -593,7 +591,7 @@ function AdminPageInner() {
                                 <span className={`text-[10px] font-black rounded-md px-2 py-0.5 uppercase ${DIFF_STYLE[q.difficulty] || DIFF_STYLE.Medium}`}>
                                   {q.difficulty}
                                 </span>
-                                <span className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-[10px] font-black rounded-md px-2 py-0.5 uppercase tracking-wide">
+                                <span className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-muted-foreground text-[10px] font-black rounded-md px-2 py-0.5 uppercase tracking-wide">
                                   {q.category}
                                 </span>
                               </div>
@@ -601,7 +599,7 @@ function AdminPageInner() {
                             
                             <button 
                               onClick={() => deleteQuestion(q._id)} 
-                              className="w-7 h-7 rounded-lg bg-red-500/10 border border-transparent hover:border-red-500/35 hover:bg-red-500/20 flex items-center justify-center text-red-500 transition-all shrink-0 hover:scale-105"
+                              className="w-7 h-7 rounded-lg bg-red-500/10 border border-transparent hover:border-red-500/35 hover:bg-red-500/20 flex items-center justify-center text-negative transition-all shrink-0 hover:scale-105"
                               title="Delete Question"
                             >
                               <Trash2 size={13} strokeWidth={2.2} />
@@ -619,31 +617,25 @@ function AdminPageInner() {
             {tab === 'jobs' && (
               <div className="space-y-5">
                 <div className="flex justify-between items-center bg-white/80 dark:bg-slate-900/60 p-4 rounded-2xl border border-slate-200/60 dark:border-slate-800/40">
-                  <h3 className="font-extrabold text-sm text-slate-805 dark:text-slate-100 uppercase tracking-wider">All Active Job Listings</h3>
+                  <h3 className="font-extrabold text-sm text-slate-900 dark:text-slate-100 uppercase tracking-wider">All Active Job Listings</h3>
                   <Pill variant="warning" className="text-xs font-black px-3 py-1 tracking-wide">
                     {jobs.length} Posts
                   </Pill>
                 </div>
 
                 {jobs.length === 0 ? (
-                  <div className="text-center py-20 bg-white/80 dark:bg-slate-900/60 rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-500 shadow-sm">
-                    <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4">
-                      <Briefcase size={24} className="text-indigo-500" strokeWidth={1.8} />
-                    </div>
-                    <h4 className="font-black text-slate-800 dark:text-slate-250 mb-1.5">No open jobs found</h4>
-                    <p className="text-xs font-semibold max-w-sm mx-auto leading-relaxed">Companies can draft and publish career postings directly from their workspace dashboard.</p>
-                  </div>
+                  <EmptyState icon={Briefcase} title="No open jobs found" description="New job listings will appear here when companies publish them." />
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {jobs.map(j => (
                       <Card key={j._id} hover className="!p-4.5 flex flex-col justify-between relative overflow-hidden">
                         <div className="flex justify-between items-start gap-3">
                           <div className="min-w-0">
-                            <h4 className="font-extrabold text-base text-slate-805 dark:text-white leading-tight mb-1 truncate">{j.title}</h4>
+                            <h4 className="font-extrabold text-base text-slate-900 dark:text-white leading-tight mb-1 truncate">{j.title}</h4>
                             <span className="text-xs text-indigo-500 dark:text-indigo-400 font-bold block mb-3.5">{j.companyName}</span>
                             
-                            <div className="flex gap-2 flex-wrap items-center text-[11px] text-slate-400 font-semibold">
-                              <span className="bg-amber-500/10 border border-amber-500/35 text-amber-600 dark:text-amber-400 text-[10px] font-black rounded-md px-2 py-0.5 uppercase tracking-wide">
+                            <div className="flex gap-2 flex-wrap items-center text-[11px] text-muted-foreground font-semibold">
+                              <span className="bg-amber-500/10 border border-amber-500/35 text-caution text-[10px] font-black rounded-md px-2 py-0.5 uppercase tracking-wide">
                                 {j.type}
                               </span>
                               {j.location && <span className="flex items-center gap-1">📍 {j.location}</span>}
@@ -653,7 +645,7 @@ function AdminPageInner() {
 
                           <button 
                             onClick={() => deleteJob(j._id)} 
-                            className="w-7 h-7 rounded-lg bg-red-500/10 border border-transparent hover:border-red-500/35 hover:bg-red-500/20 flex items-center justify-center text-red-500 transition-all shrink-0 hover:scale-105"
+                            className="w-7 h-7 rounded-lg bg-red-500/10 border border-transparent hover:border-red-500/35 hover:bg-red-500/20 flex items-center justify-center text-negative transition-all shrink-0 hover:scale-105"
                             title="Delete Job"
                           >
                             <Trash2 size={13} strokeWidth={2.2} />
@@ -673,9 +665,9 @@ function AdminPageInner() {
                 <Card className="lg:col-span-8 !p-6 md:!p-8">
                   <div className="flex items-center gap-2.5 mb-2">
                     <Key size={18} className="text-indigo-500 animate-pulse" />
-                    <h3 className="font-extrabold text-base text-slate-805 dark:text-slate-100 uppercase tracking-wider">System Environmental Config</h3>
+                    <h3 className="font-extrabold text-base text-slate-900 dark:text-slate-100 uppercase tracking-wider">System Environmental Config</h3>
                   </div>
-                  <p className="text-xs text-slate-450 dark:text-slate-500 mb-6 font-semibold">
+                  <p className="text-xs text-muted-foreground mb-6 font-semibold">
                     Platform configurations are securely loaded as **read-only** from environment credentials. To update values, modify your project deployment <code className="bg-slate-150 dark:bg-slate-800/80 px-1.5 py-0.5 rounded font-black text-[11px] border dark:border-slate-800">.env</code> keys.
                   </p>
 
@@ -693,17 +685,17 @@ function AdminPageInner() {
                             <span className="text-xs font-bold text-slate-800 dark:text-slate-200">{label}</span>
                             <code className="text-[10px] bg-indigo-500/10 dark:bg-indigo-500/20 border border-indigo-500/15 text-indigo-600 dark:text-indigo-400 px-1.5 py-0.5 rounded font-mono font-semibold tracking-wide">{envKey}</code>
                           </div>
-                          <p className="text-[10px] text-slate-400 dark:text-slate-500 font-semibold leading-relaxed">{desc}</p>
+                          <p className="text-[10px] text-muted-foreground font-semibold leading-relaxed">{desc}</p>
                         </div>
                         
                         <div className="flex items-center gap-1.5 shrink-0 w-full sm:w-auto justify-end">
                           <div className="relative flex items-center bg-slate-50/50 dark:bg-slate-950/40 border border-slate-200/80 dark:border-slate-800/80 rounded-xl px-3 py-1.5 min-w-0 flex-1 sm:min-w-[210px] max-w-[250px] shadow-inner">
-                            <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400 truncate pr-5 select-all">
+                            <span className="text-xs font-mono font-bold text-muted-foreground truncate pr-5 select-all">
                               {visibleKeys[envKey] ? placeholder : '••••••••••••••••'}
                             </span>
                             <button 
                               onClick={() => toggleKeyVisibility(envKey)}
-                              className="absolute right-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-250 p-0.5 transition-colors focus:outline-none"
+                              className="absolute right-2 text-muted-foreground hover:text-slate-700 dark:hover:text-slate-250 p-0.5 transition-colors focus:outline-none"
                               title={visibleKeys[envKey] ? "Hide Secret" : "Show Secret"}
                             >
                               {visibleKeys[envKey] ? <EyeOff size={12} strokeWidth={2.2} /> : <Eye size={12} strokeWidth={2.2} />}
@@ -712,10 +704,10 @@ function AdminPageInner() {
                           
                           <button 
                             onClick={() => copyToClipboard(placeholder, envKey)}
-                            className="w-8.5 h-8.5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-900/60 text-slate-500 dark:text-slate-450 flex items-center justify-center transition-all shrink-0 active:scale-95 hover:text-slate-800 dark:hover:text-slate-200"
+                            className="w-8.5 h-8.5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-900/60 text-muted-foreground flex items-center justify-center transition-all shrink-0 active:scale-95 hover:text-slate-800 dark:hover:text-slate-200"
                             title="Copy Config Value"
                           >
-                            {copiedKey === envKey ? <Check size={14} className="text-emerald-500" strokeWidth={2.5} /> : <Copy size={13} strokeWidth={2.2} />}
+                            {copiedKey === envKey ? <Check size={14} className="text-positive" strokeWidth={2.5} /> : <Copy size={13} strokeWidth={2.2} />}
                           </button>
                         </div>
                       </div>
@@ -727,9 +719,9 @@ function AdminPageInner() {
                 <Card className="lg:col-span-4 !p-6 md:!p-8">
                   <div className="flex items-center gap-2 mb-3">
                     <ShieldAlert className="w-5 h-5 text-indigo-500" strokeWidth={2.2} />
-                    <h3 className="font-extrabold text-base text-slate-805 dark:text-slate-100 uppercase tracking-wider">Promote Account</h3>
+                    <h3 className="font-extrabold text-base text-slate-900 dark:text-slate-100 uppercase tracking-wider">Promote Account</h3>
                   </div>
-                  <p className="text-xs text-slate-450 dark:text-slate-400 font-semibold leading-relaxed mb-4">
+                  <p className="text-xs text-muted-foreground font-semibold leading-relaxed mb-4">
                     To assign administrative clearance to any platform account without database access, execute an HTTP POST call to the promote gateway:
                   </p>
                   
@@ -748,7 +740,7 @@ Content-Type: application/json
                       className="absolute top-3 right-3 w-7 h-7 bg-white/5 border border-white/10 hover:bg-white/10 rounded-lg flex items-center justify-center text-white/70 transition-all active:scale-95"
                       title="Copy Payload"
                     >
-                      {copiedKey === 'api-code' ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
+                      {copiedKey === 'api-code' ? <Check size={12} className="text-positive" /> : <Copy size={12} />}
                     </button>
                   </div>
                 </Card>
@@ -768,7 +760,7 @@ function getAuthorInitials(name) {
 export default function AdminPage() {
   return (
     <Suspense fallback={
-      <div className="flex items-center justify-center flex-col gap-4 min-h-[500px] text-slate-400 dark:text-slate-500">
+      <div className="flex items-center justify-center flex-col gap-4 min-h-[500px] text-muted-foreground">
         <div className="relative w-12 h-12">
           <div className="absolute inset-0 border-4 border-slate-200 dark:border-slate-800 rounded-full animate-pulse" />
         </div>

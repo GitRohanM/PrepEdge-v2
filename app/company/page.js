@@ -1,14 +1,17 @@
 'use client';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorCard } from '@/components/ui/error-card';
+import { CountUp } from '@/components/ui/count-up';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Briefcase, Users, Star, ClipboardList, Plus, Search, Building2, AlertCircle, ArrowRight, ArrowUpRight, TrendingUp, Sparkles } from 'lucide-react';
 import { SkeletonCard, Skeleton } from '@/components/ui/skeleton-card';
 
 const STATUS_STYLES = {
-  shortlisted: { bg: 'bg-emerald-50 dark:bg-emerald-500/15', text: 'text-emerald-600 dark:text-emerald-400', border: 'border-emerald-200 dark:border-emerald-500/25' },
-  rejected:    { bg: 'bg-red-50 dark:bg-red-500/15', text: 'text-red-600 dark:text-red-400', border: 'border-red-200 dark:border-red-500/25' },
-  applied:     { bg: 'bg-slate-100 dark:bg-white/10', text: 'text-slate-500 dark:text-slate-400', border: 'border-slate-200 dark:border-white/10' },
-  reviewed:    { bg: 'bg-amber-50 dark:bg-amber-500/15', text: 'text-amber-600 dark:text-amber-400', border: 'border-amber-200 dark:border-amber-500/25' },
+  shortlisted: { bg: 'bg-emerald-50 dark:bg-emerald-500/15', text: 'text-positive', border: 'border-emerald-200 dark:border-emerald-500/25' },
+  rejected:    { bg: 'bg-red-50 dark:bg-red-500/15', text: 'text-negative', border: 'border-red-200 dark:border-red-500/25' },
+  applied:     { bg: 'bg-slate-100 dark:bg-white/10', text: 'text-muted-foreground', border: 'border-slate-200 dark:border-white/10' },
+  reviewed:    { bg: 'bg-amber-50 dark:bg-amber-500/15', text: 'text-caution', border: 'border-amber-200 dark:border-amber-500/25' },
 };
 
 export default function CompanyDashboard() {
@@ -17,18 +20,24 @@ export default function CompanyDashboard() {
   const [applicants, setApplicants] = useState([]);
   const [loading, setLoad] = useState(true);
 
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setLoadFailed(false);
+    setLoad(true);
     Promise.all([
       fetch('/api/users/me', { credentials: 'include' }).then(r => r.json()),
       fetch('/api/company/jobs', { credentials: 'include' }).then(r => r.json()),
       fetch('/api/company/applicants', { credentials: 'include' }).then(r => r.json()),
     ]).then(([u, j, a]) => {
+      if (!u.success || !j.success || !Array.isArray(j.jobs) || !a.success || !Array.isArray(a.applications)) return setLoadFailed(true);
       if (u.success) setUser(u.user);
       if (j.success) setJobs(j.jobs);
       if (a.success) setApplicants(a.applications);
-    }).finally(() => setLoad(false));
-  }, []);
+    }).catch(() => setLoadFailed(true)).finally(() => setLoad(false));
+  }, [attempt]);
 
+  if (loadFailed) return <ErrorCard message="We couldn’t load the company dashboard." onRetry={() => setAttempt(n => n + 1)} />;
   if (loading) return (
     <div>
       <div className="page-header"><Skeleton className="h-8 w-64 mb-3" /><Skeleton className="h-4 w-80" /></div>
@@ -72,7 +81,7 @@ export default function CompanyDashboard() {
               <s.icon size={22} color={s.color} strokeWidth={1.8} />
             </div>
             <div>
-              <div className="stat-v2-value">{s.value}</div>
+              <div className="stat-v2-value"><CountUp value={s.value} /></div>
               <div className="stat-v2-label">{s.label}</div>
             </div>
           </div>
@@ -121,16 +130,9 @@ export default function CompanyDashboard() {
             </div>
           </div>
           {jobs.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-state-icon bg-[#eff6ff] dark:bg-blue-500/15">
-                <Briefcase size={28} color="#3b82f6" strokeWidth={1.5} />
-              </div>
-              <h3>No jobs posted yet</h3>
-              <p>Post your first job to start receiving applications from PrepEdge students</p>
-              <Link href="/company/jobs" className="btn-primary-v2">
-                <Plus size={13} /> Post Job
-              </Link>
-            </div>
+            <EmptyState compact icon={Briefcase} title="No jobs posted yet" description="Post a job to start receiving applications.">
+              <Link href="/company/jobs" className="btn-primary-v2"><Plus size={13} /> Post Job</Link>
+            </EmptyState>
           ) : (
             <div>
               {jobs.slice(0, 5).map((j, i) => (
@@ -140,11 +142,11 @@ export default function CompanyDashboard() {
                   </div>
                   <div style={{ flex: 1 }}>
                     <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">{j.title}</div>
-                    <div className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">{j.location || 'Remote'} · {j.type}</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">{j.location || 'Remote'} · {j.type}</div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
-                    <div className="text-lg font-extrabold text-blue-500">{j.applicants || 0}</div>
-                    <div className="text-[11px] text-slate-400 dark:text-slate-500">applied</div>
+                    <div className="text-lg font-extrabold text-info-strong">{j.applicants || 0}</div>
+                    <div className="text-[11px] text-muted-foreground">applied</div>
                   </div>
                 </div>
               ))}
@@ -172,7 +174,7 @@ export default function CompanyDashboard() {
                       </div>
                       <div className="min-w-0">
                         <div className="text-[13.5px] font-semibold text-slate-900 dark:text-slate-100 truncate">{a.name || a.student?.name || 'Applicant'}</div>
-                        <div className="text-[11.5px] text-slate-400 dark:text-slate-500">{a.job?.title || 'Job'}</div>
+                        <div className="text-[11.5px] text-muted-foreground">{a.job?.title || 'Job'}</div>
                       </div>
                     </div>
                     <span className={`tag border capitalize ${st.bg} ${st.text} ${st.border}`}>{a.status}</span>

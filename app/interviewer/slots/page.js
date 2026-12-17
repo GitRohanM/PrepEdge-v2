@@ -1,4 +1,8 @@
 'use client';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorCard } from '@/components/ui/error-card';
+import { SkeletonCard } from '@/components/ui/skeleton-card';
+import { useWorkspaceList } from '@/components/ui/use-workspace-list';
 import { useState, useEffect } from 'react';
 import { Card } from '@/components/ui/PrepCard';
 import { GradientButton } from '@/components/ui/GradientButton';
@@ -6,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Pill } from '@/components/ui/Pill';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
-import { Calendar, Clock, Timer, Check, Trash2, Sparkles, AlertCircle, Plus, CalendarRange } from 'lucide-react';
+import { Calendar, Clock, Timer, Trash2, Sparkles, Plus, CalendarRange } from 'lucide-react';
 
 const TIMES = [
   '08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', 
@@ -16,8 +20,7 @@ const TIMES = [
 ];
 
 export default function SlotsPage() {
-  const [slots, setSlots] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { items: slots, setItems: setSlots, loading, failed, retry } = useWorkspaceList('/api/slots', 'slots');
   const [saving, setSaving] = useState(false);
   const [date, setDate] = useState('');
   const [start, setStart] = useState('10:00');
@@ -27,14 +30,6 @@ export default function SlotsPage() {
     const nextDay = new Date();
     nextDay.setDate(nextDay.getDate() + 1);
     setDate(nextDay.toISOString().split('T')[0]);
-
-    fetch('/api/slots', { credentials: 'include' })
-      .then((response) => response.json())
-      .then((data) => {
-        if (data.success) setSlots(data.slots || []);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
   }, []);
 
   const addSlot = async () => {
@@ -71,15 +66,8 @@ export default function SlotsPage() {
     return acc;
   }, {});
 
-  if (loading) {
-    return (
-      <div className="p-8 flex flex-col items-center justify-center min-h-[260px] gap-3">
-        <div style={{ width: 36, height: 36, border: '3px solid rgba(59, 130, 246, 0.1)', borderTop: '3px solid #3b82f6', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-        <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-        <p className="text-slate-400 text-sm">Loading availability...</p>
-      </div>
-    );
-  }
+  if (failed) return <ErrorCard message="We couldn’t load your availability." onRetry={retry} />;
+  if (loading) return <SkeletonCard label="Loading availability" />;
 
   return (
     <motion.div
@@ -91,7 +79,7 @@ export default function SlotsPage() {
         <h1 className="text-[28px] font-extrabold tracking-[-0.03em] text-[#0f172a] dark:text-white leading-tight">
           Availability <span className="gradient-text">Slots</span> 📅
         </h1>
-        <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+        <p className="text-muted-foreground text-sm mt-1">
           Set your available time slots. Students can only book sessions during these active windows.
         </p>
       </div>
@@ -103,16 +91,16 @@ export default function SlotsPage() {
           <Card className="border-2 border-brand bg-[#3b82f6]/[0.01] dark:bg-[#8b5cf6]/[0.01] p-5 md:p-6 space-y-5 shadow-glow">
             <div className="pb-3 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
               <h3 className="font-extrabold text-[#0f172a] dark:text-white text-base">New Time Slot</h3>
-              <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 flex items-center gap-1">
-                <Sparkles size={12} className="text-amber-500" /> Active panel
+              <span className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
+                <Sparkles size={12} className="text-caution" /> Active panel
               </span>
             </div>
 
             <div className="space-y-2">
-              <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider flex items-center gap-1.5">
-                <Calendar size={13} className="text-blue-500" /> Select Date
+              <Label htmlFor="select-date" className="text-xs font-bold uppercase text-muted-foreground tracking-wider flex items-center gap-1.5">
+                <Calendar size={13} className="text-info-strong" /> Select Date
               </Label>
-              <input
+              <input id="select-date"
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
@@ -122,10 +110,10 @@ export default function SlotsPage() {
             </div>
 
             <div className="space-y-2">
-              <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider flex items-center gap-1.5">
+              <Label htmlFor="start-time" className="text-xs font-bold uppercase text-muted-foreground tracking-wider flex items-center gap-1.5">
                 <Clock size={13} className="text-violet-500" /> Start Time
               </Label>
-              <select
+              <select id="start-time"
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 text-sm font-semibold text-[#0f172a] dark:text-slate-200 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 value={start}
                 onChange={(e) => setStart(e.target.value)}
@@ -137,10 +125,10 @@ export default function SlotsPage() {
             </div>
 
             <div className="space-y-2">
-              <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider flex items-center gap-1.5">
-                <Timer size={13} className="text-emerald-500" /> End Time
+              <Label htmlFor="end-time" className="text-xs font-bold uppercase text-muted-foreground tracking-wider flex items-center gap-1.5">
+                <Timer size={13} className="text-positive" /> End Time
               </Label>
-              <select
+              <select id="end-time"
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 text-sm font-semibold text-[#0f172a] dark:text-slate-200 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 value={end}
                 onChange={(e) => setEnd(e.target.value)}
@@ -167,15 +155,7 @@ export default function SlotsPage() {
         {/* Right Column: Availability Days Feed */}
         <div className="col-span-12 lg:col-span-8 space-y-5">
           {Object.keys(byDate).length === 0 ? (
-            <Card className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed border-slate-200 dark:border-white/10 bg-transparent">
-              <div className="w-14 h-14 rounded-full bg-slate-100 dark:bg-slate-900 text-slate-500 dark:text-slate-400 flex items-center justify-center text-2xl mb-4 shadow-sm">
-                <CalendarRange size={24} className="opacity-70" />
-              </div>
-              <h3 className="font-extrabold text-slate-900 dark:text-slate-100 text-base mb-1.5">No slots listed yet</h3>
-              <p className="text-slate-500 dark:text-slate-400 text-xs max-w-xs leading-relaxed">
-                Add dates and times in the left time slot selector card to publish your session availability.
-              </p>
-            </Card>
+            <EmptyState icon={CalendarRange} title="No slots yet" description="Choose a date and a time to publish your availability." />
           ) : (
             <div className="space-y-6">
               {Object.entries(byDate).map(([day, dateSlots]) => (
@@ -186,7 +166,7 @@ export default function SlotsPage() {
                   {/* Header band */}
                   <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-gradient-to-r from-slate-50/50 via-white to-blue-50/10 dark:from-slate-900/30 dark:via-slate-950 dark:to-transparent">
                     <div>
-                      <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-1">
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1">
                         Availability Day
                       </p>
                       <p className="text-base font-extrabold text-slate-900 dark:text-white leading-none">
@@ -219,7 +199,7 @@ export default function SlotsPage() {
                             <div className="text-2xl font-black leading-none text-slate-900 dark:text-white">
                               {slot.startTime}
                             </div>
-                            <div className="text-sm font-semibold opacity-75 mt-1 text-slate-500 dark:text-slate-400">
+                            <div className="text-sm font-semibold opacity-75 mt-1 text-muted-foreground">
                               to {slot.endTime}
                             </div>
                           </div>
@@ -231,7 +211,7 @@ export default function SlotsPage() {
                           ) : (
                             <button
                               onClick={() => deleteSlot(slot._id)}
-                              className="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-500 dark:bg-red-500/10 dark:hover:bg-red-500/20 dark:text-red-400 border border-red-100 dark:border-red-550/20 transition-all cursor-pointer shrink-0 hover:scale-[1.03]"
+                              className="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-negative dark:bg-red-500/10 dark:hover:bg-red-500/20 dark:text-red-400 border border-red-100 dark:border-red-550/20 transition-all cursor-pointer shrink-0 hover:scale-[1.03]"
                               title="Remove Slot"
                             >
                               <Trash2 size={13.5} />

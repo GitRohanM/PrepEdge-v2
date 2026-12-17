@@ -1,7 +1,8 @@
 'use client';
+import { EmptyState } from '@/components/ui/empty-state';
+import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useState, useEffect } from 'react';
 import { ErrorCard } from '@/components/ui/error-card';
-import { Card } from '@/components/ui/PrepCard';
 import { Pill } from '@/components/ui/Pill';
 import { GradientButton } from '@/components/ui/GradientButton';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -14,7 +15,7 @@ const TYPE_CONFIG = {
   application_status: { icon: Mail, color: '#3b82f6', label: 'Job' },
   session_completed: { icon: Bell, color: '#a855f7', label: 'Session' },
   new_message: { icon: Bell, color: '#0ea5e9', label: 'Message' },
-  system: { icon: Bell, color: '#64748b', label: 'System' },
+  system: { icon: Bell, color: 'var(--copy)', label: 'System' },
 };
 
 export default function NotificationsPage() {
@@ -114,16 +115,16 @@ export default function NotificationsPage() {
           <h1 className="text-[28px] font-extrabold tracking-[-0.03em] text-[#0f172a] dark:text-white leading-tight">
             Notification <span className="gradient-text">Center</span>
           </h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             Stay up to date with updates on your sessions, applications, and account activity.
           </p>
         </div>
 
         <div className="flex gap-2">
           <button
-            onClick={load}
+            aria-label="Refresh notifications" onClick={load}
             disabled={loading}
-            className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-650 hover:bg-slate-50 hover:text-slate-900 dark:hover:bg-slate-800 dark:text-slate-400 dark:hover:text-white transition-colors"
+            className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-muted-foreground hover:bg-slate-50 hover:text-slate-900 dark:hover:bg-slate-800 dark:text-muted-foreground dark:hover:text-white transition-colors"
           >
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
           </button>
@@ -136,23 +137,9 @@ export default function NotificationsPage() {
       </div>
 
       {loading && notifications.length === 0 ? (
-        <div className="p-8 flex flex-col items-center justify-center min-h-[260px] gap-3">
-          <div style={{ width: 36, height: 36, border: '3px solid rgba(59, 130, 246, 0.1)', borderTop: '3px solid #3b82f6', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }}/>
-          <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-          <p className="text-slate-400 text-sm font-semibold">Loading notifications...</p>
-        </div>
+        <SkeletonCard label="Loading notifications" />
       ) : notifications.length === 0 ? (
-        <Card className="py-16 text-center space-y-5">
-          <div className="flex justify-center">
-            <div className="w-16 h-16 rounded-full bg-slate-50 dark:bg-slate-950 flex items-center justify-center border border-slate-100 dark:border-slate-850">
-              <Bell className="w-6 h-6 text-slate-400" />
-            </div>
-          </div>
-          <h3 className="font-extrabold text-slate-900 dark:text-white">All caught up!</h3>
-          <p className="text-slate-500 dark:text-slate-400 text-xs font-semibold max-w-xs mx-auto">
-            You don&apos;t have any notifications right now. We will notify you when something important happens.
-          </p>
-        </Card>
+        <EmptyState icon={Bell} title="All caught up!" description="You don’t have any notifications right now." />
       ) : (
         <div className="space-y-3">
           <AnimatePresence initial={false}>
@@ -192,7 +179,7 @@ export default function NotificationsPage() {
                     <p className="text-xs md:text-sm text-slate-605 dark:text-slate-350 leading-relaxed font-semibold">
                       {n.message}
                     </p>
-                    <p className="text-[11px] text-slate-400 mt-2 font-semibold">
+                    <p className="text-[11px] text-muted-foreground mt-2 font-semibold">
                       {new Date(n.createdAt).toLocaleDateString('en-IN', {
                         day: 'numeric',
                         month: 'short',
@@ -207,8 +194,8 @@ export default function NotificationsPage() {
                     {!n.isRead && (
                       <button
                         onClick={() => markAsRead(n._id)}
-                        title="Mark as read"
-                        className="p-2 rounded-xl text-[#3b82f6] hover:bg-blue-500/10 dark:hover:bg-blue-500/20 transition-all"
+                        aria-label="Mark as read" title="Mark as read"
+                        className="p-2 rounded-xl text-info-strong hover:bg-blue-500/10 dark:hover:bg-blue-500/20 transition-all"
                       >
                         <CheckSquare size={16} />
                       </button>
@@ -217,15 +204,15 @@ export default function NotificationsPage() {
                       <a
                         href={n.actionUrl}
                         title="Go to page"
-                        className="p-2 rounded-xl text-slate-450 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 transition-all"
+                        className="p-2 rounded-xl text-muted-foreground hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 transition-all"
                       >
                         <ArrowRight size={16} />
                       </a>
                     )}
                     <button
                       onClick={() => deleteNotification(n._id)}
-                      title="Delete notification"
-                      className="p-2 rounded-xl text-slate-400 hover:text-red-500 hover:bg-red-500/10 dark:hover:bg-red-500/20 transition-all"
+                      aria-label="Delete notification" title="Delete notification"
+                      className="p-2 rounded-xl text-muted-foreground hover:text-red-500 hover:bg-red-500/10 dark:hover:bg-red-500/20 transition-all"
                     >
                       <Trash2 size={16} />
                     </button>

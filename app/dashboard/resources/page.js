@@ -1,4 +1,6 @@
 'use client';
+import { EmptyState } from '@/components/ui/empty-state';
+import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useState, useEffect, useCallback } from 'react';
 import { ErrorCard } from '@/components/ui/error-card';
 import { Card } from '@/components/ui/PrepCard';
@@ -9,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, BookOpen, Video, FileText, Globe, ExternalLink, Star, X, Tag } from 'lucide-react';
+import { Search, BookOpen, Video, FileText, Globe, ExternalLink, Star, Tag } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const CATEGORIES = ['All', 'DSA & Algorithms', 'System Design', 'Frontend', 'Backend', 'Data Science', 'DevOps', 'Behavioural', 'Resume & Career', 'Interview Experiences', 'Tools & Cheatsheets'];
@@ -37,6 +39,8 @@ export default function ResourcesPage() {
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   const load = useCallback(() => {
+    setLoading(true);
+    setError(null);
     const params = new URLSearchParams();
     if (category !== 'All') params.set('category', category);
     if (type !== 'All') params.set('type', type);
@@ -44,7 +48,8 @@ export default function ResourcesPage() {
     fetch(`/api/resources?${params}`, { credentials: 'include' })
       .then(r => r.json())
       .then(d => {
-        if (d.success) setResources(d.resources || []);
+        if (!d.success) throw new Error();
+        setResources(d.resources || []);
         setLoading(false);
       })
       .catch(() => {
@@ -99,7 +104,7 @@ export default function ResourcesPage() {
           <h1 className="text-[28px] font-extrabold tracking-[-0.03em] text-[#0f172a] dark:text-white leading-tight">
             Learning <span className="gradient-text">Resources</span>
           </h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             Free learning materials, cheat sheets, and toolkits shared by the community.
           </p>
         </div>
@@ -126,18 +131,18 @@ export default function ResourcesPage() {
                 <h3 className="font-extrabold text-slate-900 dark:text-white text-base">Share a Resource</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Title <span className="text-[#3b82f6]">*</span></Label>
-                    <Input value={form.title} onChange={e => set('title', e.target.value)} placeholder="e.g. Striver's SDE Sheet" className="rounded-xl" />
+                    <Label htmlFor="title" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Title <span className="text-info-strong">*</span></Label>
+                    <Input id="title" value={form.title} onChange={e => set('title', e.target.value)} placeholder="e.g. Striver's SDE Sheet" className="rounded-xl" />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">URL <span className="text-[#3b82f6]">*</span></Label>
-                    <Input value={form.url} onChange={e => set('url', e.target.value)} placeholder="https://..." className="rounded-xl" />
+                    <Label htmlFor="url" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">URL <span className="text-info-strong">*</span></Label>
+                    <Input id="url" value={form.url} onChange={e => set('url', e.target.value)} placeholder="https://..." className="rounded-xl" />
                   </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Type</Label>
-                    <select
+                    <Label htmlFor="type" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Type</Label>
+                    <select id="type"
                       className="w-full px-4 py-2.5 rounded-xl border text-sm font-semibold text-[#0f172a] bg-white dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                       style={{ borderColor: 'rgba(0,0,0,0.07)' }}
                       value={form.type}
@@ -149,8 +154,8 @@ export default function ResourcesPage() {
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Category</Label>
-                    <select
+                    <Label htmlFor="category" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Category</Label>
+                    <select id="category"
                       className="w-full px-4 py-2.5 rounded-xl border text-sm font-semibold text-[#0f172a] bg-white dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                       style={{ borderColor: 'rgba(0,0,0,0.07)' }}
                       value={form.category}
@@ -162,13 +167,13 @@ export default function ResourcesPage() {
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Tags</Label>
-                    <Input value={form.tags} onChange={e => set('tags', e.target.value)} placeholder="free, must-read" className="rounded-xl" />
+                    <Label htmlFor="tags" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Tags</Label>
+                    <Input id="tags" value={form.tags} onChange={e => set('tags', e.target.value)} placeholder="free, must-read" className="rounded-xl" />
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider">Description</Label>
-                  <Textarea value={form.description} onChange={e => set('description', e.target.value)} placeholder="What's this resource about?" className="min-h-[70px] rounded-xl text-sm" />
+                  <Label htmlFor="description" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Description</Label>
+                  <Textarea id="description" value={form.description} onChange={e => set('description', e.target.value)} placeholder="What's this resource about?" className="min-h-[70px] rounded-xl text-sm" />
                 </div>
                 <div className="flex gap-2.5 pt-2">
                   <button
@@ -194,12 +199,12 @@ export default function ResourcesPage() {
       {/* Filters Form */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-4">
         <div className="relative flex-1">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#94a3b8]" />
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search resources..."
+            aria-label="Search resources" placeholder="Search resources..."
             className="w-full pl-10 pr-4 py-2.5 rounded-xl border bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200 placeholder:text-[#94a3b8]"
             style={{ borderColor: 'rgba(0,0,0,0.07)' }}
           />
@@ -208,7 +213,7 @@ export default function ResourcesPage() {
           <select
             className="px-4 py-2.5 rounded-xl border text-sm font-semibold text-[#0f172a] bg-white dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-200 w-40"
             style={{ borderColor: 'rgba(0,0,0,0.07)' }}
-            value={type}
+            aria-label="Resource type" value={type}
             onChange={e => setType(e.target.value)}
           >
             {TYPES.map(t => (
@@ -226,8 +231,8 @@ export default function ResourcesPage() {
             onClick={() => setCategory(c)}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border shrink-0 ${
               category === c
-                ? 'bg-indigo-50 dark:bg-indigo-950/30 text-[#4f46e5] border-indigo-200 dark:border-indigo-900'
-                : 'text-[#475569] dark:text-slate-400 bg-white dark:bg-slate-900 hover:bg-slate-50 border-slate-100 dark:border-slate-800'
+                ? 'bg-indigo-50 dark:bg-indigo-950/30 text-brand border-indigo-200 dark:border-indigo-900'
+                : 'text-muted-foreground bg-white dark:bg-slate-900 hover:bg-slate-50 border-slate-100 dark:border-slate-800'
             }`}
           >
             {c}
@@ -238,17 +243,9 @@ export default function ResourcesPage() {
       {error ? (
         <ErrorCard message={error} onRetry={() => { setError(null); load(); }} />
       ) : loading ? (
-        <div className="text-center py-16 text-slate-450 dark:text-slate-500 font-semibold">Loading resources...</div>
+        <SkeletonCard label="Loading resources" />
       ) : resources.length === 0 ? (
-        <Card className="py-16 text-center border-2 border-dashed border-slate-200 dark:border-slate-800">
-          <div className="flex justify-center mb-4">
-            <div className="w-14 h-14 rounded-full bg-slate-50 dark:bg-slate-950 flex items-center justify-center border border-slate-100 dark:border-slate-850">
-              <BookOpen className="w-6 h-6 text-slate-400" />
-            </div>
-          </div>
-          <h3 className="font-extrabold text-slate-900 dark:text-white mb-2">No resources yet</h3>
-          <p className="text-slate-500 dark:text-slate-400 text-xs font-semibold">Be the first to share a resource with the community!</p>
-        </Card>
+        <EmptyState icon={BookOpen} title="No resources found" description="Try changing your filters or share a resource with the community." />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {resources.map((r) => {
@@ -275,15 +272,15 @@ export default function ResourcesPage() {
                   </h3>
 
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="text-[11px] text-[#94a3b8] font-bold uppercase tracking-wider">
+                    <span className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider">
                       {r.type}
                     </span>
-                    <span className="flex items-center gap-0.5 text-[11px] text-amber-500 font-semibold ml-auto">
+                    <span className="flex items-center gap-0.5 text-[11px] text-caution font-semibold ml-auto">
                       <Star size={11} className="fill-amber-400 text-amber-450" /> 4.8
                     </span>
                   </div>
 
-                  <p className="text-[12px] text-[#475569] dark:text-slate-400 leading-relaxed mb-4 line-clamp-3 font-semibold">
+                  <p className="text-[12px] text-muted-foreground leading-relaxed mb-4 line-clamp-3 font-semibold">
                     {r.description}
                   </p>
 
@@ -291,7 +288,7 @@ export default function ResourcesPage() {
                   {r.tags?.length > 0 && (
                     <div className="flex flex-wrap gap-1 mb-4">
                       {r.tags.map((tag) => (
-                        <span key={tag} className="px-2 py-0.5 bg-slate-50 dark:bg-slate-800/80 rounded-md text-[10px] text-slate-500 dark:text-slate-400 font-bold flex items-center gap-0.5 border border-slate-100 dark:border-slate-800/50">
+                        <span key={tag} className="px-2 py-0.5 bg-slate-50 dark:bg-slate-800/80 rounded-md text-[10px] text-muted-foreground font-bold flex items-center gap-0.5 border border-slate-100 dark:border-slate-800/50">
                           <Tag size={8} /> {tag}
                         </span>
                       ))}

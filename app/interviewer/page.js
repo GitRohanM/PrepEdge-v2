@@ -1,7 +1,10 @@
 'use client';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorCard } from '@/components/ui/error-card';
+import { CountUp } from '@/components/ui/count-up';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Star, Calendar, Clock, IndianRupee, ArrowRight, ArrowUpRight, Users, AlertTriangle, Sparkles, Plus, TrendingUp } from 'lucide-react';
+import { Star, Calendar, Clock, IndianRupee, ArrowUpRight, Users, AlertTriangle, Sparkles, Plus } from 'lucide-react';
 import { SkeletonCard, Skeleton } from '@/components/ui/skeleton-card';
 
 export default function InterviewerDashboard() {
@@ -11,20 +14,26 @@ export default function InterviewerDashboard() {
   const [slots, setSlots] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setLoadFailed(false);
+    setLoading(true);
     Promise.all([
       fetch('/api/users/me', { credentials: 'include' }).then(r => r.json()),
       fetch('/api/bookings/mine', { credentials: 'include' }).then(r => r.json()),
       fetch('/api/services', { credentials: 'include' }).then(r => r.json()),
       fetch('/api/slots', { credentials: 'include' }).then(r => r.json()),
     ]).then(([userRes, bookingsRes, servicesRes, slotsRes]) => {
+      if (!userRes.success || !bookingsRes.success || !servicesRes.success || !slotsRes.success) return setLoadFailed(true);
       if (userRes.success) setUser(userRes.user);
       if (bookingsRes.success) setBookings(bookingsRes.bookings || []);
       if (servicesRes.success) setServices((servicesRes.services || []).filter(s => !s.interviewer || String(s.interviewer?._id || s.interviewer) === String(userRes.user?._id || '')));
       if (slotsRes.success) setSlots(slotsRes.slots || []);
-    }).catch(() => {}).finally(() => setLoading(false));
-  }, []);
+    }).catch(() => setLoadFailed(true)).finally(() => setLoading(false));
+  }, [attempt]);
 
+  if (loadFailed) return <ErrorCard message="We couldn’t load your interviewer dashboard." onRetry={() => setAttempt(n => n + 1)} />;
   if (loading) return (
     <div>
       <div className="page-header"><Skeleton className="h-8 w-64 mb-3" /><Skeleton className="h-4 w-80" /></div>
@@ -89,7 +98,7 @@ export default function InterviewerDashboard() {
               <s.icon size={22} color={s.color} strokeWidth={1.8} />
             </div>
             <div>
-              <div className="stat-v2-value">{s.value}</div>
+              <div className="stat-v2-value"><CountUp value={s.value} /></div>
               <div className="stat-v2-label">{s.label}</div>
             </div>
           </div>
@@ -104,11 +113,11 @@ export default function InterviewerDashboard() {
             <ArrowUpRight size={18} className="text-slate-300 dark:text-slate-600" />
           </div>
           <div>
-            <div className="text-[11px] font-bold text-slate-400 dark:text-slate-500 tracking-wider uppercase mb-1.5">Your Services</div>
+            <div className="text-[11px] font-bold text-muted-foreground tracking-wider uppercase mb-1.5">Your Services</div>
             <div className="text-xl font-extrabold text-slate-900 dark:text-slate-100 mb-1.5">
               {services.length ? `${services.length} active session${services.length > 1 ? 's' : ''}` : 'No services yet'}
             </div>
-            <div className="text-[13.5px] text-slate-500 dark:text-slate-400 leading-relaxed">
+            <div className="text-[13.5px] text-muted-foreground leading-relaxed">
               {services.length ? 'Visible to students on the booking page. Edit pricing anytime.' : 'Define interview types, duration, and pricing to start accepting bookings.'}
             </div>
           </div>
@@ -122,11 +131,11 @@ export default function InterviewerDashboard() {
             <ArrowUpRight size={18} className="text-slate-300 dark:text-slate-600" />
           </div>
           <div>
-            <div className="text-[11px] font-bold text-slate-400 dark:text-slate-500 tracking-wider uppercase mb-1.5">Availability</div>
+            <div className="text-[11px] font-bold text-muted-foreground tracking-wider uppercase mb-1.5">Availability</div>
             <div className="text-xl font-extrabold text-slate-900 dark:text-slate-100 mb-1.5">
               {openSlots ? `${openSlots} open slot${openSlots !== 1 ? 's' : ''}` : 'No slots published'}
             </div>
-            <div className="text-[13.5px] text-slate-500 dark:text-slate-400 leading-relaxed">
+            <div className="text-[13.5px] text-muted-foreground leading-relaxed">
               {openSlots ? 'Students can book these times. Manage or add more slots.' : 'Publish time slots so students can book sessions with you.'}
             </div>
           </div>
@@ -141,13 +150,7 @@ export default function InterviewerDashboard() {
             </div>
           </div>
           {pendingBookings.length === 0 ? (
-            <div className="empty-state" style={{ padding: '32px 24px' }}>
-              <div className="empty-state-icon bg-[#fffbeb] dark:bg-amber-500/15">
-                <Calendar size={28} color="#f59e0b" strokeWidth={1.5} />
-              </div>
-              <h3>No pending bookings</h3>
-              <p>When students book your slots, they&apos;ll appear here for confirmation</p>
-            </div>
+            <EmptyState compact icon={Calendar} title="No pending bookings" description="New bookings will appear here for confirmation." />
           ) : (
             <div>
               {pendingBookings.slice(0, 4).map((b, i) => (
@@ -157,9 +160,9 @@ export default function InterviewerDashboard() {
                   </div>
                   <div style={{ flex: 1 }}>
                     <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">{b.student?.name || 'Student'}</div>
-                    <div className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">{b.date} at {b.startTime} · {b.service?.type || 'Session'}</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">{b.date} at {b.startTime} · {b.service?.type || 'Session'}</div>
                   </div>
-                  <span className="tag bg-[#fffbeb] dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30">Paid</span>
+                  <span className="tag bg-[#fffbeb] dark:bg-amber-500/15 text-caution border border-amber-200 dark:border-amber-500/30">Paid</span>
                 </div>
               ))}
             </div>
@@ -170,8 +173,8 @@ export default function InterviewerDashboard() {
         <div className="bento-card col-5 no-hover">
           <div className="section-header">
             <div className="section-title"><Sparkles size={16} color="#a855f7" /> Setup Progress</div>
-            <div className="progress-ring" style={{ background: `conic-gradient(#3b82f6 ${progress * 3.6}deg, var(--progress-track, #e2e8f0) 0deg)` }}>
-              <div className="progress-ring-inner" style={{ color: '#3b82f6' }}>{completedSteps}/{steps.length}</div>
+            <div className="progress-ring" style={{ background: `conic-gradient(var(--meter-blue) ${progress * 3.6}deg, var(--progress-track, #e2e8f0) 0deg)` }}>
+              <div className="progress-ring-inner" style={{ color: 'var(--meter-blue)' }}>{completedSteps}/{steps.length}</div>
             </div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
@@ -180,11 +183,11 @@ export default function InterviewerDashboard() {
                 <div className={`w-[26px] h-[26px] rounded-lg flex items-center justify-center shrink-0 ${item.done ? 'bg-blue-500' : 'bg-slate-200 dark:bg-slate-700'}`}>
                   {item.done
                     ? <svg width="12" height="12" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" /></svg>
-                    : <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500">{index + 1}</span>}
+                    : <span className="text-[10px] font-bold text-muted-foreground">{index + 1}</span>}
                 </div>
-                <span className={`text-[13px] flex-1 ${item.done ? 'font-medium text-slate-500 dark:text-slate-400 line-through' : 'font-semibold text-slate-700 dark:text-slate-200'}`}>{item.label}</span>
+                <span className={`text-[13px] flex-1 ${item.done ? 'font-medium text-muted-foreground line-through' : 'font-semibold text-slate-700 dark:text-slate-200'}`}>{item.label}</span>
                 {!item.done && item.href && (
-                  <Link href={item.href} className="text-xs text-blue-500 font-semibold no-underline">Go →</Link>
+                  <Link href={item.href} className="text-xs text-info-strong font-semibold no-underline">Go →</Link>
                 )}
               </div>
             ))}

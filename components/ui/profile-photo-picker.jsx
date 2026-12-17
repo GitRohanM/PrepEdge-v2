@@ -69,16 +69,16 @@ export function ProfilePhotoPicker({ value, onChange, name, square = false, titl
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 dark:bg-slate-900 dark:border-slate-700 p-4">
       <div className="flex items-center gap-4 mb-4">
         <ProfileAvatar src={value} name={name} className="w-20 h-20 text-3xl shadow-sm" square={square} />
         <div>
-          <div className="font-bold text-slate-900">{title}</div>
-          <p className="text-sm text-slate-500 mt-1">{description}</p>
+          <div className="font-bold text-slate-900 dark:text-slate-100">{title}</div>
+          <p className="text-sm text-muted-foreground mt-1">{description}</p>
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={onFileChange} />
+        <input aria-label={title} ref={inputRef} type="file" accept="image/*" className="hidden" onChange={onFileChange} />
         <Button type="button" onClick={openPicker} disabled={uploading}>{uploading ? 'Uploading...' : 'Upload From Device'}</Button>
         {value && (
           <Button type="button" variant="secondary" onClick={removePhoto} disabled={uploading}>
@@ -86,8 +86,8 @@ export function ProfilePhotoPicker({ value, onChange, name, square = false, titl
           </Button>
         )}
       </div>
-      <p className="text-xs text-slate-400 mt-3">Accepted: JPG, PNG, WEBP. Max size: 2 MB.</p>
-      {error && <p className="text-xs text-red-500 mt-2">{error}</p>}
+      <p className="text-xs text-muted-foreground mt-3">Accepted: JPG, PNG, WEBP. Max size: 2 MB.</p>
+      {error && <p className="text-xs text-negative mt-2">{error}</p>}
     </div>
   )
 }

@@ -171,7 +171,7 @@ h1 + .form-stack { margin-top: 25px; }
   background-color: var(--panel); font-weight: 450; min-height: 48px;
 }
 .form-stack :is(input,textarea,select):focus { border-color: var(--grape); outline: 3px solid var(--lavender); outline-offset: 0; }
-.form-stack :is(input,textarea)::placeholder { color: var(--copy); opacity: .77; }
+.form-stack :is(input,textarea)::placeholder { color: var(--copy); opacity: 1; }
 .password-input { position: relative; }
 .password-input input { padding-right: 46px; }
 .password-input button { position: absolute; right: 0; top: 0; width: 46px; height: 100%; display: grid; place-items: center; color: var(--copy); }

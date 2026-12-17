@@ -1,5 +1,9 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorCard } from '@/components/ui/error-card';
+import { SkeletonCard } from '@/components/ui/skeleton-card';
+import { useWorkspaceList } from '@/components/ui/use-workspace-list';
+import { useState } from 'react';
 import { Card } from '@/components/ui/PrepCard';
 import { GradientButton } from '@/components/ui/GradientButton';
 import { Input } from '@/components/ui/input';
@@ -7,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Pill } from '@/components/ui/Pill';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Star, Clock, DollarSign, Trash2, Plus, X, Award, Sparkles, BookOpen } from 'lucide-react';
+import { Star, Clock, DollarSign, Trash2, Plus, X, Sparkles, BookOpen } from 'lucide-react';
 
 const SERVICE_TYPES = [
   'Mock Interview',
@@ -66,20 +70,13 @@ const SERVICE_TEMPLATES = {
 };
 
 export default function ServicesPage() {
-  const [services, setServices] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { items: services, setItems: setServices, loading, failed, retry } = useWorkspaceList('/api/services', 'services');
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ type: 'Mock Interview', duration: '60', price: '1499', description: SERVICE_TEMPLATES['Mock Interview'].description });
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
-  useEffect(() => {
-    fetch('/api/services', { credentials: 'include' })
-      .then(r => r.json())
-      .then(d => { if (d.success) setServices(d.services); })
-      .finally(() => setLoading(false));
-  }, []);
 
   const handleTypeChange = (type) => {
     const template = SERVICE_TEMPLATES[type] || { price: '', duration: '60', description: '' };
@@ -133,7 +130,7 @@ export default function ServicesPage() {
           <h1 className="text-[28px] font-extrabold tracking-[-0.03em] text-[#0f172a] dark:text-white leading-tight">
             My <span className="gradient-text">Services</span> ⭐
           </h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             Define what you offer — students browse and book these sessions directly from your public booking profile.
           </p>
         </div>
@@ -166,16 +163,16 @@ export default function ServicesPage() {
             <Card className="border-2 border-brand bg-[#3b82f6]/[0.01] dark:bg-[#8b5cf6]/[0.01] p-6 space-y-5 shadow-glow mb-6">
               <div className="pb-3 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
                 <h3 className="font-extrabold text-[#0f172a] dark:text-white text-base">New Service</h3>
-                <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 flex items-center gap-1">
-                  <Sparkles size={12} className="text-amber-500" /> Auto-populated templates active
+                <span className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
+                  <Sparkles size={12} className="text-caution" /> Auto-populated templates active
                 </span>
               </div>
 
               <div className="space-y-2">
-                <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider flex items-center gap-1.5">
-                  <Star size={13} className="text-blue-500" /> Service Type
+                <Label htmlFor="service-type" className="text-xs font-bold uppercase text-muted-foreground tracking-wider flex items-center gap-1.5">
+                  <Star size={13} className="text-info-strong" /> Service Type
                 </Label>
-                <select
+                <select id="service-type"
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 text-sm font-semibold text-[#0f172a] dark:text-slate-200 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   value={form.type}
                   onChange={e => handleTypeChange(e.target.value)}
@@ -188,10 +185,10 @@ export default function ServicesPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider flex items-center gap-1.5">
+                  <Label htmlFor="duration" className="text-xs font-bold uppercase text-muted-foreground tracking-wider flex items-center gap-1.5">
                     <Clock size={13} /> Duration (minutes)
                   </Label>
-                  <select
+                  <select id="duration"
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 text-sm font-semibold text-[#0f172a] dark:text-slate-200 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                     value={form.duration}
                     onChange={e => set('duration', e.target.value)}
@@ -202,10 +199,10 @@ export default function ServicesPage() {
                   </select>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider flex items-center gap-1.5">
+                  <Label htmlFor="price" className="text-xs font-bold uppercase text-muted-foreground tracking-wider flex items-center gap-1.5">
                     <DollarSign size={13} /> Price (₹) *
                   </Label>
-                  <Input
+                  <Input id="price"
                     type="number"
                     value={form.price}
                     onChange={e => set('price', e.target.value)}
@@ -216,10 +213,10 @@ export default function ServicesPage() {
               </div>
 
               <div className="space-y-2">
-                <Label className="text-xs font-bold uppercase text-[#94a3b8] tracking-wider flex items-center gap-1.5">
+                <Label htmlFor="service-description" className="text-xs font-bold uppercase text-muted-foreground tracking-wider flex items-center gap-1.5">
                   <BookOpen size={13} /> Service Description
                 </Label>
-                <Textarea
+                <Textarea id="service-description"
                   value={form.description}
                   onChange={e => set('description', e.target.value)}
                   placeholder="What will you cover in this session? Outline deliverables and goals..."
@@ -249,22 +246,12 @@ export default function ServicesPage() {
       </AnimatePresence>
 
       {/* Services list in 2-column grid */}
-      {loading ? (
-        <div className="p-8 flex flex-col items-center justify-center min-h-[200px] gap-3">
-          <div style={{ width: 30, height: 30, border: '3px solid rgba(59, 130, 246, 0.1)', borderTop: '3px solid #3b82f6', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-          <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-          <p className="text-slate-400 text-sm">Loading services...</p>
-        </div>
+      {failed ? (
+        <ErrorCard message="We couldn’t load your services." onRetry={retry} />
+      ) : loading ? (
+        <SkeletonCard label="Loading services" />
       ) : services.length === 0 ? (
-        <Card className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed border-slate-200 dark:border-white/10 bg-transparent">
-          <div className="w-14 h-14 rounded-full bg-slate-100 dark:bg-slate-900 text-slate-500 dark:text-slate-400 flex items-center justify-center text-2xl mb-4 shadow-sm">
-            ⭐
-          </div>
-          <h3 className="font-extrabold text-slate-900 dark:text-slate-100 text-base mb-1.5">No services listed yet</h3>
-          <p className="text-slate-500 dark:text-slate-400 text-xs max-w-xs leading-relaxed">
-            Click &quot;Add Service&quot; to define your interview options and enable students to schedule slots with you.
-          </p>
-        </Card>
+        <EmptyState title="No services yet" description="Add a service with your interview format, duration and price." />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {services.map(s => (
@@ -276,7 +263,7 @@ export default function ServicesPage() {
                   </h3>
                   <button
                     onClick={() => removeService(s._id)}
-                    className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-500 dark:bg-red-500/10 dark:hover:bg-red-500/20 dark:text-red-400 border border-red-100 dark:border-red-550/20 transition-all cursor-pointer hover:scale-[1.03]"
+                    className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-negative dark:bg-red-500/10 dark:hover:bg-red-500/20 dark:text-red-400 border border-red-100 dark:border-red-550/20 transition-all cursor-pointer hover:scale-[1.03]"
                     title="Remove Service"
                   >
                     <Trash2 size={13.5} />
@@ -293,7 +280,7 @@ export default function ServicesPage() {
                 </div>
 
                 {s.description && (
-                  <p className="text-[12.5px] leading-relaxed text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-100/50 dark:border-slate-800/40 mt-2">
+                  <p className="text-[12.5px] leading-relaxed text-muted-foreground pt-1 border-t border-slate-100/50 dark:border-slate-800/40 mt-2">
                     {s.description}
                   </p>
                 )}

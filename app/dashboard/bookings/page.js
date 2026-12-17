@@ -1,12 +1,15 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { EmptyState } from '@/components/ui/empty-state';
+import { SkeletonCard } from '@/components/ui/skeleton-card';
+import { useWorkspaceList } from '@/components/ui/use-workspace-list';
+import { useState } from 'react';
 import { ErrorCard } from '@/components/ui/error-card';
 import { Card } from '@/components/ui/PrepCard';
 import { Pill } from '@/components/ui/Pill';
 import { GradientButton } from '@/components/ui/GradientButton';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Calendar, Video, Clock, MessageSquare, AlertCircle, XCircle, Star, X } from 'lucide-react';
+import { Calendar, Video, Clock, MessageSquare, Star, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 
@@ -29,9 +32,7 @@ const STATUS_LABEL = {
 };
 
 export default function BookingsPage() {
-  const [bookings, setBookings] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const { items: bookings, setItems: setBookings, loading, failed, retry } = useWorkspaceList('/api/bookings/mine', 'bookings');
   const [ratingModal, setRatingModal] = useState({
     isOpen: false,
     bookingId: null,
@@ -82,23 +83,8 @@ export default function BookingsPage() {
     }
   };
 
-  const load = () => {
-    setLoading(true);
-    fetch('/api/bookings/mine', { credentials: 'include' })
-      .then(r => r.json())
-      .then(d => {
-        if (d.success) setBookings(d.bookings || []);
-      })
-      .catch(() => setError('Failed to load bookings.'))
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => {
-    load();
-  }, []);
-
   const getMentorsColor = (name) => {
-    const colors = ['#ef4444', '#f59e0b', '#3b82f6', '#10b981', '#a855f7', '#0ea5e9'];
+    const colors = ['var(--avatar-warm)', 'var(--avatar-fill)', 'var(--avatar-cool)'];
     let sum = 0;
     for (let i = 0; i < (name || '').length; i++) {
       sum += name.charCodeAt(i);
@@ -106,17 +92,8 @@ export default function BookingsPage() {
     return colors[sum % colors.length];
   };
 
-  if (error) return <ErrorCard message={error} onRetry={() => { setError(null); load(); }} />;
-  
-  if (loading) {
-    return (
-      <div className="p-8 flex flex-col items-center justify-center min-h-[260px] gap-3">
-        <div style={{ width: 36, height: 36, border: '3px solid rgba(59, 130, 246, 0.1)', borderTop: '3px solid #3b82f6', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }}/>
-        <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-        <p className="text-slate-400 text-sm">Loading your bookings...</p>
-      </div>
-    );
-  }
+  if (failed) return <ErrorCard message="We couldn’t load your bookings." onRetry={retry} />;
+  if (loading) return <SkeletonCard label="Loading bookings" />;
 
   // Split bookings dynamically into Upcoming vs Past
   const upcoming = bookings.filter(b => b.status === 'paid' || b.status === 'confirmed' || b.status === 'pending_payment');
@@ -135,7 +112,7 @@ export default function BookingsPage() {
           <h1 className="text-[28px] font-extrabold tracking-[-0.03em] text-[#0f172a] dark:text-white leading-tight">
             My <span className="gradient-text">Bookings</span>
           </h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             Manage your scheduled coaching sessions and view evaluation feedback.
           </p>
         </div>
@@ -150,24 +127,9 @@ export default function BookingsPage() {
       </div>
 
       {bookings.length === 0 ? (
-        <Card className="py-16 text-center space-y-5">
-          <div className="flex justify-center">
-            <div className="w-16 h-16 rounded-full bg-slate-50 dark:bg-slate-950 flex items-center justify-center border border-slate-100 dark:border-slate-850">
-              <Calendar className="w-6 h-6 text-slate-400" />
-            </div>
-          </div>
-          <h3 className="font-extrabold text-slate-900 dark:text-white">No bookings yet</h3>
-          <p className="text-slate-500 dark:text-slate-400 text-xs font-semibold max-w-xs mx-auto">
-            Book a 1:1 session with an expert HR manager or senior software engineer to level up.
-          </p>
-          <div className="pt-2">
-            <Link href="/dashboard/book" passHref>
-              <GradientButton size="md" className="mx-auto font-bold shadow-md shadow-blue-500/10">
-                Book a Session →
-              </GradientButton>
-            </Link>
-          </div>
-        </Card>
+        <EmptyState icon={Calendar} title="No bookings yet" description="Pick an expert and a time for your first practice session.">
+          <Link href="/dashboard/book" className="ink-button small">Book a session →</Link>
+        </EmptyState>
       ) : (
         <div className="space-y-8">
           {/* Upcoming Sessions */}
@@ -200,10 +162,10 @@ export default function BookingsPage() {
                           </h3>
                           <Pill variant={variant}>{label}</Pill>
                         </div>
-                        <p className="text-[13px] text-[#475569] dark:text-slate-400 font-semibold truncate">
+                        <p className="text-[13px] text-muted-foreground font-semibold truncate">
                           with <span className="gradient-text font-bold">{b.interviewer?.name}</span> · {b.interviewer?.currentCompany}
                         </p>
-                        <div className="flex items-center gap-4 mt-1.5 text-[12px] text-[#94a3b8] flex-wrap font-semibold">
+                        <div className="flex items-center gap-4 mt-1.5 text-[12px] text-muted-foreground flex-wrap font-semibold">
                           <span className="flex items-center gap-1">
                             <Calendar size={12} /> {b.date}
                           </span>
@@ -224,7 +186,7 @@ export default function BookingsPage() {
                             <Video size={13} /> Join
                           </a>
                         ) : (
-                          <span className="text-[11px] font-bold text-[#94a3b8] px-3 py-2 bg-slate-100 dark:bg-slate-800 rounded-xl">
+                          <span className="text-[11px] font-bold text-muted-foreground px-3 py-2 bg-slate-100 dark:bg-slate-800 rounded-xl">
                             Link Pending
                           </span>
                         )}
@@ -267,10 +229,10 @@ export default function BookingsPage() {
                             </h3>
                             <Pill variant={variant}>{label}</Pill>
                           </div>
-                          <p className="text-[13px] text-[#475569] dark:text-slate-400 font-semibold truncate">
+                          <p className="text-[13px] text-muted-foreground font-semibold truncate">
                             with <span className="gradient-text font-bold">{b.interviewer?.name}</span> · {b.interviewer?.currentCompany}
                           </p>
-                          <div className="flex items-center gap-4 mt-1.5 text-[12px] text-[#94a3b8] flex-wrap font-semibold">
+                          <div className="flex items-center gap-4 mt-1.5 text-[12px] text-muted-foreground flex-wrap font-semibold">
                             <span className="flex items-center gap-1">
                               <Calendar size={12} /> {b.date}
                             </span>
@@ -282,8 +244,8 @@ export default function BookingsPage() {
                       </div>
 
                       {b.interviewerNotes && (
-                        <div className="mt-2 flex items-start gap-1.5 text-[12px] text-[#475569] dark:text-slate-300 italic p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800">
-                          <MessageSquare size={13} className="mt-0.5 flex-shrink-0 text-[#94a3b8]" />
+                        <div className="mt-2 flex items-start gap-1.5 text-[12px] text-muted-foreground italic p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800">
+                          <MessageSquare size={13} className="mt-0.5 flex-shrink-0 text-muted-foreground" />
                           <div>
                             <strong className="text-[#0f172a] dark:text-white block not-italic font-bold mb-0.5">Note from coach:</strong>
                             {b.interviewerNotes}
@@ -295,10 +257,12 @@ export default function BookingsPage() {
                         <div className="mt-1 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/60 pt-3 flex-wrap gap-2">
                           {b.rating && b.rating > 0 ? (
                             <div className="flex items-center gap-1">
-                              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">Your Rating:</span>
+                              <span className="text-xs font-semibold text-muted-foreground mr-1">Your Rating:</span>
                               {[1, 2, 3, 4, 5].map((star) => (
                                 <Star
                                   key={star}
+                        aria-label={star + (star === 1 ? ' star' : ' stars')}
+                        aria-pressed={star === ratingModal.rating}
                                   size={13}
                                   className={cn(
                                     star <= b.rating
@@ -310,7 +274,7 @@ export default function BookingsPage() {
                             </div>
                           ) : (
                             <div className="flex items-center justify-between w-full">
-                              <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 italic">Not rated yet</span>
+                              <span className="text-xs font-semibold text-muted-foreground italic">Not rated yet</span>
                               <button
                                 onClick={() => openRatingModal(b._id)}
                                 className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/20 dark:hover:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-bold transition-all shadow-sm"
@@ -347,17 +311,17 @@ export default function BookingsPage() {
             >
               <button
                 onClick={() => setRatingModal(prev => ({ ...prev, isOpen: false }))}
-                className="absolute right-4 top-4 p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="absolute right-4 top-4 p-1 rounded-lg text-muted-foreground hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 <X size={16} />
               </button>
               
               <div className="flex flex-col items-center text-center">
-                <div className="w-12 h-12 rounded-full bg-amber-50 dark:bg-amber-950/20 text-amber-500 flex items-center justify-center mb-4">
-                  <Star size={24} className="fill-amber-500 text-amber-500" />
+                <div className="w-12 h-12 rounded-full bg-amber-50 dark:bg-amber-950/20 text-caution flex items-center justify-center mb-4">
+                  <Star size={24} className="fill-amber-500 text-caution" />
                 </div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1">Rate Your Session</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mb-5 font-semibold">
+                <p className="text-xs text-muted-foreground mb-5 font-semibold">
                   How was your mock interview experience with the coach?
                 </p>
                 
@@ -372,7 +336,7 @@ export default function BookingsPage() {
                         onMouseEnter={() => setRatingModal(prev => ({ ...prev, hoverRating: star }))}
                         onMouseLeave={() => setRatingModal(prev => ({ ...prev, hoverRating: 0 }))}
                         onClick={() => setRatingModal(prev => ({ ...prev, rating: star }))}
-                        className="text-slate-200 dark:text-slate-850 hover:scale-110 transition-transform focus:outline-none"
+                        className="text-slate-200 dark:text-slate-900 hover:scale-110 transition-transform focus:outline-none"
                       >
                         <Star
                           size={32}
