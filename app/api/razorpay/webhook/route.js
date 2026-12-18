@@ -73,7 +73,7 @@ async function activateSubscriptionFromWebhook(orderId, paymentId) {
 
 export async function POST(request) {
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  if (!secret) {
+  if (!secret?.trim() || secret === 'your_razorpay_webhook_secret') {
     return NextResponse.json({ success: false, message: 'Webhook secret not configured' }, { status: 503 });
   }
 

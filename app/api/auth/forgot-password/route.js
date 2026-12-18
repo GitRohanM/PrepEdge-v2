@@ -1,3 +1,4 @@
+import { mailConfigured, sendPasswordResetEmail } from '@/lib/email';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
@@ -6,6 +7,9 @@ import { applyRouteRateLimit, safeJson, normalizeEmail } from '@/lib/api';
 import { logError } from '@/lib/logger';
 
 export async function POST(request) {
+  if (!mailConfigured()) {
+    return NextResponse.json({ success: false, message: 'Email delivery is temporarily unavailable. Please try again later.' }, { status: 503 });
+  }
   const rateLimitResponse = await applyRouteRateLimit(request, 'auth:forgot-password', {
     limit: 3, windowMs: 60 * 60 * 1000,
     message: 'Too many reset requests. Try again in an hour.',
@@ -30,8 +34,10 @@ export async function POST(request) {
     user.resetPasswordExpires = expires;
     await user.save({ validateBeforeSave: false });
 
-    const { sendPasswordResetEmail } = await import('@/lib/email');
-    await sendPasswordResetEmail(user.name, user.email, token);
+    // Keep the same response for registered and unknown addresses.
+    await sendPasswordResetEmail(user.name, user.email, token).catch(() => {
+      logError('auth.reset_email_failed', {});
+    });
 
     return NextResponse.json({ success: true });
   } catch (err) {

@@ -34,11 +34,12 @@ import { logError }                           from '@/lib/logger';
 // Create each client only when a runtime AI operation needs it.
 let fastModel;
 let smartModel;
+const chatModel = process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-120b';
 
 function getFastModel() {
   return (fastModel ??= new ChatGroq({
     apiKey:      process.env.GROQ_API_KEY,
-    model:       'llama-3.3-70b-versatile',
+    model:       chatModel,
     temperature: 0.7,
     maxTokens:   1200,
   }));
@@ -47,7 +48,7 @@ function getFastModel() {
 function getSmartModel() {
   return (smartModel ??= new ChatGroq({
     apiKey:      process.env.GROQ_API_KEY,
-    model:       'llama-3.3-70b-versatile',
+    model:       chatModel,
     temperature: 0.3,
     maxTokens:   3500,
   }));
@@ -264,7 +265,7 @@ Scoring: 90-100=excellent+example+tradeoffs | 75-89=correct+clear | 60-74=vague+
       format_instructions:  formatInstructions,
     });
 
-    return { ...result, modelUsed: 'groq/llama-3.3-70b', evaluatedAt: new Date() };
+    return { ...result, modelUsed: `groq/${chatModel}`, evaluatedAt: new Date() };
 
   } catch (err) {
     logError('langchain.evaluate_failed', { message: err.message });

@@ -1,3 +1,4 @@
+import { sendEmail } from '@/lib/email';
 import { NextResponse } from 'next/server';
 import { applyRouteRateLimit, getRequestMeta, escapeHtml } from '@/lib/api';
 import { logError, logInfo } from '@/lib/logger';
@@ -33,14 +34,10 @@ export async function POST(request) {
     `;
 
     try {
-      const nodemailer = (await import('nodemailer')).default;
-      const transporter = nodemailer.createTransport({
-        service: 'gmail',
-        auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
-      });
-      await transporter.sendMail({
-        from:    `"PrepEdge Contact" <${process.env.EMAIL_USER}>`,
-        to:      process.env.EMAIL_USER,
+      const inbox = process.env.CONTACT_EMAIL || process.env.EMAIL_USER;
+      if (!inbox) throw new Error('Contact inbox is not configured');
+      await sendEmail({
+        to: inbox,
         subject: `[PrepEdge ${escapeHtml(type)}] ${escapeHtml(subject || 'New message')}`,
         html:    safeHtml,
       });

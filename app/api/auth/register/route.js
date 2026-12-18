@@ -1,3 +1,4 @@
+import { mailConfigured, sendVerificationEmail } from '@/lib/email';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
@@ -7,6 +8,9 @@ import { logError, logInfo } from '@/lib/logger';
 import { parseWithSchema, registerSchema } from '@/lib/validation';
 
 export async function POST(request) {
+  if (!mailConfigured()) {
+    return NextResponse.json({ success: false, message: 'Email delivery is temporarily unavailable. Please try again later.' }, { status: 503 });
+  }
   try {
     const rateLimitResponse = await applyRouteRateLimit(request, 'auth:register', {
       limit: 5,
@@ -100,10 +104,10 @@ export async function POST(request) {
     });
 
     try {
-      const { sendVerificationEmail } = await import('@/lib/email');
       await sendVerificationEmail(trimmedName, email, verificationToken);
     } catch (e) {
-      logError('auth.register_email_failed', { ...getRequestMeta(request), email, message: e.message });
+      logError('auth.register_email_failed', { ...getRequestMeta(request), message: e.message });
+      return NextResponse.json({ success: false, message: 'Account created, but email delivery failed. Request a new verification email from sign-in.' }, { status: 502 });
     }
 
     logInfo('auth.register_success', { ...getRequestMeta(request), email, accountType: type });
