@@ -5,26 +5,23 @@ import { useRouter } from 'next/navigation';
 import { useState, useCallback } from 'react';
 import { Check, ShieldCheck, Sprout, Zap, Crown } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { PLANS, PLAN_LIMITS } from '@/lib/plans';
+import { PLANS, PLAN_LIMITS, PLAN_FEATURES } from '@/lib/plans';
 import { Navbar, useVisitor } from '@/components/landing/Navbar';
 import { Footer } from '@/components/landing/Footer';
 import { QuestionList } from '@/components/landing/FAQ';
 
-const free = PLAN_LIMITS.free;
 const plans = [
   {
     ...PLANS.free, Icon: Sprout, color: '#b0eecb', cta: 'Get started free',
-    features: [free.interviewsPerMonth + ' mock interviews per month', free.resumeAnalysesPerMonth + ' resume analyses per month',
-      free.coachMessagesPerDay + ' AI coach messages a day', 'Feedback on each answer', 'Job board and community'],
+    features: PLAN_FEATURES.free,
   },
   {
     ...PLANS.pro, Icon: Zap, color: '#ffdc73', cta: 'Get Pro',
-    features: ['Everything in Free', 'Unlimited mock interviews', 'Unlimited resume analyses', 'Unlimited AI coach with memory',
-      'Personalized study plans', 'Advanced analytics'],
+    features: ['Everything in Free', ...PLAN_FEATURES.pro],
   },
   {
     ...PLANS.elite, Icon: Crown, color: '#e2c5ff', cta: 'Get Elite',
-    features: ['Everything in Pro', 'Book one-on-one expert interviews', PLAN_LIMITS.elite.expertSessionDiscountPct + '% off expert sessions', 'Priority support'],
+    features: ['Everything in Pro', ...PLAN_FEATURES.elite],
   },
 ];
 
@@ -47,11 +44,11 @@ const faqs = [
   },
   {
     q: "Is the resume analysis really unlimited on Pro?",
-    a: "Yes. Free users get 3 resume analyses per month; Pro and Elite users have no monthly cap.",
+    a: "Yes. The Free plan includes " + PLAN_LIMITS.free.resumeAnalysesPerMonth + " resume analyses per month. Pro and Elite have no monthly cap.",
   },
   {
     q: "What's the difference between Pro and Elite?",
-    a: "Pro unlocks unlimited interviews, resume analyses, study plans and AI Coach memory. Elite adds priority support and 20% off all expert mock-interview sessions.",
+    a: "Pro unlocks unlimited interviews, resume analyses, study plans and AI Coach memory. Elite adds priority support and " + PLAN_LIMITS.elite.expertSessionDiscountPct + "% off all expert mock-interview sessions.",
   },
 ];
 
@@ -190,7 +187,7 @@ export default function PricingPage() {
               <div className="flex items-center gap-4">
                 <span className="sticker" style={{ background: color }}><Icon size={22} /></span>
                 <h2>{name}</h2>
-                {id === 'pro' && <small>Most popular</small>}
+                {id === 'pro' && <small>Unlimited practice</small>}
               </div>
               <div className="plan-cost">₹{annual ? Math.round(price.annual / 12) : price.monthly}<span> / month</span></div>
               <p>{id === 'free' ? 'No card needed' : annual ? '₹' + price.annual.toLocaleString('en-IN') + ' paid once per year' : 'One payment for 30 days'}</p>

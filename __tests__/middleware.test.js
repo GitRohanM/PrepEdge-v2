@@ -25,7 +25,7 @@ jest.mock('@/lib/logger', () => ({
 // requireAuth reads cookies via next/headers — mock the request scope.
 const mockNextCookieStore = { get: jest.fn() };
 jest.mock('next/headers', () => ({
-  cookies: () => mockNextCookieStore,
+  cookies: async () => mockNextCookieStore,
 }));
 
 describe('Auth Middleware', () => {

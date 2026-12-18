@@ -3,7 +3,7 @@ import Logo from '@/components/ui/logo';
 
 const groups = {
   Practice: [['Mock interviews', '/dashboard/interview'], ['Resume analysis', '/dashboard/resume'], ['AI coach', '/dashboard/coach'], ['Study plans', '/dashboard/study-plan'], ['Analytics', '/dashboard/analytics']],
-  Explore: [['How it works', '/#how-it-works'], ['Reviews', '/#testimonials'], ['Pricing', '/pricing'], ['Resources', '/dashboard/resources'], ['Community', '/dashboard/community']],
+  Explore: [['How it works', '/#how-it-works'], ['Pricing', '/#pricing'], ['For interviewers', '/#for-interviewers'], ['For companies', '/#for-companies'], ['Resources', '/dashboard/resources'], ['Community', '/dashboard/community']],
   Help: [['FAQ', '/#faq'], ['Contact', '/contact'], ['Privacy policy', '/privacy'], ['Terms of service', '/terms']],
 };
 
