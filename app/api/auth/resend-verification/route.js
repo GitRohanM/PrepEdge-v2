@@ -1,11 +1,14 @@
+import { mailConfigured, sendVerificationEmail } from '@/lib/email';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
-import { sendVerificationEmail } from '@/lib/email';
 import crypto from 'crypto';
 import { logError } from '@/lib/logger';
 
 export async function POST(request) {
+  if (!mailConfigured()) {
+    return NextResponse.json({ success: false, message: 'Email delivery is temporarily unavailable. Please try again later.' }, { status: 503 });
+  }
   try {
     const { email } = await request.json();
     if (!email) return NextResponse.json({ success: false, message: 'Email required' }, { status: 400 });
@@ -21,8 +24,7 @@ export async function POST(request) {
     user.verificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h
     await user.save({ validateBeforeSave: false });
 
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
-    await sendVerificationEmail(user.email, user.name, `${baseUrl}/api/auth/verify-email?token=${token}`);
+    await sendVerificationEmail(user.name, user.email, token);
 
     return NextResponse.json({ success: true });
   } catch (err) {
