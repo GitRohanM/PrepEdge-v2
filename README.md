@@ -1,14 +1,10 @@
-<p align="center">
-  <img src="public/logo-active.png" alt="PrepEdge" width="84" />
-</p>
-
 # PrepEdge v2
 
-PrepEdge helps candidates practice interviews, review feedback, and prepare for a target role. Candidates can also book a session with an interviewer or apply to jobs posted by companies.
+Practice a mock interview by voice or text, review feedback on each answer, and turn completed sessions into a study plan. PrepEdge also connects candidates with interviewers for one-on-one sessions and with companies hiring for open roles.
 
-This repository starts with the existing PrepEdge application and tracks its redesign.
+[Local setup](#local-setup) · [Configuration](#configuration) · [Project structure](#project-structure) · [API reference](#api-reference) · [Testing](#testing) · [Deployment](#deployment)
 
-[Local setup](#local-setup) · [Configuration](#configuration) · [Project structure](#project-structure) · [API reference](#api-reference) · [Testing](#testing) · [Screenshots](#screenshots)
+[![PrepEdge landing page with a mock frontend interview, voice transcript, and feedback](docs/assets/screenshots/landing-v2.png)](docs/assets/screenshots/landing-v2.png)
 
 ## What you can do
 
@@ -25,19 +21,21 @@ This repository starts with the existing PrepEdge application and tracks its red
 
 ## Local setup
 
-Use **Node.js 20 or newer** with npm, Git, and a running MongoDB instance or Atlas cluster. The locked LangChain packages require Node.js 20 or newer.
+Use **Node.js 22** with npm, Git, and either a local MongoDB server or an Atlas cluster. CI also tests Node.js 20. The locked Mongoose version requires at least Node.js 20.19.0.
+
+For a first look, install dependencies and run `npm run dev`. Open [the landing page](http://localhost:3000) and choose **Try a demo**. Follow the configuration steps below to save sessions and receive personalized feedback.
 
 ### 1. Clone and install
 
 ```sh
-git clone https://github.com/GitRohanM/PrepEdge-v2.git
+git -c safe.directory=D:/Learning-Workspace/PrepEdge/PrepEdge clone https://github.com/GitRohanM/PrepEdge-v2.git
 cd PrepEdge-v2
 npm ci
 ```
 
 ### 2. Configure the app
 
-Copy [`.env.example`](.env.example) to `.env.local` in the repository root.
+Copy [`.env.example`](.env.example) to `.env.local` in the repository root. If you already have a configured `.env` or `.env.local`, update it in place. Values in `.env.local` override matching entries in `.env` during development.
 
 ```powershell
 # PowerShell
@@ -49,7 +47,7 @@ Copy-Item .env.example .env.local
 cp .env.example .env.local
 ```
 
-Set the values below in `.env.local`. Remove unused provider credentials from the copy so the app does not try to use sample keys. Keep real credentials out of version control.
+Replace sample values and clear unused provider keys. Keep real credentials out of version control.
 
 | Variable | Local value |
 | --- | --- |
@@ -57,6 +55,7 @@ Set the values below in `.env.local`. Remove unused provider credentials from th
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `NEXTAUTH_SECRET`, `ADMIN_SECRET` | A separate random value for each secret |
 | `NEXTAUTH_URL`, `NEXT_PUBLIC_BASE_URL` | `http://localhost:3000` for both |
 | `GROQ_API_KEY` | Your Groq key for AI features and audio transcription |
+| `GROQ_MODEL` | Optional chat model ID, defaulting to `openai/gpt-oss-120b`. Transcription uses Whisper independently. |
 
 Run this command once per secret and copy each result into its own variable.
 
@@ -64,7 +63,7 @@ Run this command once per secret and copy each result into its own variable.
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-**Before registering with email and password**, configure Resend or Gmail in the [configuration table](#configuration). Password login requires a verified email address. Without a mail provider, the app logs the delivery attempt locally and the verification link never reaches your inbox.
+**Before registering with email and password**, [configure a sender](#email-delivery). You need the verification link to sign in.
 
 ### 3. Start and verify
 
@@ -74,22 +73,50 @@ npm run dev
 
 Open [PrepEdge](http://localhost:3000) and check [the health endpoint](http://localhost:3000/api/health). A healthy database returns HTTP 200 with `status` set to `ok`. If you get HTTP 503, check the database connection string and network access, then restart the dev server.
 
-[Create a student account](http://localhost:3000/signup), follow the verification link, and [sign in](http://localhost:3000/login). You can start a mock interview with an empty question bank. Skip `npm run seed` and `npm run seed:demo`. Their target files are absent from this checkout.
+[Create a student account](http://localhost:3000/signup), follow the verification link, and [sign in](http://localhost:3000/login). Start a [mock interview](http://localhost:3000/dashboard/interview), submit an answer, and check that feedback appears. With Groq configured, PrepEdge can generate questions from an empty question bank. No seed step is required.
+
+The health endpoint checks MongoDB only. A successful response does not verify email, OAuth, payments, or AI credentials.
 
 ## Configuration
 
-Configure the integrations you plan to use. Restart the development server after editing `.env.local`.
+Restart the development server after editing environment variables.
+
+### Email delivery
+
+Choose one sender for verification, password resets, booking messages, and application updates.
+
+| Provider | Configuration |
+| --- | --- |
+| Gmail | Leave `RESEND_API_KEY` empty. Set `EMAIL_USER` to a dedicated mailbox and `EMAIL_PASS` to its Google app password. Recipients see the mailbox address alongside the PrepEdge name. |
+| Resend | Set `RESEND_API_KEY` and `EMAIL_FROM` using a sender on a verified domain. A nonempty key selects Resend even when Gmail credentials are present. Delivery errors never switch providers. |
+
+Set `CONTACT_EMAIL` to the inbox that receives contact form submissions. It defaults to `EMAIL_USER` and does not enable outbound mail on its own.
+
+If the selected sender is missing required settings, registration, verification resends, and password reset requests return HTTP 503. Once configured, test with an inbox you control. Verification links expire after 24 hours and password reset links after one hour. Local links open on the machine running PrepEdge.
+
+The [shared template](lib/email-template.js) includes HTML and plain text. Its coach illustration loads from a public GitHub URL pinned to a commit, so local email previews work before deployment without image attachments. If the repository becomes private, move the image to a public host and update `coachUrl`. The action button and expiry remain readable when remote images are blocked.
+
+### OAuth sign-in
+
+Match the provider credentials and callback URL to the same OAuth application. Use a separate development app if the production app only accepts its deployed callback.
+
+| Provider | Credentials | Local callback URL |
+| --- | --- | --- |
+| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `http://localhost:3000/api/auth/callback/google` |
+| GitHub | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | `http://localhost:3000/api/auth/callback/github` |
+
+If GitHub rejects `redirect_uri`, compare the registered callback with the URL above and check that `NEXTAUTH_URL` matches the local origin.
+
+### Other integrations
 
 | Feature | Environment variables |
 | --- | --- |
-| Verification, password resets, and booking email | Resend uses `RESEND_API_KEY` and `EMAIL_FROM`. Gmail uses `EMAIL_USER` and `EMAIL_PASS`. The mailer tries Resend first. |
-| Google or GitHub sign-in | `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, or `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` |
-| Razorpay payments | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET`. Use test keys locally. |
+| Razorpay payments | Use test keys for `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` locally. Set a separate `RAZORPAY_WEBHOOK_SECRET` that matches the webhook configured at the public HTTPS URL ending in `/api/razorpay/webhook`. |
 | Booking calendar events and Meet links | Google client credentials plus `GOOGLE_CALENDAR_REFRESH_TOKEN`. Optional `GOOGLE_CALENDAR_ID` defaults to `primary`. |
 | Cloudinary profile photos | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, and optional `CLOUDINARY_FOLDER` |
 | Hourly rate limits | `CONTACT_RATE_LIMIT_PER_HOUR`, `AI_RATE_LIMIT_PER_HOUR`, and `WHISPER_RATE_LIMIT_PER_HOUR` |
 
-The calendar and transcription limit variables are read by the code but are absent from the example file. Add them to your local configuration as needed.
+Add `WHISPER_RATE_LIMIT_PER_HOUR` manually to override the default of 20 transcription requests per hour.
 
 ### First administrator
 
@@ -97,7 +124,7 @@ Register and verify the account first. From a local API client, send a JSON body
 
 ## Project structure
 
-PrepEdge runs the React 18 interface and server routes in one Next.js 14 App Router application. The UI uses Tailwind CSS, Radix UI, Framer Motion, Lucide, and Recharts.
+PrepEdge runs the React 19 interface and server routes in one Next.js 16 App Router application. The UI uses Tailwind CSS, Radix UI, Framer Motion, Lucide, and Recharts.
 
 | Location | Responsibility |
 | --- | --- |
@@ -119,7 +146,7 @@ These are common routes. Follow the links to the handlers for the current inputs
 | Workflow | Methods and paths |
 | --- | --- |
 | Database health | [`GET /api/health`](app/api/health/route.js) |
-| Registration | [`POST /api/auth/register`](app/api/auth/register/route.js) · [`GET /api/auth/verify-email`](app/api/auth/verify-email/route.js) |
+| Registration | [`POST /api/auth/register`](app/api/auth/register/route.js) · [`GET /api/auth/verify-email`](app/api/auth/verify-email/route.js) · [`POST /api/auth/resend-verification`](app/api/auth/resend-verification/route.js) |
 | Sessions | [`POST /api/auth/login`](app/api/auth/login/route.js) · [`GET /api/auth/me`](app/api/auth/me/route.js) · [`POST /api/auth/logout`](app/api/auth/logout/route.js) |
 | Account recovery | [`POST /api/auth/forgot-password`](app/api/auth/forgot-password/route.js) · [`POST /api/auth/reset-password`](app/api/auth/reset-password/route.js) |
 | Mock interview | [`POST /api/interviews/start`](app/api/interviews/start/route.js) · [`POST /api/interviews/answer`](app/api/interviews/answer/route.js) · [`POST /api/interviews/complete`](app/api/interviews/complete/route.js) |
@@ -136,41 +163,22 @@ For resume analysis, send `multipart/form-data` with a `resume` file and optiona
 
 | Command | What it runs |
 | --- | --- |
-| `npm run lint` | Next.js lint checks |
+| `npm run lint` | ESLint across the repository |
 | `npm test` | Jest test suites |
+| `npm test -- --runInBand __tests__/email-sender.test.js` | Check sender selection, links, and email artwork with mocked delivery |
+| `npm run test:watch` | Rerun affected tests as files change |
 | `npm run test:coverage` | Jest with a coverage report in `coverage/` |
 | `npm run test:ci` | Noninteractive Jest run with coverage |
 | `npm run build` | Production build |
 | `npm run check` | Lint, build, then test |
 
-## Deployment
+The [CI workflow](.github/workflows/ci.yml) runs lint, coverage tests, and a production build on Node.js 20 and 22 for pushes to `main` and `develop` and pull requests targeting `main`. The separate security job runs `npm audit --audit-level moderate` and also checks the total number of findings. Even a low-severity finding can fail that second check. Run `npm audit` locally to inspect the full report.
 
-The [GitHub Actions workflow](.github/workflows/ci.yml) runs checks on pushes to `main` and `develop` and on pull requests targeting `main`. Its test matrix includes Node.js 18 and 20. The Node.js 18 job is below the minimum declared by the locked LangChain packages.
+## Deployment
 
 After the test and security jobs pass on a push to `main`, the workflow attempts a production deployment to Vercel. It reads `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID` from GitHub Actions secrets.
 
 Configure the app's environment variables in the deployment environment. Set both base URLs to your production origin and point Razorpay at `https://your-domain.example/api/razorpay/webhook`. Review [`vercel.json`](vercel.json) before deploying. Its coach and study plan timeout entries omit the `users/` path segment, and its permissions policy disables microphone access.
-
-## Screenshots
-
-These images show the application at the start of the redesign.
-
-[![PrepEdge landing page](docs/assets/screenshots/landing.png)](docs/assets/screenshots/landing.png)
-
-| Student dashboard | Mock interview |
-| --- | --- |
-| [![Student dashboard](docs/assets/screenshots/dashboard.png)](docs/assets/screenshots/dashboard.png) | [![Mock interview setup](docs/assets/screenshots/interview.png)](docs/assets/screenshots/interview.png) |
-| **Resume analysis** | **AI coach** |
-| [![Resume analysis](docs/assets/screenshots/resume-analysis.png)](docs/assets/screenshots/resume-analysis.png) | [![AI coach conversation](docs/assets/screenshots/coach.png)](docs/assets/screenshots/coach.png) |
-
-## Redesign roadmap
-
-Suggested priorities for the redesign, based on the existing application.
-
-- [ ] Review the landing page, sign-up, and first interview together so a new student can reach their first scorecard easily.
-- [ ] Standardize navigation, forms, and loading and error states across all four workspaces.
-- [ ] Check keyboard navigation, contrast, and small-screen layouts for the interview and dashboard flows.
-- [ ] Refresh the screenshots as each redesigned workflow ships.
 
 ## Contributing
 
