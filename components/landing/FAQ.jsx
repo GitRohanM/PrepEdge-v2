@@ -1,12 +1,15 @@
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
+import { PLAN_LIMITS } from '@/lib/plans';
+
+const { free, elite } = PLAN_LIMITS;
 
 const questions = [
-  ['Can I practice for free?', 'Yes. The free plan includes five mock interviews and three resume analyses per month, plus ten messages with the AI coach each day. No credit card is required.'],
+  ['Can I practice for free?', 'Yes. The free plan includes ' + free.interviewsPerMonth + ' mock interviews and ' + free.resumeAnalysesPerMonth + ' resume analyses per month, plus ' + free.coachMessagesPerDay + ' messages with the AI coach each day. No credit card is required.'],
   ['What kinds of interviews can I practice?', 'You can practice technical, behavioral and system design questions. Choose a role and difficulty when you set up a mock interview.'],
   ['Do I need a microphone?', 'No. You can type your answers or use your microphone for spoken practice. You can also switch to text if you prefer.'],
   ['How does the feedback work?', 'PrepEdge evaluates each response and suggests ways to improve it. Review your scorecard at the end of a round or revisit past sessions from your history.'],
-  ['Can I practice with a human interviewer?', 'Yes. With Elite you can browse experts and book a time that suits you. Expert sessions are paid separately and include a 20% discount for Elite members.'],
+  ['Can I practice with a human interviewer?', 'Yes. With Elite you can browse experts and book a time that suits you. Expert sessions are paid separately and include a ' + elite.expertSessionDiscountPct + '% discount for Elite members.'],
 ];
 
 export function QuestionList({ items }) {

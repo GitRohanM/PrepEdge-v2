@@ -9,9 +9,9 @@ import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler';
 import { dashboardPath } from '@/lib/dashboard-path';
 
 const links = [
-  ['Features', '/#features'],
   ['How it works', '/#how-it-works'],
-  ['Pricing', '/pricing'],
+  ['Features', '/#features'],
+  ['Pricing', '/#pricing'],
   ['FAQ', '/#faq'],
   ['Contact', '/contact'],
 ];

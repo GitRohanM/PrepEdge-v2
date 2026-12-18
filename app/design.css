@@ -17,6 +17,14 @@
   --meter-amber: #924800;
   --meter-red: #ae283b;
   --progress-track: #e6e1eb;
+  --lilac: #dbbaff;
+  --rose: #f5badc;
+  --sky: #b5dbff;
+  --apricot: #ffb999;
+  --marker: #ffc333;
+  --section-space: clamp(44px, 4.5vw, 66px);
+  --panel-gap: clamp(14px, 1.55vw, 22px);
+  --shadow-window: 6px 6px 0 var(--stroke);
   --panel-radius: 18px;
   --panel-space: 20px;
   --shadow-button: 2px 2px 0 var(--stroke);

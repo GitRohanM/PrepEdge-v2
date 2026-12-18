@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { ArrowRight, ArrowLeft, GraduationCap, Mic, Building2, MailCheck } from 'lucide-react';
 import { AuthLayout, SocialLogin, PasswordField, PASSWORD_RULES, ResendEmail } from '@/components/layout/AuthLayout';
 
@@ -25,8 +26,10 @@ const types = [
 ];
 
 export default function SignupPage() {
-  const [step, setStep] = useState(0);
-  const [form, setForm] = useState({ accountType: '', name: '', email: '', password: '', role: 'Full Stack Developer', companyName: '' });
+  const requestedType = useSearchParams().get('type');
+  const initialType = types.find(item => item.type === requestedType)?.type || '';
+  const [step, setStep] = useState(initialType ? 1 : 0);
+  const [form, setForm] = useState({ accountType: initialType, name: '', email: '', password: '', role: 'Full Stack Developer', companyName: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
