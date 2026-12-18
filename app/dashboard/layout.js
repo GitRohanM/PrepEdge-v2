@@ -1,5 +1,6 @@
 'use client';
-import Link from 'next/link';
+import { useRef } from 'react';
+import { InterviewRequest } from '@/components/student/interview-request';
 import {
   LayoutGrid, Mic, Code, FileText, History, BarChart2, Bot,
   Users, BookOpen, Calendar, User, Lightbulb, Shield,
@@ -25,6 +26,7 @@ const NAV = [
 ];
 
 export default function DashboardLayout({ children }) {
+  const request = useRef(null);
   return (
     <DashboardShell
       navItems={NAV}
@@ -32,7 +34,7 @@ export default function DashboardLayout({ children }) {
       basePath="/dashboard"
       accountTypeCheck={user => user.accountType === 'student' && !user.isAdmin}
     >
-      {children}
+      <InterviewRequest.Provider value={request}>{children}</InterviewRequest.Provider>
     </DashboardShell>
   );
 }

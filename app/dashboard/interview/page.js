@@ -1,7 +1,9 @@
 'use client';
+import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { CountUp } from '@/components/ui/count-up';
-import { useState, useEffect, useRef } from 'react';
+import { InterviewRequest } from '@/components/student/interview-request';
+import { useState, useEffect, useRef, useContext, useEffectEvent } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
@@ -481,17 +483,6 @@ export default function InterviewPage() {
     recorder.stop();
   };
 
-  // Check for resumable sessions
-  useEffect(() => {
-    fetch('/api/interviews/sessions?status=in_progress', { credentials: 'include' })
-      .then(r => r.json())
-      .then(d => {
-        if (d.success && d.sessions?.length > 0) setInProgressSession(d.sessions[0]);
-      })
-      .catch(() => {})
-      .finally(() => setCheckingResume(false));
-  }, []);
-
   const resumeSession = async (sess) => {
     setSession(sess._id);
     const qs = sess.questions || [];
@@ -559,20 +550,24 @@ export default function InterviewPage() {
     return () => clearInterval(timerRef.current);
   }, [currentIdx, phase]);
 
+  const request = useContext(InterviewRequest);
+  const pending = useRef(null);
+  const [focus, setFocus] = useState(null);
   const [starting, setStarting] = useState(false);
-  const startInterview = async () => {
+  const startInterview = async (settings = config, skill = null) => {
     setStarting(true);
     try {
       const res = await fetch('/api/interviews/start', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(config)
+        body: JSON.stringify(settings)
       });
       const data = await res.json();
       if (handleUpgradeRequired(res, data, router)) return;
       if (!data.success) throw new Error(data.message);
       
+      setFocus(skill);
       setSession(data.sessionId);
       setQuestions(data.questions);
       setPhase('interview');
@@ -583,7 +578,7 @@ export default function InterviewPage() {
       const initialHistory = [
         {
           sender: 'ai',
-          text: `Welcome! I'll be your interviewer for the ${config.role} role. We will go through ${config.count} questions. Let's start with the first one.`,
+          text: `Welcome! I'll be your interviewer for the ${settings.role} role. We will go through ${settings.count} questions. Let's start with the first one.`,
           category: 'Introduction',
           difficulty: 'Easy'
         }
@@ -610,6 +605,34 @@ export default function InterviewPage() {
       setStarting(false);
     }
   };
+
+  const finishResumeCheck = useEffectEvent(result => {
+    const active = result?.sessions?.[0];
+    setCheckingResume(false);
+    if (active) setInProgressSession(active);
+    const round = pending.current;
+    pending.current = null;
+    // Keep the resume choice, and never auto-start if the check failed.
+    if (round && result?.success && Array.isArray(result.sessions) && !active) {
+      startInterview(round.settings, round.skill);
+    }
+  });
+
+  useEffect(() => {
+    if (request?.current) {
+      pending.current = request.current;
+      request.current = null;
+      setConfig(pending.current.settings);
+    }
+    const controller = new AbortController();
+    fetch('/api/interviews/sessions?status=in_progress', { credentials: 'include', signal: controller.signal })
+      .then(r => r.json())
+      .catch(() => null)
+      .then(result => {
+        if (!controller.signal.aborted) finishResumeCheck(result);
+      });
+    return () => controller.abort();
+  }, [request]);
 
   const submitAnswer = async (skip = false) => {
     clearInterval(timerRef.current);
@@ -722,6 +745,7 @@ export default function InterviewPage() {
 
   const reset = () => {
     setPhase('setup');
+    setFocus(null);
     setEvaluations([]);
     setSummary(null);
     setCurrentIdx(0);
@@ -731,6 +755,14 @@ export default function InterviewPage() {
   };
 
   /* ── SETUP PHASE ── */
+  if (phase === 'setup' && (checkingResume || starting)) {
+    return (
+      <div className="space-y-5">
+        <h1>{checkingResume ? 'Checking for an open interview' : 'Preparing your interview'}</h1>
+        <SkeletonCard label={checkingResume ? 'Checking saved sessions' : 'Preparing questions for ' + config.role} />
+      </div>
+    );
+  }
   if (phase === 'setup') {
     const estimatedMinutes = config.count * 2;
 
@@ -819,6 +851,7 @@ export default function InterviewPage() {
                     onChange={e => setConfig({ ...config, role: e.target.value })}
                     className="w-full px-4 py-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-semibold text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-800 appearance-none pr-10 transition-shadow"
                   >
+                    {!ROLES.includes(config.role) && <option value={config.role}>{config.role}</option>}
                     {ROLES.map(r => (
                       <option key={r} value={r}>{r}</option>
                     ))}
@@ -942,8 +975,8 @@ export default function InterviewPage() {
                   ))}
                 </div>
 
-                <GradientButton fullWidth size="lg" onClick={startInterview} disabled={starting}>
-                  {starting ? 'Preparing questions…' : 'Start interview →'}
+                <GradientButton fullWidth size="lg" onClick={() => startInterview()}>
+                  Start interview →
                 </GradientButton>
 
                 <p className="text-center text-[11px] text-muted-foreground font-medium">
@@ -1166,10 +1199,10 @@ export default function InterviewPage() {
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-[#0f172a] dark:text-white mb-1">
-                    Pro Tip
+                    {focus?.name || 'Pro Tip'}
                   </h4>
                   <p className="text-xs text-muted-foreground leading-relaxed font-semibold">
-                    Structure answers using the STAR format (Situation, Task, Action, Result) to maximize depth and clarity ratings.
+                    {focus?.tip || 'Structure answers using the STAR format (Situation, Task, Action, Result) to maximize depth and clarity ratings.'}
                   </p>
                 </div>
               </div>
