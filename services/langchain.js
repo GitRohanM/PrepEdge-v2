@@ -393,7 +393,7 @@ Make questions practical. Mix conceptual and scenario-based.
 
   } catch (err) {
     logError('langchain.questions_failed', { message: err.message });
-    return generateQuestionsFallback(role, difficulty, count, existingQuestions, questionType);
+    return generateQuestionsFallback(role, difficulty, count, questionType);
   }
 }
 
@@ -589,7 +589,26 @@ function analyzeResumeEmergencyFallback(resumeText, targetRole, requiredSkills) 
   };
 }
 
-function generateQuestionsFallback(role, difficulty, count) {
+function generateQuestionsFallback(role, difficulty, count, questionType) {
+  if (questionType === 'Behavioural') {
+    const prompts = [
+      'Tell me about a time you explained a technical decision to a teammate with a different background.',
+      'Describe a project where you had to balance two conflicting requirements. How did you decide?',
+      'Walk me through a mistake you made on a project. What changed as a result?',
+      'Tell me about a time feedback changed your approach to a task.',
+      'How did you help a teammate who was stuck? Give a specific example.',
+      'Describe a time you had to push back on an unrealistic deadline.',
+      'Tell me about a time you took ownership of a problem outside your usual responsibilities.',
+      'Describe a disagreement with a colleague. How did you find a way forward?',
+      'Give an example of a change you made after hearing from a user. How did you measure the outcome?',
+      'Tell me about a time you had to learn a new skill quickly to complete a project.',
+    ];
+    return prompts.sort(() => Math.random() - 0.5).slice(0, count).map(text => ({
+      text, category: questionType, difficulty, keyConcepts: ['situation', 'task', 'action', 'result'],
+      isAIGenerated: false, _fallback: true,
+    }));
+  }
+
   const BANK = {
     'Full Stack Developer':[
       {text:'What is CORS and how do you handle it?',category:'Web',difficulty:'Medium',keyConcepts:['CORS','headers','preflight','middleware'],followUp:'How do you handle preflight requests?'},

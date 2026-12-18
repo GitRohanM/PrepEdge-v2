@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Session, Resume, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
+import { retakeType, sessionScore, studentProgress } from '@/lib/student-progress';
 import { logError } from '@/lib/logger';
 
 export async function GET(request) {
@@ -59,6 +60,7 @@ export async function GET(request) {
     const weekMap = {};
     sessions.forEach(s => {
       const d = new Date(s.completedAt);
+      if (!s.completedAt || !Number.isFinite(d.getTime())) return;
       d.setHours(0, 0, 0, 0);
       d.setDate(d.getDate() - d.getDay());
       const key = d.toISOString().slice(0, 10);
@@ -86,6 +88,7 @@ export async function GET(request) {
           : 0,
         totalResumes:    resumes.length,
       },
+      studentProgress: studentProgress(sessions),
       scoreTrend,
       rolePerformance,
       dimensions: {
@@ -101,9 +104,10 @@ export async function GET(request) {
         _id:            s._id,
         role:           s.role,
         difficulty:     s.difficulty,
-        avgScore:       s.summary?.avgScore,
+        avgScore:       sessionScore(s),
+        questionType:   retakeType(s),
         grade:          s.summary?.grade,
-        totalQuestions: s.summary?.totalQuestions,
+        totalQuestions: s.summary?.totalQuestions || s.answers?.length,
         completedAt:    s.completedAt,
       })),
       latestResume: resumes[0] || null,

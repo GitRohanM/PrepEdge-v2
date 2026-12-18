@@ -1,0 +1,138 @@
+.student-overview {
+  --tile-space: clamp(16px, 1.65vw, 24px);
+  --tile-gap: var(--panel-gap);
+  --detail-radius: 10px;
+  gap: var(--tile-gap);
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.student-overview :is(.card-base, .welcome-panel) { padding: var(--tile-space); }
+.student-overview :is(.metric-grid, .overview-actions) { gap: var(--tile-gap); }
+.practice-pair, .practice-agenda {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--tile-gap);
+}
+.practice-pair > :only-child, .practice-agenda > :only-child { grid-column: 1 / -1; }
+.student-overview .welcome-panel { padding-inline: 5%; gap: 12px; border-radius: var(--panel-radius); }
+.student-overview .welcome-panel img { width: min(38%, 215px); }
+.student-overview .outline-button {
+  min-height: 42px; padding: 9px 15px; border-width: 1.5px; border-radius: var(--detail-radius);
+  font-size: 14px; gap: 8px; box-shadow: var(--shadow-button);
+}
+.student-overview .outline-button:active, .retake:active { transform: translate(2px, 2px); box-shadow: none; }
+.student-overview small { font-size: 12.5px; color: var(--copy); font-weight: 550; }
+.student-overview .panel-title { margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+.student-overview .panel-title :is(h2,a) { display: flex; align-items: center; gap: 7px; }
+.student-overview .panel-title h2 { font-size: 20px; }
+.student-overview .panel-title h2 svg { color: var(--grape); }
+.student-overview .panel-title a:hover, .feedback-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.student-overview .focus-next {
+  display: flex; flex-direction: column; justify-content: center;
+  border-color: var(--ink); align-items: flex-start;
+}
+.focus-next .panel-title { width: 100%; margin-bottom: 5px; }
+.student-overview .focus-next h2 { font: 800 12px var(--body-font); color: var(--grape); text-transform: uppercase; letter-spacing: .09em; }
+.focus-next .panel-title span, .streak {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px;
+  border-radius: 99px; background: var(--lavender); color: var(--grape); font-size: 13px; font-weight: 750;
+}
+.focus-next h3 { font-size: clamp(22px, 2vw, 28px); line-height: 1.15; }
+.focus-next p, .practice-agenda :is(ul,p) { color: var(--copy); margin-top: 6px; font-size: 14px; line-height: 1.5; }
+.focus-next button { margin-top: 15px; }
+.student-overview .metric { padding-block: 17px; }
+.student-overview .metric small, .student-overview .metric small span, .weekly-goal small {
+  display: flex; align-items: center; gap: 4px;
+}
+.student-overview .metric small { flex-wrap: wrap; margin-top: 2px; }
+.student-overview .metric small span { font-weight: 760; gap: 2px; }
+.student-overview .gain { color: var(--meter-green); }
+.student-overview .decline { color: var(--meter-red); }
+.practice-agenda ul { list-style: disc; padding-left: 19px; }
+.practice-agenda li::marker { color: var(--grape); }
+.next-expert h3 { font-size: 17px; line-height: 1.35; }
+.next-expert small { display: block; color: var(--meter-amber); margin-top: 4px; }
+
+.score-chart figure { min-width: 0; }
+.score-tip { max-width: 180px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--card-line); border-radius: var(--detail-radius); font-size: 13px; }
+.student-overview .score-chart .recharts-surface:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+.streak { color: var(--meter-amber); background: color-mix(in srgb, var(--sun) 22%, var(--panel)); }
+.weekly-goal p { font-size: 14px; color: var(--copy); }
+.weekly-goal strong { font: 750 26px var(--display-font); color: var(--ink); letter-spacing: -.04em; }
+.weekly-goal .progress-track { margin-top: 10px; }
+.weekly-goal ol { display: flex; justify-content: space-between; margin-block: 18px 14px; }
+.weekly-goal li span[aria-hidden] {
+  display: grid; place-items: center; width: clamp(29px, 2.7vw, 36px); aspect-ratio: 1;
+  border-radius: 50%; font-size: 13px; font-weight: 700; color: var(--copy); background: var(--paper);
+  border: 1px solid var(--rule);
+}
+.weekly-goal li[aria-current] span[aria-hidden] { outline: 2px solid var(--grape); outline-offset: 2px; }
+.weekly-goal li span.practised { color: var(--stroke); background: var(--mint); border-color: var(--stroke); }
+
+.recent-interviews { container-type: inline-size; }
+.recent-interviews .recent-session { display: grid; grid-template-columns: 1fr auto auto; padding-block: 14px; }
+.recent-session h3 { font: 700 15px/1.4 var(--body-font); letter-spacing: -.02em; }
+.recent-session strong { font-size: 13px; }
+.session-buttons, .retake { display: flex; align-items: center; gap: 12px; }
+.session-buttons button { min-height: 36px; font-size: 13px; font-weight: 720; }
+.feedback-link { color: var(--grape); }
+.retake { gap: 5px; padding-inline: 11px; border: 1px solid var(--card-line); border-radius: var(--detail-radius); }
+.retake:hover { background: var(--lavender); border-color: var(--grape); }
+@container (max-width: 460px) {
+  .recent-interviews .recent-session { grid-template-columns: 1fr auto; gap: 7px; }
+  .session-buttons { grid-column: 1 / -1; gap: 18px; }
+}
+
+.feedback-overlay { position: fixed; inset: 0; background: color-mix(in srgb, var(--stroke) 55%, transparent); z-index: 80; }
+.feedback-dialog {
+  position: fixed; z-index: 81; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: min(580px, calc(100vw - 32px)); max-height: 85dvh; overflow: auto; overscroll-behavior: contain;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--ink); border-radius: var(--panel-radius);
+  box-shadow: var(--shadow-window); overflow-wrap: anywhere;
+}
+.feedback-dialog header {
+  position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  background: var(--lavender); padding: var(--panel-space); border-bottom: 1px solid var(--rule);
+}
+.feedback-dialog header button { flex-shrink: 0; }
+.feedback-dialog h2 { font-size: 23px; }
+.feedback-dialog p, .answer-feedback details { margin-top: 8px; font-size: 14px; color: var(--copy); line-height: 1.55; }
+.answer-feedback li { padding: var(--panel-space); }
+.answer-feedback li + li { border-top: 1px solid var(--rule); }
+.answer-feedback .panel-title { align-items: baseline; margin-bottom: 5px; }
+.answer-feedback h3 { font-size: 17px; line-height: 1.35; }
+.answer-feedback strong, .answer-feedback summary { color: var(--grape); font-weight: 700; }
+.answer-feedback summary { width: fit-content; cursor: pointer; }
+.answer-feedback b { display: block; color: var(--ink); }
+.answer-feedback details p { white-space: pre-wrap; }
+
+@media (max-width: 1120px) {
+  .practice-pair, .practice-agenda { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .student-overview .welcome-panel img { width: 30%; }
+  .student-overview .metric { gap: 12px; flex-direction: row; align-items: center; }
+  .student-overview .metric .sticker { width: 35px; height: 35px; border-radius: var(--detail-radius); }
+  .student-overview .metric p { font-size: 13px; }
+}
+@media (max-width: 740px) {
+  .practice-pair, .practice-agenda, .student-overview .metric-grid { grid-template-columns: minmax(0, 1fr); }
+  .student-overview .welcome-panel { padding: var(--panel-space); }
+  .student-overview .welcome-panel img { display: block; width: min(28%, 160px); }
+  .student-overview .metric-grid { gap: 10px; }
+  .student-overview .metric { padding: 13px 16px; }
+  .student-overview .metric > div { flex: 1; display: grid; grid-template-columns: 1fr auto; gap: 0 8px; align-items: center; }
+  .student-overview .metric b { grid-area: 1 / 2 / 3 / 3; font-size: 26px; }
+  .student-overview .metric p { font-size: 14px; }
+  .student-overview .metric small { margin-top: 0; }
+  .student-overview .panel-title h2 { font-size: 18px; }
+  .student-overview .skill-meter { margin-top: 16px; }
+}
+@media (max-width: 470px), (min-width: 901px) and (max-width: 1020px), (min-width: 741px) and (max-width: 810px) {
+  .student-overview .welcome-panel { display: grid; grid-template-columns: 1fr 26%; gap: 6px; }
+  .student-overview .welcome-panel > div { display: contents; }
+  .student-overview .welcome-panel .kicker { margin-bottom: 2px; }
+  .student-overview .welcome-panel p { margin-top: 0; font-size: 14px; }
+  .student-overview .welcome-panel a { grid-column: 1 / -1; margin-top: 10px; }
+  .student-overview .welcome-panel img { grid-area: 1 / 2 / 4 / 3; width: 100%; }
+  .student-overview .focus-next button { width: 100%; }
+}

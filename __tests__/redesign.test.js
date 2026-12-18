@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { InteractiveDemo } from '@/components/landing/InteractiveDemo';
 import SignupPage from '@/app/signup/page';
 import BookSessionPage from '@/app/dashboard/book/page';
@@ -61,7 +61,7 @@ test('a missing interviewer list shows a retry action instead of crashing', asyn
     .mockResolvedValueOnce({ json: async () => ({ success: true }) });
   render(<BookSessionPage />);
   expect(await screen.findByRole('alert')).toHaveTextContent(/load the interviewer list/);
-  expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible());
 });
 
 test.each([

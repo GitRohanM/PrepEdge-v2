@@ -1,21 +1,24 @@
 'use client';
-import { EmptyState } from '@/components/ui/empty-state';
-import { SkeletonCard } from '@/components/ui/skeleton-card';
-import { CountUp } from '@/components/ui/count-up';
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, ChartColumn, CheckCheck, FileSearch, History, Lightbulb, MessagesSquare, Mic, Target } from 'lucide-react';
+import { ArrowRight, FileSearch, Lightbulb, MessagesSquare, Mic, SlidersHorizontal } from 'lucide-react';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { ErrorCard } from '@/components/ui/error-card';
 import { Card } from '@/components/ui/PrepCard';
+import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { SkillBreakdown } from '@/components/ui/skill-breakdown';
+import { FocusNext, PracticeAgenda } from '@/components/student/practice-agenda';
+import { InterviewStats, ScoreChart, WeeklyGoal } from '@/components/student/progress-panels';
+import { RecentInterviews } from '@/components/student/recent-interviews';
+import { focusSkill } from '@/lib/student-progress';
+import './overview.css';
 
 const shortcuts = [
-  ['/dashboard/resume', FileSearch, 'Analyze a resume', '#ffdf84'],
-  ['/dashboard/coach', MessagesSquare, 'Ask your AI coach', '#b2efc9'],
-  ['/dashboard/study-plan', Lightbulb, 'View study plan', '#dbbaff'],
+  ['/dashboard/resume', FileSearch, 'Analyze a resume', 'var(--sun)'],
+  ['/dashboard/coach', MessagesSquare, 'Ask your AI coach', 'var(--mint)'],
+  ['/dashboard/study-plan', Lightbulb, 'View study plan', 'var(--lilac)'],
 ];
 
 export default function DashboardPage() {
@@ -28,61 +31,55 @@ export default function DashboardPage() {
     const controller = new AbortController();
     fetch('/api/analytics/overview', { signal: controller.signal })
       .then(r => r.json())
-      .then(result => result.success ? setData(result) : setFailed(true))
+      .then(result => {
+        if (controller.signal.aborted) return;
+        if (result.success && result.studentProgress) setData(result);
+        else setFailed(true);
+      })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
   }, [attempt]);
 
-  const { stats, dimensions, recentSessions = [] } = data || {};
-  const hasSessions = !!stats?.totalSessions;
+  const { stats, studentProgress: progress, recentSessions = [] } = data || {};
   const firstName = user?.name?.trim().split(' ')[0];
-  const metrics = [
-    [CheckCheck, 'Completed interviews', stats?.totalSessions ?? 0, '#b0edc9'],
-    [Target, 'Average score', hasSessions && stats.avgScore != null ? Math.round(stats.avgScore) + '%' : '—', '#dbbaff'],
-    [ChartColumn, 'Best score', hasSessions && stats.bestScore != null ? stats.bestScore + '%' : '—', '#ffdc73'],
-  ];
+  const role = user?.role || recentSessions[0]?.role;
+  const focus = focusSkill(progress?.dimensions);
 
   return (
-    <div className="overview">
-      <section className="welcome-panel">
-        <div>
-          <span className="kicker">Your practice space</span>
-          <h1>Welcome{hasSessions && ' back'}{firstName && <>, <em>{firstName}</em></>}!</h1>
-          <p>{!data ? 'Choose a role and set up your next practice round.' : hasSessions ? 'Pick a role for your next round or revisit your latest feedback.' : 'Choose a role and start your first practice interview.'}</p>
-          <Link className="ink-button small" href="/dashboard/interview"><Mic size={17} /> Start mock interview <ArrowRight size={17} /></Link>
-        </div>
-        <Image src="/landing/interview-coach.webp" alt="" width={260} height={208} unoptimized />
-      </section>
-      {failed ? <ErrorCard message="We couldn’t load your progress." onRetry={() => { setFailed(false); setAttempt(attempt + 1); }} /> : !data ? (
-        <div role="status" aria-label="Loading your progress" className="overview">
-          <div className="metric-grid">{metrics.map(([, name]) => <SkeletonCard key={name} label={'Loading ' + name} />)}</div>
-          <div className="progress-columns"><SkeletonCard label="Loading skills" /><SkeletonCard label="Loading interviews" /></div>
-        </div>
-      ) : (
+    <div className="overview student-overview">
+      <div className="practice-pair">
+        <section className="welcome-panel">
+          <div>
+            <span className="kicker">Your practice space</span>
+            <h1>Welcome{!!stats?.totalSessions && ' back'}{firstName && <>, <em>{firstName}</em></>}!</h1>
+            <p>{focus && role ? 'Target role · ' + role : 'Choose a role and set up a mock interview.'}</p>
+            <Link className={focus ? 'outline-button' : 'ink-button small'} href="/dashboard/interview">
+              {focus ? <><SlidersHorizontal size={16} /> Customise interview</> : <><Mic size={17} /> Start mock interview</>}
+              <ArrowRight size={16} />
+            </Link>
+          </div>
+          <Image src="/landing/interview-coach.webp" alt="" width={260} height={208} unoptimized />
+        </section>
+        {progress ? <FocusNext skill={focus} role={role} /> : !failed && <SkeletonCard label="Loading practice suggestion" />}
+      </div>
+      {failed ? <ErrorCard message="We couldn’t load your progress." onRetry={() => { setFailed(false); setAttempt(n => n + 1); }} /> :
+        progress ? <InterviewStats total={stats.totalSessions} progress={progress} /> : (
+          <div role="status" aria-label="Loading your progress" className="metric-grid">
+            {['completed interviews', 'average score', 'best score'].map(name => <SkeletonCard key={name} label={'Loading ' + name} />)}
+          </div>
+        )}
+      <PracticeAgenda plan={user?.planSummary?.limits?.studyPlanEnabled ? user.studyPlan : null} />
+      {progress && (
         <>
-          <section className="metric-grid" aria-label="Interview statistics" aria-busy={!data}>
-            {metrics.map(([Icon, name, value, color]) => (
-              <Card key={name} className="metric">
-                <span className="sticker" style={{ background: color }}><Icon size={22} /></span>
-                <div><p>{name}</p><b><CountUp value={value} /></b></div>
-              </Card>
-            ))}
-          </section>
-          <div className="progress-columns">
+          <div className="practice-pair">
+            <ScoreChart scores={progress.chart} />
+            <WeeklyGoal week={progress.week} />
+          </div>
+          <div className="practice-pair">
+            <RecentInterviews sessions={recentSessions} />
             <Card>
               <div className="panel-title"><h2>Skill breakdown</h2><Link href="/dashboard/analytics">Analytics <ArrowRight size={15}/></Link></div>
-              <SkillBreakdown dimensions={hasSessions ? dimensions : null} />
-            </Card>
-            <Card>
-              <div className="panel-title"><h2>Recent interviews</h2><Link href="/dashboard/history">History <ArrowRight size={15}/></Link></div>
-              {!recentSessions.length ?
-                <EmptyState compact icon={History} title="No interviews yet" description="Your completed interviews and scores will appear here." /> :
-                recentSessions.slice(0, 3).map(item => (
-                  <div className="recent-session" key={item._id}>
-                    <div><b>{item.role}</b><small>{new Date(item.completedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · {item.difficulty}</small></div>
-                    <strong>{item.avgScore == null ? '—' : item.avgScore + '%'}</strong>
-                  </div>
-                ))}
+              <SkillBreakdown dimensions={progress.dimensions} />
             </Card>
           </div>
         </>
