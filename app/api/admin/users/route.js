@@ -10,7 +10,7 @@ export const GET = adminRoute(async (request, auth, params) => {
   if (role === 'admin') filter.isAdmin = true;
   else if (role) filter.accountType = role;
   if (status === 'pending') {
-    Object.assign(filter, { accountType: 'interviewer', isActive: true, isApprovedInterviewer: { $ne: true } });
+    Object.assign(filter, { accountType: 'interviewer', isActive: true, isVerified: true, isApprovedInterviewer: { $ne: true } });
   } else if (status === 'active' || status === 'suspended') {
     filter.isActive = status === 'active';
   }
@@ -36,7 +36,7 @@ export const PUT = adminRoute(async (request, auth) => {
   const filter = { _id: body.userId };
   if (keys.includes('isApprovedInterviewer')) {
     filter.accountType = 'interviewer';
-    if (body.isApprovedInterviewer) filter.isActive = true;
+    if (body.isApprovedInterviewer) Object.assign(filter, { isActive: true, isVerified: true });
   }
   const changes = Object.fromEntries(keys.map(key => [key, body[key]]));
   // Do not grant access or approve a profile twice from stale browser tabs.

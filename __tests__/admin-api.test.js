@@ -50,7 +50,7 @@ test('paginates beyond 100, escapes literal searches and selects only active pen
   expect(query.skip).toHaveBeenCalledWith(110);
   expect(query.sort).toHaveBeenCalledWith({ createdAt: 1, _id: 1 });
   const filter = User.find.mock.calls[0][0];
-  expect(filter).toMatchObject({ isApprovedInterviewer: { $ne: true }, accountType: 'interviewer', isActive: true });
+  expect(filter).toMatchObject({ isApprovedInterviewer: { $ne: true }, accountType: 'interviewer', isActive: true, isVerified: true });
   expect(filter.$or[0].name.$regex).toBe('A\\.\\+');
   expect(query.select.mock.calls[0][0]).not.toMatch(/password|refreshToken/);
 });
@@ -70,7 +70,7 @@ test('approval is conditional on an active interviewer, with one event after a s
   expect(AdminEvent.create).not.toHaveBeenCalled();
   expect((await change(request)).status).toBe(200);
   expect(User.findOneAndUpdate).toHaveBeenCalledWith(
-    expect.objectContaining({ _id: id, accountType: 'interviewer', isActive: true }),
+    expect.objectContaining({ _id: id, accountType: 'interviewer', isActive: true, isVerified: true }),
     { $set: { isApprovedInterviewer: true } }, expect.anything()
   );
   expect(AdminEvent.create).toHaveBeenCalledTimes(1);

@@ -22,7 +22,7 @@ function AccountPanel({ user, self, approvals, save, busy, close }) {
       ['About', user.interviewerBio], ['LinkedIn', user.linkedin], ['Approval', approved ? 'Approved' : 'Pending']] : []),
   ];
   const actions = [
-    ...(reviewer && user.isActive ? [['isApprovedInterviewer', approved ? 'Withdraw approval' : 'Approve interviewer',
+    ...(reviewer && user.isActive && (approved || user.isVerified) ? [['isApprovedInterviewer', approved ? 'Withdraw approval' : 'Approve interviewer',
       approved ? 'The interviewer will return to the review queue.' : 'This profile will show as an approved coach.']] : []),
     ['isAdmin', user.isAdmin ? 'Revoke admin access' : 'Grant admin access',
       user.isAdmin ? 'This account will lose admin access.' : 'This account will be able to manage other accounts and moderate content.'],

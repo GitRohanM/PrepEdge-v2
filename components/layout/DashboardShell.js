@@ -39,8 +39,9 @@ function AccountMenu({ user, basePath, roleName, logout, compact = false }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className="account-menu" aria-label="Account menu">
+        <button className="account-menu">
           <ProfileAvatar src={user.profilePhoto} name={name} showInitials={basePath === '/company'} className="w-9 h-9 text-sm shrink-0" fallbackClassName="bg-violet-700 text-white" />
+          <span className="sr-only">{compact ? name + ', Account menu' : 'Account menu'}</span>
           {!compact && <>
             <span className="min-w-0 text-left"><b className="block truncate">{name}</b><small>{roleName}</small></span>
             <ChevronsUpDown className="ml-auto shrink-0" size={16}/>

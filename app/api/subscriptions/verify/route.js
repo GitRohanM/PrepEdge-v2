@@ -60,9 +60,7 @@ export async function POST(request) {
     .update(`${razorpay_order_id}|${razorpay_payment_id}`)
     .digest('hex');
 
-  const isMock = String(razorpay_order_id).startsWith('order_mock_') && razorpay_signature === 'mock_signature';
-
-  if (!isMock && expected !== razorpay_signature) {
+  if (expected !== razorpay_signature) {
     logError('subscriptions.signature_mismatch', { razorpay_order_id, userId: auth.userId });
     return NextResponse.json(
       { success: false, message: 'Payment verification failed. If money was deducted it will be refunded automatically.' },

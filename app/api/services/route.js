@@ -1,3 +1,4 @@
+import { publicInterviewer } from '@/lib/interviewer-visibility';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { InterviewerService } from '@/lib/models';
@@ -10,9 +11,20 @@ export async function GET(request) {
   await connectDB();
   const url          = new URL(request.url);
   const interviewerId = url.searchParams.get('interviewer');
-  const query        = interviewerId ? { interviewer: interviewerId, isActive: true } : { isActive: true };
-  const services     = await InterviewerService.find(query).populate('interviewer','name currentCompany expertise city linkedin').sort({ price: 1 });
-  return NextResponse.json({ success: true, services });
+  const query = { isActive: true };
+  let owner = false;
+  if (interviewerId) {
+    if (!/^[a-f0-9]{24}$/i.test(interviewerId)) return NextResponse.json({ success: true, services: [] });
+    query.interviewer = interviewerId;
+    const auth = await requireAuth(request, { accountType: 'interviewer', requireVerified: true });
+    owner = !auth.error && String(auth.userId) === interviewerId;
+  }
+  const services = await InterviewerService.find(query).populate({
+    path: 'interviewer',
+    select: 'name currentCompany expertise city linkedin',
+    match: owner ? {} : publicInterviewer,
+  }).sort({ price: 1 });
+  return NextResponse.json({ success: true, services: services.filter(service => service.interviewer) });
 }
 
 export async function POST(request) {
@@ -38,6 +50,6 @@ export async function DELETE(request) {
   const body = await safeJson(request);
   const id = body?.id;
   const service = await InterviewerService.findOneAndUpdate({ _id: id, interviewer: auth.userId }, { isActive: false });
-  if (!service) return NextResponse.json({ success: false, message: 'Service not found' }, { status: 404 });
+  if (!service?.isActive || !await User.exists({ ...publicInterviewer, _id: service.interviewer })) return NextResponse.json({ success: false, message: 'Service not found' }, { status: 404 });
   return NextResponse.json({ success: true });
 }

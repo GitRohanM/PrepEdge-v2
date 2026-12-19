@@ -1,7 +1,8 @@
+import { publicInterviewer } from '@/lib/interviewer-visibility';
 import { dateKey, startOfSession } from '@/lib/booking-time';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
-import { TimeSlot } from '@/lib/models';
+import { TimeSlot, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { safeJson } from '@/lib/api';
 
@@ -21,6 +22,9 @@ export async function GET(request) {
     if (auth.error) return auth.error;
     interviewerId = auth.userId;
     includeBooked = true;
+  } else if (!/^[a-f0-9]{24}$/i.test(interviewerId) ||
+    !await User.exists({ ...publicInterviewer, _id: interviewerId })) {
+    return NextResponse.json({ success: true, slots: [] });
   }
 
   const query = {

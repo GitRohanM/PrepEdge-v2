@@ -18,7 +18,7 @@ function byDay(model, field, range, extra = {}) {
 export const GET = adminRoute(async (request, auth, params) => {
   const { start, end, dates } = chartRange(params.get('days') === '30' ? 30 : 7);
   const range = { $gte: start, $lt: end };
-  const pending = { accountType: 'interviewer', isActive: true, isApprovedInterviewer: { $ne: true } };
+  const pending = { accountType: 'interviewer', isActive: true, isVerified: true, isApprovedInterviewer: { $ne: true } };
   const [
     roles, pendingCount, queue, totalSessions, totalResumes, totalQuestions, activeJobs,
     scores, joins, completions, engagement, events,
