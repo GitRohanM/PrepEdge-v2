@@ -1,0 +1,166 @@
+.hiring-space, .candidate-grid, .company-columns {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--panel-gap);
+  align-content: start; min-width: 0; overflow-wrap: anywhere;
+}
+.hiring-space { --hire-radius: 11px; }
+.hiring-space svg { flex-shrink: 0; }
+.hiring-space .card-base { padding: var(--panel-space); }
+.hiring-space :is(.hiring-title, .company-heading, .applicant-main, .applicant-controls, .listing-controls) {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+}
+.hiring-space :is(.company-identity, .company-reminder, .company-reminder a, .hiring-title h2, .hiring-title a,
+  .company-profile-link, .company-listings li a, .applicant-person, .candidate-actions, .listing-meta) {
+  display: flex; align-items: center; gap: 8px;
+}
+.hiring-space .company-heading .company-identity { gap: 16px; }
+.company-mark {
+  display: grid; place-items: center; width: 64px; height: 64px; flex: none;
+  border-radius: var(--panel-radius); overflow: hidden; box-shadow: var(--shadow-button);
+  background: var(--lilac); color: var(--stroke); border: 1.5px solid var(--stroke);
+  font: 820 25px var(--display-font); letter-spacing: -.04em;
+}
+.company-mark > div { background: inherit; color: inherit; font: inherit; }
+.company-mark img { width: 100%; height: 100%; object-fit: contain; background: white; }
+.company-heading p { font-size: 14px; margin-top: 5px; color: var(--copy); }
+.hiring-space .company-reminder {
+  gap: 11px; padding: 13px 16px; background: color-mix(in srgb, var(--sun) 18%, var(--panel));
+  color: var(--meter-amber); font-size: 14px; font-weight: 590; border-radius: var(--hire-radius);
+  border: 1px solid color-mix(in srgb, var(--meter-amber) 40%, var(--panel)); flex-wrap: wrap;
+}
+.company-reminder p { flex: 1 1 200px; }
+.company-reminder a { font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
+.hiring-title h2 { font-size: 21px; }
+.hiring-title h2 svg { color: var(--grape); }
+.hiring-title p, .listing-meta, .company-listings p, .applicant-person p, .applicant-meta, .listing-controls {
+  font-size: 13px; color: var(--copy); line-height: 1.5;
+}
+.hiring-space .hiring-title :is(a, button), .company-listings li a, .applicant-meta a {
+  font-size: 13px; font-weight: 720; color: var(--grape); gap: 4px;
+}
+.hiring-title :is(a, button):hover, .company-listings li a:hover, .applicant-meta a:hover {
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.hiring-space .hiring-funnel { border-color: var(--ink); box-shadow: var(--shadow-button); }
+.hiring-funnel ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px; margin-top: 17px; }
+.hiring-funnel li {
+  display: flex; position: relative; align-items: center; gap: 13px; padding: 13px 16px;
+  --stage-color: var(--sky); border-radius: var(--hire-radius);
+  background: color-mix(in srgb, var(--stage-color) 22%, var(--panel));
+}
+.hiring-funnel li:nth-child(2) { --stage-color: var(--lilac); }
+.hiring-funnel li:nth-child(3) { --stage-color: var(--sun); }
+.hiring-funnel li:nth-child(4) { --stage-color: var(--mint); }
+.stage-icon {
+  background: var(--stage-color); display: grid; place-items: center; color: var(--stroke); flex: none;
+  width: 42px; height: 42px; border-radius: var(--hire-radius); border: 1.5px solid var(--stroke);
+}
+.stage-arrow { position: absolute; right: -25px; color: var(--copy); }
+.hiring-funnel strong { font: 800 28px/1.05 var(--display-font); letter-spacing: -.04em; }
+.hiring-funnel li p { font-size: 13px; font-weight: 640; text-transform: capitalize; }
+.company-columns { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; }
+.hiring-space .company-profile-link {
+  gap: 10px; padding: 14px var(--panel-space); border-radius: var(--hire-radius);
+  background: var(--lavender); color: var(--grape); font-weight: 700; font-size: 14px;
+}
+.company-profile-link svg:last-child { margin-left: auto; }
+.company-listings li, .company-recent .applicant { padding-block: 18px; }
+.company-listings li + li, .company-recent .applicant + .applicant { border-top: 1px solid var(--rule); }
+.company-listings li:last-child, .company-recent .applicant:last-child { padding-bottom: 0; }
+.hiring-space .company-listings li { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 4px 8px; }
+.company-listings li :is(h3, p) { grid-column: 1/-1; }
+.company-listings li a { justify-self: end; }
+.company-listings .listing-meta, .company-listings li a { margin-top: 5px; }
+.hiring-space h3 { font: 750 16px/1.3 var(--body-font); letter-spacing: -.02em; }
+.listing-meta, .candidate-actions { flex-wrap: wrap; }
+.hire-chip {
+  display: inline-flex; font-size: 12px; font-weight: 730; padding: 4px 9px; border-radius: 99px;
+  line-height: 1.4; background: var(--lavender); color: var(--grape);
+}
+.hire-chip:is([data-state=Active],[data-state=hired],[data-state=shortlisted]) {
+  background: color-mix(in srgb, var(--mint) 23%, var(--panel)); color: var(--meter-green);
+}
+.hire-chip:is([data-state=Draft],[data-state=reviewed]) {
+  background: color-mix(in srgb, var(--sun) 18%, var(--panel)); color: var(--meter-amber);
+}
+.hire-chip[data-state=Closed] { background: var(--progress-track); color: var(--ink); }
+.hire-chip[data-state=rejected] { background: color-mix(in srgb, var(--rose) 18%, var(--panel)); color: var(--meter-red); }
+.hiring-space :is(.outline-button, .candidate-actions .ink-button.small) {
+  font-size: 13px; min-height: 38px; padding: 8px 13px; gap: 6px; border-radius: 10px; border-width: 1.5px;
+}
+.hiring-space .outline-button:active { transform: translate(1px, 1px); }
+.hiring-space .candidate-actions .outline-button:hover { color: var(--meter-red); background: var(--paper); }
+.hiring-space .applicant-person { gap: 11px; flex: 1 1 175px; }
+.candidate-initials {
+  width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; flex: none;
+  font-size: 14px; font-weight: 770; background: var(--avatar-fill); color: white;
+}
+.applicant:nth-of-type(3n+2) .candidate-initials { background: var(--avatar-cool); }
+.applicant:nth-of-type(3n) .candidate-initials { background: var(--avatar-warm); }
+.mock-result {
+  display: flex; align-items: center; gap: 9px; color: var(--grape); background: var(--lavender);
+  border-radius: var(--hire-radius); padding: 8px 12px; font-size: 12px; font-weight: 650;
+}
+.mock-result strong { display: block; font: 820 22px/1.1 var(--display-font); letter-spacing: -.03em; }
+.mock-result circle { fill: none; stroke: currentColor; stroke-width: 3.5px; }
+.mock-result circle:first-child { opacity: .17; }
+.mock-result circle:last-child { transform-origin: center; transform: rotate(-90deg); stroke-linecap: round; }
+.mock-result[data-shared=false] { color: var(--copy); background: var(--paper); border: 1px solid var(--rule); }
+.mock-result[data-shared=false] strong { font: 730 14px/1.5 var(--body-font); letter-spacing: normal; }
+.applicant-controls { margin-top: 14px; }
+.hiring-space .candidate-actions { gap: 10px; }
+.hiring-space .candidate-actions:empty { display: none; }
+.hiring-space [role=alert] { color: var(--meter-red); font-size: 14px; margin-top: 10px; }
+.hire-notice { font-size: 14px; font-weight: 650; color: var(--meter-green); }
+.company-recent .hire-notice { margin-top: 12px; }
+.hire-notice:empty { display: none; }
+.candidate-filters > div { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 14px; }
+.candidate-filters label { font-size: 13px; font-weight: 650; min-width: 0; }
+.hiring-space select {
+  background-color: var(--panel); color: var(--ink); border: 1px solid var(--card-line);
+  min-height: 40px; padding: 7px 28px 7px 10px; border-radius: 9px; font-size: 14px; font-weight: 580;
+}
+.candidate-filters select { width: 100%; margin-top: 6px; }
+.candidate-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%, 408px),1fr)); }
+.candidate-grid .applicant {
+  border-radius: var(--panel-radius); border: 1px solid var(--card-line);
+  background: var(--panel); padding: var(--panel-space); display: flex; flex-direction: column;
+}
+.applicant-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-block: 14px; }
+.applicant-note { background: var(--paper); border-radius: var(--hire-radius); padding: 12px; white-space: pre-line; color: var(--copy); line-height: 1.6; font-size: 14px; margin-bottom: 16px; }
+.candidate-grid .applicant-controls { margin-top: auto; border-top: 1px solid var(--rule); padding-top: 14px; }
+.company-jobs { max-width: 980px; }
+.company-jobs .listing-controls { justify-content: flex-end; gap: 18px; }
+@media (max-width: 1180px) {
+  .hiring-funnel li { padding: 12px; gap: 9px; }
+  .stage-icon { width: 34px; height: 34px; }
+  .company-columns { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); }
+}
+@media (max-width: 1050px) {
+  .candidate-filters > div { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .hiring-funnel ol { gap: 18px; }
+  .stage-arrow { right: -18px; width: 17px; }
+  .hiring-space .company-listings li { grid-template-columns: minmax(0,1fr); }
+  .company-listings li a { justify-self: start; }
+}
+@media (max-width: 810px) {
+  .company-columns { grid-template-columns: minmax(0,1fr); }
+  .hiring-funnel ol { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+  .stage-arrow { display: none; }
+}
+@media (max-width: 560px) {
+  .hiring-space { --panel-space: 15px; }
+  .company-mark { width: 52px; height: 52px; border-radius: 14px; font-size: 21px; }
+  .hiring-funnel li { padding: 12px 8px; gap: 7px; }
+  .hiring-funnel li p { font-size: 12px; }
+  .hiring-title h2 { font-size: 18px; }
+  .hiring-space .applicant-main { gap: 10px; }
+  .applicant-main .applicant-person { flex-basis: 140px; }
+  .applicant-person .candidate-initials { width: 34px; height: 34px; font-size: 12px; }
+  .mock-result { font-size: 11px; gap: 5px; padding: 7px 8px; }
+  .mock-result svg { width: 27px; }
+  .mock-result strong { font-size: 19px; }
+  .hiring-space :is(select, .outline-button, .candidate-actions .ink-button.small) { min-height: 42px; }
+  .hiring-space select { font-size: 16px; }
+  .candidate-filters > div { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .company-jobs .listing-controls { justify-content: space-between; }
+}

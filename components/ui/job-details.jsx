@@ -1,3 +1,4 @@
+import { listingState, listingWindow } from '@/lib/hiring';
 import { Briefcase } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { EmptyState } from './empty-state';
@@ -8,8 +9,7 @@ export function JobDetails({ job }) {
   const skills = [...new Set((job.skills || '').split(',').map(skill => skill.trim()).filter(Boolean))];
   // The public jobs endpoint filters out listings after 15 days. This is a
   // visibility window, independent of any deadline set by the employer.
-  const expiry = job.createdAt ? new Date(job.createdAt) : null;
-  if (expiry) expiry.setDate(expiry.getDate() + 15);
+  const expiry = new Date(new Date(job.publishedAt || job.createdAt).getTime() + listingWindow);
 
   return (
     <motion.div
@@ -34,7 +34,7 @@ export function JobDetails({ job }) {
           </div>
         </div>
       )}
-      {job.isActive && expiry && Number.isFinite(expiry.getTime()) && (
+      {listingState(job) === 'Active' && (
         <p className="text-xs font-semibold text-muted-foreground">
           PrepEdge listing expires {expiry.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
         </p>

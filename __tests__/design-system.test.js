@@ -73,7 +73,7 @@ test('a schedule retry preserves the selected service', async () => {
 });
 
 test('job cards use only posted information and distinguish listing expiry from an employer deadline', async () => {
-  const job = { _id: '1', title: 'Data analyst', companyName: 'Test team', createdAt: '2026-06-01', isActive: true };
+  const job = { _id: '1', title: 'Data analyst', companyName: 'Test team', createdAt: new Date().toISOString(), isActive: true };
   fetch.mockResolvedValueOnce(response({ success: true, jobs: [job] }))
     .mockResolvedValueOnce(response({ success: true, applications: [] }));
   render(<JobBoardPage />);

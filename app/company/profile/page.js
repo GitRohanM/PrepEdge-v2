@@ -1,4 +1,6 @@
 'use client';
+import { listingState, missingProfileFields } from '@/lib/hiring';
+import { useSearchParams } from 'next/navigation';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
@@ -48,7 +50,8 @@ export default function CompanyProfilePage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('personal');
-  const [editing, setEditing] = useState(false);
+  const params = useSearchParams();
+  const [editing, setEditing] = useState(params.get('edit') === '1');
 
   // Stats derived from profile
   const [jobs, setJobs] = useState([]);
@@ -119,11 +122,12 @@ export default function CompanyProfilePage() {
   if (loading) return <SkeletonCard label="Loading profile" />;
 
   // Calculate statistics
-  const activeJobs = jobs.filter(j => j.isActive).length;
+  const active = jobs.filter(j => listingState(j) === 'Active');
+  const activeJobs = active.length;
   const totalApplicants = applicants.length;
   const shortlistedCount = applicants.filter(a => a.status === 'shortlisted').length;
 
-  const isProfileComplete = user?.companyName && user?.companyDescription;
+  const isProfileComplete = missingProfileFields(user).length === 0;
 
   return (
     <motion.div
@@ -178,7 +182,7 @@ export default function CompanyProfilePage() {
                 {user.companyName || user.name || 'Company Name'}
               </h2>
               <p className="text-[13px] text-muted-foreground mt-1 font-semibold">
-                {user.industry || 'Technology Sector'}
+                {user.industry || 'Industry not specified'}
               </p>
               
               <Pill variant={isProfileComplete ? 'success' : 'info'} className="mt-2.5">
@@ -208,7 +212,7 @@ export default function CompanyProfilePage() {
                 )}
                 <div className="flex items-center gap-2.5">
                   <Calendar size={14} className="text-muted-foreground" />
-                  <span>Joined {new Date(user.createdAt || Date.now()).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</span>
+                  <span>{user.createdAt ? 'Joined ' + new Date(user.createdAt).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : 'Join date unavailable'}</span>
                 </div>
                 {user.companyWebsite && (
                   <div className="flex items-center gap-2.5">
@@ -236,10 +240,8 @@ export default function CompanyProfilePage() {
                 {user.industry ? (
                   <Pill variant="info">{user.industry}</Pill>
                 ) : (
-                  <span className="text-xs text-muted-foreground">Specify your sectors in Settings</span>
+                  <span className="text-xs text-muted-foreground">Choose your industry in Edit Profile.</span>
                 )}
-                <Pill variant="info">Recruiting</Pill>
-                <Pill variant="info">PrepEdge Hiring</Pill>
               </div>
             </Card>
           </div>
@@ -252,11 +254,11 @@ export default function CompanyProfilePage() {
                 { label: 'Active Jobs', value: activeJobs, color: 'var(--meter-blue)' },
                 { label: 'Applicants', value: totalApplicants, color: 'var(--meter-green)' },
                 { label: 'Shortlisted', value: shortlistedCount, color: 'var(--meter-purple)' },
-                { label: 'Total Posted', value: jobs.length, color: 'var(--meter-amber)' }
+                { label: 'Total Posted', value: jobs.filter(job => !job.isDraft).length, color: 'var(--meter-amber)' }
               ].map(s => (
                 <Card key={s.label} hover>
                   <div className="text-[28px] font-bold" style={{ color: s.color }}>
-                    <CountUp value=<CountUp value={s.value} /> />
+                    <CountUp value={s.value} />
                   </div>
                   <div className="text-[11px] font-semibold uppercase text-muted-foreground tracking-wide mt-1">
                     {s.label}
@@ -268,7 +270,7 @@ export default function CompanyProfilePage() {
             {/* About / Description block */}
             <Card>
               <h3 className="text-base font-bold text-[#0f172a] dark:text-white mb-3">About the Company</h3>
-              {user.companyDescription ? (
+              {user.companyDescription?.trim() ? (
                 <div className="text-[13.5px] leading-relaxed text-slate-600 dark:text-slate-300 bg-[#f8fafc] dark:bg-slate-900/60 p-4 rounded-xl border border-slate-100 dark:border-slate-800 font-semibold relative whitespace-pre-wrap">
                   {user.companyDescription}
                 </div>
@@ -290,18 +292,18 @@ export default function CompanyProfilePage() {
                 <span className="text-xs font-bold text-muted-foreground">{activeJobs} positions active</span>
               </div>
               
-              {jobs.length === 0 ? (
-                <EmptyState compact title="No job postings yet" description="Your open positions will appear here." />
+              {!activeJobs ? (
+                <EmptyState compact title="No active listings" description="Your open positions will appear here." />
               ) : (
                 <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {jobs.slice(0, 3).map((job) => (
+                  {active.slice(0, 3).map((job) => (
                     <div key={job._id} className="py-3 flex items-center justify-between first:pt-0 last:pb-0">
                       <div>
                         <div className="text-sm font-bold text-slate-900 dark:text-slate-100">{job.title}</div>
                         <div className="text-xs text-muted-foreground mt-0.5">{job.location || 'Remote'} · {job.type}</div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Pill variant={job.isActive ? 'success' : 'info'}>{job.isActive ? 'Active' : 'Closed'}</Pill>
+                        <Pill variant="success">Active</Pill>
                         <span className="text-xs font-semibold text-muted-foreground">({job.applicants || 0} candidates)</span>
                       </div>
                     </div>
@@ -347,7 +349,7 @@ export default function CompanyProfilePage() {
                     name={form.companyName || user.name}
                     square
                     title="Company Logo / Avatar"
-                    description="Upload an image representing your brand. This will appear on job listings and dashboard cards."
+                    description="Your logo appears on the company dashboard and in your account menu."
                   />
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

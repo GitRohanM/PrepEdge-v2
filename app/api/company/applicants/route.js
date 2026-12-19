@@ -2,19 +2,21 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { JobApplication, JobListing } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
-import { safeJson } from '@/lib/api';
-import { sendNotification } from '@/lib/api';
+import { jsonError, safeJson, sendNotification } from '@/lib/api';
+import { applicationStages } from '@/lib/hiring';
 
-// GET — company sees all applicants for their jobs
+const company = { accountType: 'company', requireActive: true };
+
+async function ownedJobs(companyId) {
+  const jobs = await JobListing.find({ company: companyId }).select('_id').lean();
+  return jobs.map(j => j._id);
+}
+
 export async function GET(request) {
-  const auth = await requireAuth(request, { accountType: 'company', requireActive: true });
+  const auth = await requireAuth(request, company);
   if (auth.error) return auth.error;
   await connectDB();
-
-  const myJobs = await JobListing.find({ company: auth.userId }).select('_id title').lean();
-  const jobIds = myJobs.map(j => j._id);
-
-  const applications = await JobApplication.find({ job: { $in: jobIds } })
+  const applications = await JobApplication.find({ job: { $in: await ownedJobs(auth.userId) } })
     .populate('job', 'title')
     .sort({ createdAt: -1 })
     .lean();
@@ -22,49 +24,39 @@ export async function GET(request) {
   return NextResponse.json({ success: true, applications });
 }
 
-// PUT — update application status (shortlist, reject)
 export async function PUT(request) {
-  const auth = await requireAuth(request, { accountType: 'company', requireActive: true });
+  const auth = await requireAuth(request, company);
   if (auth.error) return auth.error;
-  const body = await safeJson(request);
-  const appId = body?.appId;
-  const status = body?.status;
-  if (!appId || !status) return NextResponse.json({ success: false, message: 'appId and status are required' }, { status: 400 });
+  const { appId, status, previousStatus } = await safeJson(request) || {};
+  if (typeof appId !== 'string' || !/^[a-f\d]{24}$/i.test(appId) || !applicationStages.includes(status)) {
+    return jsonError('Invalid application or stage');
+  }
   await connectDB();
-  const app = await JobApplication.findByIdAndUpdate(appId, { status }, { new: true })
-    .populate('job', 'title companyName')
-    .populate('student', 'name email');
+  const filter = { _id: appId, job: { $in: await ownedJobs(auth.userId) } };
+  const current = await JobApplication.findOne(filter).select('status').lean();
+  if (!current) return jsonError('Application not found', 404);
+  if (current.status === status) return NextResponse.json({ success: true, status });
+  if (previousStatus && previousStatus !== current.status) return jsonError('Stage changed. Refresh to see the latest status.', 409);
 
-  // Send status update email to student (non-blocking)
-  if (app?.student?.email && ['shortlisted','rejected','reviewed'].includes(status)) {
-    try {
-      const { sendApplicationStatusEmail } = await import('@/lib/email');
-      sendApplicationStatusEmail(
-        app.student.name,
-        app.student.email,
-        { status, jobTitle: app.job?.title, company: app.job?.companyName }
-      ).catch(() => {});
-    } catch { /* non-critical */ }
-  }
+  const app = await JobApplication.findOneAndUpdate(
+    { ...filter, status: current.status },
+    { $set: { status }, $addToSet: { stagesReached: { $each: [current.status, status] } } },
+    { new: true, runValidators: true }
+  ).populate('job', 'title companyName').populate('student', 'name email');
+  if (!app) return jsonError('Stage changed. Refresh to see the latest status.', 409);
 
-  // Send notification to student
-  if (app?.student && ['shortlisted','rejected','reviewed'].includes(status)) {
-    const statusMessages = {
-      shortlisted: `Congratulations! You've been shortlisted for ${app.job?.title || 'the position'}`,
-      rejected: `Your application for ${app.job?.title || 'the position'} has been reviewed`,
-      reviewed: `Your application for ${app.job?.title || 'the position'} is under review`,
-    };
-    if (statusMessages[status]) {
-      sendNotification(
-        app.student._id || app.student,
-        'application_status',
-        'Application Update',
-        statusMessages[status],
-        { applicationId: app._id, jobId: app.job._id },
-        '/dashboard/jobs'
-      );
+  if (app.student && app.job && status !== 'applied') {
+    const details = { status, jobTitle: app.job.title, company: app.job.companyName };
+    if (app.student.email) {
+      import('@/lib/email')
+        .then(({ sendApplicationStatusEmail }) => sendApplicationStatusEmail(app.student.name, app.student.email, details))
+        .catch(() => {});
     }
+    await sendNotification(
+      app.student._id, 'application_status', 'Application update',
+      `Your application for ${app.job.title} at ${app.job.companyName} is now marked ${status}.`,
+      { applicationId: app._id, jobId: app.job._id }, '/dashboard/jobs'
+    );
   }
-
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true, status });
 }
