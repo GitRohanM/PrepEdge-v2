@@ -1,15 +1,18 @@
 'use client';
 import { Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { LayoutGrid, Users, HelpCircle, Briefcase, Settings, Shield } from 'lucide-react';
+import './admin.css';
+import { LayoutGrid, Users, HelpCircle, Briefcase, Settings, Shield, UserCheck, ChartColumn, History } from 'lucide-react';
 import DashboardShell from '@/components/layout/DashboardShell';
 
 const NAV = [
   { path: '/admin',              icon: LayoutGrid, label: 'Dashboard',  group: 'Administration' },
   { path: '/admin?tab=users',    icon: Users,      label: 'Users',      group: 'Administration' },
+  { path: '/admin?tab=approvals', label: 'Approvals', icon: UserCheck, group: 'Administration' },
   { path: '/admin?tab=questions', icon: HelpCircle, label: 'Questions', group: 'Administration' },
   { path: '/admin?tab=jobs',     icon: Briefcase,  label: 'Jobs',       group: 'Administration' },
-  { path: '/admin?tab=settings', icon: Settings,    label: 'Settings',  group: 'Administration' },
+  { path: '/admin?tab=analytics', label: 'Analytics', icon: ChartColumn, group: 'Platform' },
+  { path: '/admin?tab=activity', label: 'Activity log', icon: History, group: 'Platform' },
+  { path: '/admin?tab=settings', icon: Settings,    label: 'Settings',  group: 'Platform' },
 ];
 
 function AdminBadge() {

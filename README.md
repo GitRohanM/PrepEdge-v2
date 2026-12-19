@@ -13,7 +13,7 @@ Practice a mock interview by voice or text, review feedback on each answer, and 
 | [Student](app/dashboard) | Practice mock interviews, review scores, analyze a resume, ask the AI coach for feedback, and generate a study plan. Browse resources, join discussions, book interviews, and apply for jobs. |
 | [Interviewer](app/interviewer) | Set service prices and durations, publish available slots, manage bookings, and update a professional profile. |
 | [Company](app/company) | Post jobs, review applicants, update application statuses, and manage the company profile. |
-| [Admin](app/admin) | Review platform metrics, manage users and interview questions, moderate jobs, and view settings. |
+| [Admin](app/admin) | Review activity and analytics, approve interviewers, manage accounts and questions, moderate jobs, and check integration settings. |
 
 **How practice works.** Choose a role, difficulty, question type, and session length. PrepEdge looks for matching questions in MongoDB and generates any missing questions through the AI service. After each answer, you can review feedback, strengths, and areas to improve. Completed sessions feed the history and analytics views.
 
@@ -117,6 +117,14 @@ If GitHub rejects `redirect_uri`, compare the registered callback with the URL a
 | Hourly rate limits | `CONTACT_RATE_LIMIT_PER_HOUR`, `AI_RATE_LIMIT_PER_HOUR`, and `WHISPER_RATE_LIMIT_PER_HOUR` |
 
 Add `WHISPER_RATE_LIMIT_PER_HOUR` manually to override the default of 20 transcription requests per hour.
+
+### Admin dashboard
+
+The [admin dashboard](http://localhost:3000/admin) uses the same sign-in as other roles. Admins can review interviewer profiles under Approvals and manage access under Users. The server checks account status on authenticated requests, including those with previously issued tokens. Another admin must make changes to your own access.
+
+The overview and analytics charts use Indian Standard Time. Completed interviews appear on the day they finish. The completion rate measures the share of sessions started in the selected period that have finished. Closing a published listing preserves its applications. Private drafts stay with the company.
+
+Activity history starts when the new admin handlers are deployed. It records the actor, action, target and time of successful changes. The dashboard warns if a change succeeds but its history entry cannot be saved. Settings reports whether provider configuration is present without showing credentials or making test calls.
 
 ### First administrator
 

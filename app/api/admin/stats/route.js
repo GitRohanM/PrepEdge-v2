@@ -1,40 +1,67 @@
-import { NextResponse } from 'next/server';
-import { connectDB } from '@/lib/db';
-import { User, Session, Resume, Question } from '@/lib/models';
-import { requireAuth } from '@/lib/middleware';
+import { AdminEvent, User, Session, Resume, Question, JobListing } from '@/lib/models';
+import { adminRoute, ok } from '@/lib/admin/server';
+import { publishedJobs } from '@/lib/admin/listings';
+import { chartRange, chartRows, dateGroup, percentage } from '@/lib/admin/metrics';
 
-export async function GET(request) {
-  const auth = await requireAuth(request);
-  if (auth.error) return auth.error;
-  await connectDB();
-  const reqUser = await User.findById(auth.userId).lean();
-  if (!reqUser?.isAdmin) return NextResponse.json({ success:false, message:'Admin only' }, { status:403 });
+const scored = {
+  status: 'completed', 'summary.answeredQuestions': { $ne: 0 },
+  'summary.avgScore': { $gte: 0, $lte: 100 },
+};
 
-  const [
-    totalUsers, totalSessions, totalResumes, totalQuestions,
-    students, interviewers, companies,
-  ] = await Promise.all([
-    User.countDocuments(),
-    Session.countDocuments({ status:'completed' }),
-    Resume.countDocuments(),
-    Question.countDocuments({ isActive:true }),
-    User.countDocuments({ accountType:'student' }),
-    User.countDocuments({ accountType:'interviewer' }),
-    User.countDocuments({ accountType:'company' }),
+function byDay(model, field, range, extra = {}) {
+  return model.aggregate([
+    { $match: { ...extra, [field]: range } },
+    { $group: { _id: dateGroup(field), count: { $sum: 1 } } },
   ]);
-
-  // Average score across all completed sessions
-  const scoreAgg = await Session.aggregate([
-    { $match: { status:'completed' } },
-    { $group: { _id:null, avg:{ $avg:'$summary.avgScore' } } },
-  ]);
-  const avgScore = Math.round(scoreAgg[0]?.avg || 0);
-
-  return NextResponse.json({
-    success: true,
-    stats: {
-      totalUsers, totalSessions, totalResumes, totalQuestions,
-      students, interviewers, companies, avgScore,
-    },
-  });
 }
+
+export const GET = adminRoute(async (request, auth, params) => {
+  const { start, end, dates } = chartRange(params.get('days') === '30' ? 30 : 7);
+  const range = { $gte: start, $lt: end };
+  const pending = { accountType: 'interviewer', isActive: true, isApprovedInterviewer: { $ne: true } };
+  const [
+    roles, pendingCount, queue, totalSessions, totalResumes, totalQuestions, activeJobs,
+    scores, joins, completions, engagement, events,
+  ] = await Promise.all([
+    User.aggregate([{ $group: { _id: '$accountType', count: { $sum: 1 } } }]),
+    User.countDocuments(pending),
+    User.find(pending).sort({ createdAt: 1, _id: 1 }).limit(3).select('name expertise createdAt').lean(),
+    Session.countDocuments({ status: 'completed' }),
+    Resume.countDocuments(),
+    Question.countDocuments({ isActive: true }),
+    JobListing.countDocuments(publishedJobs('active')),
+    Session.aggregate([
+      { $match: scored },
+      { $group: { _id: null, average: { $avg: '$summary.avgScore' }, count: { $sum: 1 } } },
+    ]),
+    byDay(User, 'createdAt', range),
+    byDay(Session, 'completedAt', range, { status: 'completed' }),
+    // Group by participant first to count each person once, even after multiple sessions.
+    Session.aggregate([
+      { $match: { createdAt: range } },
+      { $group: {
+        _id: '$user', started: { $sum: 1 },
+        finished: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] } },
+        abandoned: { $sum: { $cond: [{ $eq: ['$status', 'abandoned'] }, 1, 0] } },
+        inProgress: { $sum: { $cond: [{ $eq: ['$status', 'in_progress'] }, 1, 0] } },
+      } },
+      { $group: {
+        _id: null, learners: { $sum: 1 }, started: { $sum: '$started' },
+        finished: { $sum: '$finished' }, abandoned: { $sum: '$abandoned' }, inProgress: { $sum: '$inProgress' },
+      } },
+    ]),
+    AdminEvent.find().sort({ createdAt: -1, _id: -1 }).limit(4).select('actor action target area createdAt').lean(),
+  ]);
+  const count = role => roles.find(row => row._id === role)?.count ?? 0;
+  const { learners = 0, started = 0, finished = 0, inProgress = 0, abandoned = 0 } = engagement[0] || {};
+  return ok({
+    stats: {
+      totalUsers: roles.reduce((sum, row) => sum + row.count, 0),
+      students: count('student'), interviewers: count('interviewer'), companies: count('company'),
+      totalSessions, totalQuestions, totalResumes, activeJobs, pendingCount,
+      avgScore: scores.length ? Math.round(scores[0].average) : null, scoredSessions: scores[0]?.count ?? 0,
+    },
+    period: { learners, started, finished, inProgress, abandoned, completion: percentage(finished, started) },
+    series: chartRows(dates, joins, completions), queue, events,
+  });
+});

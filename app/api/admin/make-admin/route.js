@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { recordChange } from '@/lib/admin/server';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
 import { applyRouteRateLimit, normalizeEmail } from '@/lib/api';
@@ -43,14 +44,15 @@ export async function POST(request) {
     const user = await User.findOneAndUpdate(
       { email: normalizeEmail(email) },
       { isAdmin: true },
-      { new: true }
+      { new: false }
     );
 
     if (!user) {
       return NextResponse.json({ success: false, message: 'User not found. Register first, then call this endpoint.' }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true, message: `✅ ${user.name} (${user.email}) is now an admin. Log in normally to access /admin` });
+    const history = user.isAdmin ? {} : await recordChange({ user: { name: 'Admin setup' } }, 'users', 'Granted admin access', user._id, user.name);
+    return NextResponse.json({ success: true, ...history, message: `✅ ${user.name} (${user.email}) is now an admin. Log in normally to access /admin` });
   } catch (err) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }
