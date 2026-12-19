@@ -56,9 +56,20 @@ describe('Auth Middleware', () => {
       expect(result.error.status).toBe(401);
     });
 
+    it('blocks a suspended account even with an existing session and no route options', async () => {
+      mockCookies.get.mockReturnValue({ value: 'issued-before-suspension' });
+      require('@/lib/auth').verifyAccessToken.mockReturnValue({ id: 'suspended' });
+      require('@/lib/models').User.findById.mockReturnValue({
+        select: () => ({ lean: async () => ({ _id: 'suspended', isActive: false }) }),
+      });
+      const result = await requireAuth(mockRequest);
+      expect(result.error.status).toBe(403);
+      expect(result.userId).toBeUndefined();
+    });
+
     it('validates token from cookie and loads the user when requested', async () => {
       const mockToken = 'valid-token';
-      const mockUser = { _id: 'user123', name: 'Test User' };
+      const mockUser = { _id: 'user123', name: 'Test User', isActive: true };
 
       mockCookies.get.mockReturnValue({ value: mockToken });
       require('@/lib/auth').verifyAccessToken.mockReturnValue({ id: 'user123' });
