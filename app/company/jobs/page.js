@@ -1,4 +1,7 @@
 'use client';
+import { useSearchParams } from 'next/navigation';
+import { ListingMeta } from '@/components/company/listing-meta';
+import { jobTypes as TYPES, listingState } from '@/lib/hiring';
 import { JobDetails } from '@/components/ui/job-details';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
@@ -12,9 +15,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Pill } from '@/components/ui/Pill';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Briefcase, MapPin, DollarSign, Calendar, Sparkles, Trash2, Plus, X, ListCollapse, ChevronDown, ChevronUp } from 'lucide-react';
+import { Briefcase, MapPin, DollarSign, Sparkles, Trash2, Plus, X, ListCollapse, ChevronDown, ChevronUp } from 'lucide-react';
 
-const TYPES = ['Full-time', 'Part-time', 'Contract', 'Internship', 'Remote'];
+const blank = { title: '', location: '', type: 'Full-time', skills: '', description: '', salary: '' };
 
 const JOB_TEMPLATES = [
   {
@@ -73,62 +76,77 @@ Key Responsibilities:
 
 export default function JobsPage() {
   const { items: jobs, setItems: setJobs, loading, failed, retry } = useWorkspaceList('/api/company/jobs', 'jobs');
-  const [showForm, setShowForm] = useState(false);
+  const params = useSearchParams();
+  const [showForm, setShowForm] = useState(params.get('new') === '1');
+  const [draftId, setDraftId] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ title: '', location: '', type: 'Full-time', skills: '', description: '', salary: '' });
+  const [form, setForm] = useState(blank);
   const [expandedJobId, setExpandedJobId] = useState(null);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
+  function startForm(draft) {
+    setDraftId(draft?._id || '');
+    setForm(draft ? Object.fromEntries(Object.keys(blank).map(key => [key, draft[key] || blank[key]])) : blank);
+    setShowForm(true);
+    setError('');
+    setNotice('');
+    window.scrollTo({ top: 0 });
+  }
 
-  const postJob = async () => {
-    if (!form.title.trim()) return;
+  async function save(method, body) {
+    if (saving) return;
+    setError('');
+    setNotice('');
     setSaving(true);
     try {
       const res = await fetch('/api/company/jobs', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form)
+        method, credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
       });
       const data = await res.json();
-      if (data.success) {
-        setJobs(j => [data.job, ...j]);
-        setForm({ title: '', location: '', type: 'Full-time', skills: '', description: '', salary: '' });
+      if (!data.success) return setError(data.message || 'Unable to save this change.');
+      if (method === 'DELETE') {
+        setJobs(rows => rows.filter(row => row._id !== body.id));
+        setNotice('Listing removed.');
+      } else {
+        setJobs(rows => [data.job, ...rows.filter(row => row._id !== data.job._id)]);
+        setNotice(body.close ? 'Listing closed.' : body.isDraft ? 'Draft saved.' : 'Job published.');
         setShowForm(false);
+        setDraftId('');
+        setForm(blank);
       }
+    } catch {
+      setError('Could not update this listing. Check your connection and try again.');
     } finally {
       setSaving(false);
     }
-  };
+  }
 
-  const deleteJob = async (id) => {
-    await fetch('/api/company/jobs', {
-      method: 'DELETE',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id })
-    });
-    setJobs(j => j.filter(x => x._id !== id));
-  };
+  function submit(isDraft) {
+    if (form.title.trim()) save(draftId ? 'PUT' : 'POST', { ...form, id: draftId || undefined, isDraft });
+  }
 
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="max-w-[860px] space-y-6"
+      className="hiring-space company-jobs"
     >
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-[28px] font-extrabold tracking-[-0.03em] text-[#0f172a] dark:text-white leading-tight">
             Job <span className="gradient-text">Listings</span>
           </h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Post positions — they appear instantly on the student job board to attract top talent.
+            Drafts stay private. Published jobs accept applications for 15 days.
           </p>
         </div>
         <GradientButton
-          onClick={() => setShowForm(!showForm)}
+          disabled={saving}
+          onClick={() => showForm ? setShowForm(false) : startForm()}
           size="sm"
           className="shadow-md shadow-blue-500/10 gap-1.5 font-bold"
         >
@@ -144,6 +162,8 @@ export default function JobsPage() {
         </GradientButton>
       </div>
 
+      {error && <p role="alert">{error}</p>}
+      {notice && <p role="status" className="hire-notice">{notice}</p>}
       <AnimatePresence initial={false}>
         {showForm && (
           <motion.div
@@ -155,14 +175,14 @@ export default function JobsPage() {
           >
             <Card className="border-2 border-brand bg-[#3b82f6]/[0.01] dark:bg-[#8b5cf6]/[0.01] p-6 space-y-5 shadow-glow mb-6">
               <div className="pb-3 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
-                <h3 className="font-extrabold text-[#0f172a] dark:text-white text-base">New Job Listing</h3>
+                <h3 className="font-extrabold text-[#0f172a] dark:text-white text-base">{draftId ? 'Edit draft' : 'New job listing'}</h3>
                 <span className="text-[11px] font-semibold text-muted-foreground">Post details</span>
               </div>
 
               {/* Quick Fill Templates Selector */}
               <div className="space-y-2 pb-2">
                 <Label className="text-xs font-bold uppercase text-muted-foreground tracking-wider flex items-center gap-1.5">
-                  <Sparkles size={13} className="text-caution" /> ⚡ Quick Fill Professional Templates
+                  <Sparkles size={13} className="text-caution" /> Start from a template
                 </Label>
                 <div className="flex flex-wrap gap-2 pt-1">
                   {JOB_TEMPLATES.map((tmpl) => (
@@ -245,7 +265,7 @@ export default function JobsPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="job-description" className="text-xs font-bold uppercase text-muted-foreground tracking-wider flex items-center gap-1.5">
-                  📝 Job Description
+                  Job Description
                 </Label>
                 <Textarea id="job-description"
                   value={form.description}
@@ -256,19 +276,23 @@ export default function JobsPage() {
                 />
               </div>
 
-              <div className="flex gap-2.5 justify-end pt-3 border-t border-slate-100 dark:border-slate-850">
+              <div className="flex flex-wrap gap-2.5 justify-end pt-3 border-t border-slate-100 dark:border-slate-850">
                 <button
+                  disabled={saving}
                   onClick={() => setShowForm(false)}
                   className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 border-none cursor-pointer font-bold text-xs text-slate-700 dark:text-slate-300 transition-colors"
                 >
                   Cancel
                 </button>
+                <button className="outline-button" disabled={saving || loading || !form.title.trim()} onClick={() => submit(true)}>
+                  Save draft
+                </button>
                 <GradientButton
-                  onClick={postJob}
-                  disabled={saving || !form.title.trim()}
+                  onClick={() => submit(false)}
+                  disabled={saving || loading || !form.title.trim()}
                   className="px-6 h-10 shadow-md shadow-blue-500/10 font-bold"
                 >
-                  {saving ? 'Posting...' : 'Post Job'}
+                  {saving ? 'Saving…' : 'Publish job'}
                 </GradientButton>
               </div>
             </Card>
@@ -281,7 +305,7 @@ export default function JobsPage() {
         <ErrorCard message="We couldn’t load your job listings." onRetry={retry} />
       ) : loading ? (
         <SkeletonCard label="Loading job listings" />
-      ) : jobs.length === 0 ? (
+      ) : jobs.length === 0 && !showForm ? (
         <EmptyState title="No jobs posted yet" description="Post a job or start with a template to share your first opening." />
       ) : (
         <div className="flex flex-col gap-4">
@@ -311,15 +335,13 @@ export default function JobsPage() {
                           <DollarSign size={13} className="opacity-70" /> {j.salary}
                         </span>
                       )}
-                      <span className="flex items-center gap-1">
-                        <Calendar size={13} className="opacity-70" /> Posted {new Date(j.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
-                      </span>
+                      <ListingMeta job={j} />
                     </div>
 
                     {j.skills && !isExpanded && (
                       <div className="flex flex-wrap gap-1 pt-1.5">
                         {j.skills.split(',').map(s => s.trim()).filter(Boolean).map(skill => (
-                          <Pill key={skill} variant="neutral" className="text-[10px] px-2 py-0.5 rounded-md font-semibold">
+                          <Pill key={skill} variant="muted" className="text-[10px] px-2 py-0.5 rounded-md font-semibold">
                             {skill}
                           </Pill>
                         ))}
@@ -352,7 +374,12 @@ export default function JobsPage() {
                   </div>
 
                   <button
-                    onClick={() => deleteJob(j._id)}
+                    disabled={saving || showForm}
+                    onClick={() => {
+                      if (window.confirm('Permanently remove ' + j.title + '? Its applications will disappear from the company workspace.')) {
+                        save('DELETE', { id: j._id });
+                      }
+                    }}
                     className="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-negative dark:bg-red-500/10 dark:hover:bg-red-500/20 dark:text-red-400 border border-red-100 dark:border-red-550/20 transition-all cursor-pointer shrink-0 mt-0.5 hover:scale-[1.03]"
                     aria-label={'Remove job ' + j.title}
                     title="Remove Job"
@@ -361,6 +388,19 @@ export default function JobsPage() {
                   </button>
                 </div>
 
+                <div className="listing-controls">
+                  {j.isDraft ? <button className="outline-button" disabled={saving || showForm} onClick={() => startForm(j)}>
+                    Edit draft
+                  </button> : <>
+                    <span>{j.applicants || 0} {j.applicants === 1 ? 'application' : 'applications'}</span>
+                    {listingState(j) === 'Active' &&
+                      <button className="outline-button" disabled={saving || showForm} onClick={() => {
+                        if (window.confirm('Close ' + j.title + ' to new applications? Existing applications will be kept.')) {
+                          save('PUT', { id: j._id, close: true });
+                        }
+                      }}>Close listing</button>}
+                  </>}
+                </div>
                 <AnimatePresence initial={false}>
                   {isExpanded && <JobDetails job={j} />}
                 </AnimatePresence>

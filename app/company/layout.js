@@ -1,4 +1,5 @@
 'use client';
+import './company.css';
 import { LayoutGrid, Briefcase, Users, Building2 } from 'lucide-react';
 import DashboardShell from '@/components/layout/DashboardShell';
 

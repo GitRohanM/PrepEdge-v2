@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { JobListing, JobApplication, User } from '@/lib/models';
+import { applicationScore } from '@/lib/application-score';
+import { listingState } from '@/lib/hiring';
+import { jsonError, safeJson } from '@/lib/api';
 import { requireAuth } from '@/lib/middleware';
 
 // POST — student applies for a job
@@ -9,8 +12,8 @@ export async function POST(request) {
   if (auth.error) return auth.error;
   await connectDB();
 
-  const { jobId, message } = await request.json();
-  if (!jobId) return NextResponse.json({ success:false, message:'Job ID required' }, { status:400 });
+  const { jobId, message, shareScore } = await safeJson(request) || {};
+  if (typeof jobId !== 'string' || !/^[a-f\d]{24}$/i.test(jobId)) return NextResponse.json({ success:false, message:'Job ID required' }, { status:400 });
 
   const [user, job] = await Promise.all([
     User.findById(auth.userId).lean(),
@@ -18,13 +21,14 @@ export async function POST(request) {
   ]);
 
   if (!job) return NextResponse.json({ success:false, message:'Job not found' }, { status:404 });
-  if (!job.isActive) return NextResponse.json({ success:false, message:'This job is no longer active' }, { status:400 });
+  if (listingState(job) !== 'Active') return NextResponse.json({ success:false, message:'This job is no longer active' }, { status:400 });
 
   // Check already applied
   const existing = await JobApplication.findOne({ job:jobId, student:auth.userId });
   if (existing) return NextResponse.json({ success:false, message:'You have already applied for this job', code:'ALREADY_APPLIED' }, { status:400 });
 
-  await JobApplication.create({
+  const application = await JobApplication.create({
+    mockScore: shareScore === true ? await applicationScore(auth.userId) : null,
     job:      jobId,
     student:  auth.userId,
     name:     user?.name,
@@ -36,7 +40,7 @@ export async function POST(request) {
   // Increment applicant count on job
   await JobListing.findByIdAndUpdate(jobId, { $inc: { applicants: 1 } });
 
-  return NextResponse.json({ success: true, message: 'Application submitted successfully!' });
+  return NextResponse.json({ success: true, application, message: 'Application submitted successfully!' });
 }
 
 // GET — student checks which jobs they have applied for
@@ -46,9 +50,28 @@ export async function GET(request) {
   await connectDB();
 
   const applications = await JobApplication.find({ student: auth.userId })
-    .populate('job', 'title companyName location type salary isActive description skills createdAt')
+    .populate('job', 'title companyName location type salary isActive description skills createdAt publishedAt')
     .sort({ createdAt: -1 })
     .lean();
 
-  return NextResponse.json({ success: true, applications });
+  const mockScore = await applicationScore(auth.userId);
+  return NextResponse.json({ success: true, applications, mockScore });
+}
+
+// Sharing is opt-in per application. A later practice session never changes a shared snapshot.
+export async function PUT(request) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+  const { appId, shareScore } = await safeJson(request) || {};
+  if (typeof appId !== 'string' || !/^[a-f\d]{24}$/i.test(appId) || typeof shareScore !== 'boolean') {
+    return jsonError('Invalid score sharing request');
+  }
+  await connectDB();
+  const mockScore = shareScore ? await applicationScore(auth.userId) : null;
+  if (shareScore && mockScore === null) return jsonError('No scored interviews available.');
+  const saved = await JobApplication.findOneAndUpdate(
+    { _id: appId, student: auth.userId }, { $set: { mockScore } }, { new: true, runValidators: true }
+  );
+  if (!saved) return jsonError('Application not found', 404);
+  return NextResponse.json({ success: true, mockScore: saved.mockScore });
 }

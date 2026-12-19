@@ -40,7 +40,7 @@ function AccountMenu({ user, basePath, roleName, logout, compact = false }) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button className="account-menu" aria-label="Account menu">
-          <ProfileAvatar src={user.profilePhoto} name={name} className="w-9 h-9 text-sm shrink-0" fallbackClassName="bg-violet-700 text-white" />
+          <ProfileAvatar src={user.profilePhoto} name={name} showInitials={basePath === '/company'} className="w-9 h-9 text-sm shrink-0" fallbackClassName="bg-violet-700 text-white" />
           {!compact && <>
             <span className="min-w-0 text-left"><b className="block truncate">{name}</b><small>{roleName}</small></span>
             <ChevronsUpDown className="ml-auto shrink-0" size={16}/>

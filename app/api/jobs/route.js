@@ -1,3 +1,4 @@
+import { jobTypes, listingWindow } from '@/lib/hiring';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { JobListing } from '@/lib/models';
@@ -13,17 +14,15 @@ export async function GET(request) {
     await connectDB();
 
     const url    = new URL(request.url);
-    const page   = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10));
+    const page   = Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1);
     const search = url.searchParams.get('q')?.trim().slice(0, 100) || '';
     const type   = url.searchParams.get('type') || '';
     const skip   = (page - 1) * PAGE_SIZE;
 
-    const filter = { isActive: true };
-
-    // Filter out jobs where the 15-day deadline has passed
-    const fifteenDaysAgo = new Date();
-    fifteenDaysAgo.setDate(fifteenDaysAgo.getDate() - 15);
-    filter.createdAt = { $gte: fifteenDaysAgo };
+    const filter = {
+      isActive: true, isDraft: { $ne: true },
+      $expr: { $gt: [{ $ifNull: ['$publishedAt', '$createdAt'] }, new Date(Date.now() - listingWindow)] },
+    };
 
     if (search) {
       filter.$or = [
@@ -34,15 +33,16 @@ export async function GET(request) {
       ];
     }
 
-    const VALID_TYPES = ['Full-time', 'Part-time', 'Contract', 'Internship', 'Remote'];
-    if (type && VALID_TYPES.includes(type)) filter.type = type;
+    if (type && jobTypes.includes(type)) filter.type = type;
 
     const [jobs, total] = await Promise.all([
-      JobListing.find(filter)
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(PAGE_SIZE)
-        .lean(),
+      JobListing.aggregate([
+        { $match: filter },
+        { $set: { publishedAt: { $ifNull: ['$publishedAt', '$createdAt'] } } },
+        { $sort: { publishedAt: -1, _id: -1 } },
+        { $skip: skip },
+        { $limit: PAGE_SIZE },
+      ]),
       JobListing.countDocuments(filter),
     ]);
 

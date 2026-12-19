@@ -176,7 +176,9 @@ The [CI workflow](.github/workflows/ci.yml) runs lint, coverage tests, and a pro
 
 ## Deployment
 
-After the test and security jobs pass on a push to `main`, the workflow attempts a production deployment to Vercel. It reads `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID` from GitHub Actions secrets.
+The [Vercel Git integration](https://vercel.com/docs/git) deploys `main` to production for the `prepedge-v2` project. Deployment starts on push, independently of GitHub Actions. After tests and security checks pass, the [workflow](.github/workflows/ci.yml) checks Vercel's commit status for the exact pushed SHA using GitHub's built-in read-only token. No Vercel credentials are needed in GitHub Actions.
+
+If verification times out, check that the Vercel project is connected to this repository, tracks `main`, and posts commit statuses. If the project is renamed, update the project slug in the workflow's status filter.
 
 Configure the app's environment variables in the deployment environment. Set both base URLs to your production origin and point Razorpay at `https://your-domain.example/api/razorpay/webhook`. Review [`vercel.json`](vercel.json) before deploying. Its coach and study plan timeout entries omit the `users/` path segment, and its permissions policy disables microphone access.
 

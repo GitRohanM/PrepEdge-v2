@@ -41,6 +41,7 @@ export default function PrivacyPage() {
         <Section title="3. Data Sharing">
           <p>We do not sell your personal data. We share data only with:</p>
           <ul>
+            <li><strong>Hiring companies:</strong> Applying sends the employer your name, email and cover note. You can also share your mock interview average for that application. The company sees the score at the time you share it. You can stop sharing in the Applications tab of the Job Board.</li>
             <li><strong>AI providers (Groq):</strong> Your interview answers are sent to Groq&apos;s LLaMA model for evaluation. Data is not retained by Groq beyond the API call.</li>
             <li><strong>Cloud storage (Cloudinary):</strong> Profile photos only.</li>
             <li><strong>Email providers (Resend):</strong> For transactional emails.</li>
