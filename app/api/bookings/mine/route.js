@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
-import { Booking } from '@/lib/models';
+import { Booking, TimeSlot, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
-import { User } from '@/lib/models';
-import { sendNotification } from '@/lib/api';
+import { formatBooking } from '@/lib/booking-time';
+import { meetingUrl } from '@/lib/interviewer-agenda';
+import { logError } from '@/lib/logger';
+import { safeJson, sendNotification } from '@/lib/api';
 
 export async function GET(request) {
   const auth = await requireAuth(request);
@@ -30,47 +32,94 @@ export async function GET(request) {
   return NextResponse.json({ success: true, bookings });
 }
 
-// Interviewer updates booking status or adds meeting link
+// Only the successful paid -> confirmed transition can create an invitation.
+async function invite(booking, interviewerId) {
+  if (booking.meetingLink || !booking.student || !process.env.GOOGLE_CALENDAR_REFRESH_TOKEN) return;
+  try {
+    const { createBookingCalendarEvent } = await import('@/lib/calendar');
+    const interviewer = await User.findById(interviewerId).select('name email').lean();
+    const event = await createBookingCalendarEvent({
+      title: 'PrepEdge Session: ' + booking.student.name + ' with ' + interviewer.name,
+      description: booking.studentNotes || 'PrepEdge mock interview session',
+      date: booking.date,
+      startTime: booking.startTime,
+      durationMinutes: booking.service?.duration || 60,
+      studentEmail: booking.student.email,
+      interviewerEmail: interviewer.email,
+      studentName: booking.student.name,
+      interviewerName: interviewer.name,
+    });
+    if (event?.meetLink) {
+      const saved = await Booking.updateOne(
+        { _id: booking._id, status: 'confirmed', meetingLink: '' },
+        { $set: { meetingLink: event.meetLink } }
+      );
+      if (saved.modifiedCount) booking.meetingLink = event.meetLink;
+    }
+  } catch (err) {
+    // Interviewers can still supply a link manually when Calendar is unavailable.
+    logError('booking.calendar_event_failed', { message: err.message, bookingId: booking._id });
+  }
+}
+
+const transitions = {
+  confirmed: { from: 'paid', type: 'booking_confirmed', message: 'is confirmed' },
+  cancelled: { from: 'paid', type: 'booking_cancelled', message: 'was declined. Contact support about your payment' },
+  completed: { from: 'confirmed', type: 'session_completed', message: 'was marked as completed' },
+};
+
 export async function PUT(request) {
   const auth = await requireAuth(request, { accountType: 'interviewer', requireActive: true, requireVerified: true });
   if (auth.error) return auth.error;
-  await connectDB();
-  const { id, status, meetingLink, interviewerNotes } = await request.json();
+  const { id, status, meetingLink, interviewerNotes } = await safeJson(request) || {};
+  const transition = typeof status === 'string' && Object.hasOwn(transitions, status) ? transitions[status] : null;
+  if (typeof id !== 'string' || !/^[a-f0-9]{24}$/i.test(id) || (status !== undefined && !transition)) {
+    return NextResponse.json({ success: false, message: 'Invalid booking or status.' }, { status: 400 });
+  }
   const updates = {};
-
-  if (typeof status === 'string' && status) updates.status = status;
-  if (typeof meetingLink === 'string') updates.meetingLink = meetingLink.trim();
+  if (transition) updates.status = status;
+  if (typeof meetingLink === 'string') {
+    if (meetingLink.trim() && !meetingUrl(meetingLink)) {
+      return NextResponse.json({ success: false, message: 'Enter a valid meeting URL.' }, { status: 400 });
+    }
+    updates.meetingLink = meetingLink.trim();
+  }
   if (typeof interviewerNotes === 'string') updates.interviewerNotes = interviewerNotes.trim();
+  if (!Object.keys(updates).length) {
+    return NextResponse.json({ success: false, message: 'No booking changes supplied.' }, { status: 400 });
+  }
 
+  await connectDB();
   const booking = await Booking.findOneAndUpdate(
-    { _id: id, interviewer: auth.userId },
-    updates,
-    { new: true }
+    { _id: id, interviewer: auth.userId, status: transition?.from || { $in: ['paid', 'confirmed'] } },
+    { $set: updates },
+    { new: true, runValidators: true }
   )
     .populate('student', 'name email phone')
     .populate('service', 'type duration price')
     .populate('slot', 'date startTime endTime isBooked');
 
-  if (!booking) return NextResponse.json({ success: false, message: 'Booking not found' }, { status: 404 });
-
-  // Send notification to student if status changed
-  if (status && booking.student) {
-    const statusMessages = {
-      confirmed: 'Your session has been confirmed!',
-      completed: 'Your session has been marked as completed.',
-      cancelled: 'Your session has been cancelled.',
-    };
-    if (statusMessages[status]) {
-      sendNotification(
-        booking.student._id || booking.student,
-        'booking_confirmed',
-        'Booking Update',
-        statusMessages[status],
-        { bookingId: booking._id },
-        '/dashboard/bookings'
-      );
+  if (!booking) {
+    if (!await Booking.exists({ _id: id, interviewer: auth.userId })) {
+      return NextResponse.json({ success: false, message: 'Booking not found' }, { status: 404 });
     }
+    return NextResponse.json({ success: false, message: 'Booking unavailable or already updated. Refresh to see the latest status.' }, { status: 409 });
   }
 
+  if (status === 'cancelled' && booking.slot) {
+    const released = await TimeSlot.updateOne(
+      { _id: booking.slot._id, interviewer: auth.userId, isBooked: true },
+      { $set: { isBooked: false } }
+    );
+    if (released.modifiedCount) booking.slot.isBooked = false;
+  }
+  if (status === 'confirmed') await invite(booking, auth.userId);
+  if (transition && booking.student) {
+    await sendNotification(
+      booking.student._id, transition.type, 'Booking update',
+      'Your session on ' + formatBooking(booking) + ' IST ' + transition.message + '.',
+      { bookingId: booking._id }, '/dashboard/bookings'
+    );
+  }
   return NextResponse.json({ success: true, booking });
 }

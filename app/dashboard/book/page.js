@@ -1,4 +1,5 @@
 'use client';
+import { formatBooking, formatDay, formatTime } from '@/lib/booking-time';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
@@ -124,7 +125,7 @@ export default function BookSessionPage() {
         });
         const bookData = await bookRes.json();
         if (bookData.success) {
-          toast.success('Booking confirmed (Demo Bypass)!');
+          toast.success('Booking requested (demo)');
           setStep('success');
         } else {
           toast.error(`Booking failed: ${bookData.message}`);
@@ -165,7 +166,7 @@ export default function BookSessionPage() {
           });
           const bookData = await bookRes.json();
           if (bookData.success) {
-            toast.success('Booking confirmed!');
+            toast.success('Booking requested. Awaiting interviewer confirmation.');
             setStep('success');
           } else {
             toast.error(`Booking failed: ${bookData.message}`);
@@ -225,9 +226,9 @@ export default function BookSessionPage() {
               </svg>
             </div>
           </div>
-          <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">Booking Confirmed!</h2>
+          <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">Booking requested</h2>
           <p className="text-muted-foreground text-sm leading-relaxed max-w-sm mx-auto font-semibold">
-            Your session with <span className="gradient-text font-bold">{selected?.name}</span> has been booked for <strong className="text-slate-800 dark:text-white font-bold">{pickedSlot?.date} at {pickedSlot?.startTime}</strong>. Check your inbox for the calendar invite.
+            Your session with <span className="gradient-text font-bold">{selected?.name}</span> has been requested for <strong className="text-slate-800 dark:text-white font-bold">{formatBooking(pickedSlot)} IST</strong>. Check My Bookings for confirmation.
           </p>
           <div className="flex gap-3 justify-center pt-2">
             <button
@@ -481,7 +482,7 @@ export default function BookSessionPage() {
               {Object.entries(slotsByDate).map(([date, dateSlots]) => (
                 <div key={date} className="space-y-2">
                   <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide">
-                    {new Date(date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}
+                    {formatDay(date)} · IST
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {dateSlots.map(sl => (
@@ -496,7 +497,7 @@ export default function BookSessionPage() {
                             : "border-slate-150 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-muted-foreground hover:border-slate-250 dark:hover:border-slate-750"
                         )}
                       >
-                        {sl.startTime}
+                        {formatTime(sl.startTime)}
                       </button>
                     ))}
                   </div>
@@ -515,8 +516,8 @@ export default function BookSessionPage() {
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {[
                 ['Service', pickedService.type],
-                ['Date', pickedSlot.date],
-                ['Time', pickedSlot.startTime],
+                ['Date', formatDay(pickedSlot.date)],
+                ['Time', formatTime(pickedSlot.startTime) + ' IST'],
                 ['Duration', `${pickedService.duration} min`],
                 ['Amount', `₹${pickedService.price}`],
                 ['Coach', selected.name]

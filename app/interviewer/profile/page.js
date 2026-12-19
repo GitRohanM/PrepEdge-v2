@@ -1,10 +1,12 @@
 'use client';
+import { formatMonth, startOfSession } from '@/lib/booking-time';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
+import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { CountUp } from '@/components/ui/count-up';
-import { ProgressBar } from '@/components/ui/ProgressBar';
+import { SetupProgress } from '@/components/interviewer/agenda-panels';
+import { setupSteps } from '@/lib/interviewer-agenda';
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
 import { Card } from '@/components/ui/PrepCard';
 import { GradientButton } from '@/components/ui/GradientButton';
 import { Pill } from '@/components/ui/Pill';
@@ -42,6 +44,7 @@ const TABS = [
 ];
 
 export default function InterviewerProfilePage() {
+  const interviewerId = useWorkspaceUser()._id;
   const [user, setUser] = useState(null);
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
@@ -66,7 +69,7 @@ export default function InterviewerProfilePage() {
     Promise.all([
       fetch('/api/users/profile', { credentials: 'include', cache: 'no-store' }).then(r => r.json()),
       fetch('/api/bookings/mine', { credentials: 'include' }).then(r => r.json()),
-      fetch('/api/services', { credentials: 'include' }).then(r => r.json()),
+      fetch(`/api/services?interviewer=${encodeURIComponent(interviewerId)}`, { credentials: 'include' }).then(r => r.json()),
       fetch('/api/slots', { credentials: 'include' }).then(r => r.json()),
     ]).then(([userRes, bookingsRes, servicesRes, slotsRes]) => {
       if (!userRes.success || !userRes.user || !bookingsRes.success || !servicesRes.success || !slotsRes.success) return setLoadFailed(true);
@@ -75,15 +78,10 @@ export default function InterviewerProfilePage() {
         setForm(userRes.user);
       }
       if (bookingsRes.success) setBookings(bookingsRes.bookings || []);
-      if (servicesRes.success) {
-        const myServices = (servicesRes.services || []).filter(
-          s => !s.interviewer || String(s.interviewer?._id || s.interviewer) === String(userRes.user?._id || '')
-        );
-        setServices(myServices);
-      }
+      setServices(servicesRes.services || []);
       if (slotsRes.success) setSlots(slotsRes.slots || []);
     }).catch(() => setLoadFailed(true)).finally(() => setLoading(false));
-  }, [attempt]);
+  }, [attempt, interviewerId]);
 
   const saveProfile = async () => {
     setSaving(true);
@@ -129,17 +127,12 @@ export default function InterviewerProfilePage() {
 
   // Calculate statistics
   const earnings = bookings.filter(b => ['confirmed', 'completed'].includes(b.status)).reduce((sum, b) => sum + (b.amount || 0), 0);
-  const openSlots = slots.filter(s => !s.isBooked).length;
-  const completedSessions = bookings.filter(b => b.status === 'completed').length;
+  const openSlots = slots.filter(s => !s.isBooked && startOfSession(s) > Date.now()).length;
+  const completed = bookings.filter(b => b.status === 'completed');
+  const rated = completed.filter(b => b.rating > 0);
+  const rating = rated.length ? (rated.reduce((sum, b) => sum + b.rating, 0) / rated.length).toFixed(1) + ' ★' : '—';
 
-  const steps = [
-    { done: !!user?.interviewerBio, label: 'Add your bio and expertise', href: '/interviewer/profile' },
-    { done: services.length > 0, label: 'Set up services and pricing', href: '/interviewer/services' },
-    { done: slots.length > 0, label: 'Publish availability slots', href: '/interviewer/slots' },
-    { done: !!user?.isApprovedInterviewer, label: 'Get admin approval', href: null },
-  ];
-  const completedSteps = steps.filter(s => s.done).length;
-  const progress = Math.round((completedSteps / steps.length) * 100);
+  const steps = setupSteps(user, services, slots);
 
   return (
     <motion.div
@@ -220,10 +213,10 @@ export default function InterviewerProfilePage() {
                     <span>{user.yearsOfExperience} experience</span>
                   </div>
                 )}
-                <div className="flex items-center gap-2.5">
+                {formatMonth(user.createdAt) && <div className="flex items-center gap-2.5">
                   <Calendar size={14} className="text-muted-foreground" />
-                  <span>Joined {new Date(user.createdAt || Date.now()).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</span>
-                </div>
+                  <span>Joined {formatMonth(user.createdAt)}</span>
+                </div>}
                 {user.linkedin && (
                   <div className="flex items-center gap-2.5">
                     <Linkedin size={14} className="text-muted-foreground" />
@@ -244,9 +237,6 @@ export default function InterviewerProfilePage() {
                 ) : (
                   <span className="text-xs text-muted-foreground">Specify your expertise in Profile Settings</span>
                 )}
-                <Pill variant="info">Interview Simulation</Pill>
-                <Pill variant="info">Resume Feedback</Pill>
-                <Pill variant="info">System Design</Pill>
               </div>
             </Card>
           </div>
@@ -257,13 +247,13 @@ export default function InterviewerProfilePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
               {[
                 { label: 'Total Bookings', value: bookings.length, color: 'var(--meter-blue)' },
-                { label: 'Rating Score', value: user?.rating ? `${user.rating.toFixed(1)} ★` : '—', color: 'var(--meter-purple)' },
+                { label: 'Rating Score', value: rating, color: 'var(--meter-purple)' },
                 { label: 'Open Slots', value: openSlots, color: 'var(--meter-green)' },
                 { label: 'Active Services', value: services.length, color: 'var(--meter-amber)' }
               ].map(s => (
                 <Card key={s.label} hover>
                   <div className="text-[28px] font-bold" style={{ color: s.color }}>
-                    <CountUp value=<CountUp value={s.value} /> />
+                    <CountUp value={s.value} />
                   </div>
                   <div className="text-[11px] font-semibold uppercase text-muted-foreground tracking-wide mt-1">
                     {s.label}
@@ -272,40 +262,9 @@ export default function InterviewerProfilePage() {
               ))}
             </div>
 
-            {/* Onboarding Checklist */}
-            <Card>
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-base font-bold text-[#0f172a] dark:text-white flex items-center gap-1.5">
-                  <Sparkles size={16} className="text-brand" /> Onboarding Checklist
-                </h3>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-muted-foreground">{completedSteps}/{steps.length} Steps</span>
-                  <div className="w-16"><ProgressBar value={progress} label="Onboarding progress" /></div>
-                </div>
-              </div>
-              
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {steps.map((item, index) => (
-                  <div key={item.label} className={`flex items-center gap-3 p-3 rounded-xl border-[1.5px] ${item.done ? 'bg-blue-50/40 dark:bg-blue-500/5 border-blue-200/50 dark:border-blue-500/10' : 'bg-slate-50 dark:bg-white/5 border-slate-100 dark:border-white/5'}`}>
-                    <div className={`w-[24px] h-[24px] rounded-lg flex items-center justify-center shrink-0 ${item.done ? 'bg-blue-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-muted-foreground'}`}>
-                      {item.done ? (
-                        <svg width="10" height="10" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" /></svg>
-                      ) : (
-                        <span className="text-[10px] font-bold">{index + 1}</span>
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className={`text-[12.5px] truncate font-semibold ${item.done ? 'text-muted-foreground line-through' : 'text-slate-700 dark:text-slate-200'}`}>
-                        {item.label}
-                      </div>
-                    </div>
-                    {!item.done && item.href && (
-                      <Link href={item.href} className="text-xs text-info-strong font-semibold no-underline shrink-0">Go →</Link>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </Card>
+            {steps.every(step => step.done)
+              ? <span className="setup-chip w-fit"><CheckCircle2 size={15} /> Setup complete</span>
+              : <SetupProgress steps={steps} />}
 
             {/* About / Bio block */}
             <Card>
@@ -329,8 +288,8 @@ export default function InterviewerProfilePage() {
               </h3>
               <div className="space-y-3">
                 {[
-                  { label: 'Lifetime Bookings Value', value: `₹${earnings.toLocaleString()}`, color: 'var(--meter-green)' },
-                  { label: 'Completed Interviews', value: `${completedSessions} sessions`, color: 'var(--meter-blue)' },
+                  { label: 'Lifetime Bookings Value', value: `₹${earnings.toLocaleString('en-IN')}`, color: 'var(--meter-green)' },
+                  { label: 'Completed Interviews', value: `${completed.length} ${completed.length === 1 ? 'session' : 'sessions'}`, color: 'var(--meter-blue)' },
                   { label: 'Pending Payout', value: '—', color: 'var(--copy)' }
                 ].map((p) => (
                   <div key={p.label} className="flex items-center justify-between py-2.5 border-b last:border-0 border-slate-100 dark:border-slate-800 font-semibold text-xs text-slate-600 dark:text-muted-foreground">

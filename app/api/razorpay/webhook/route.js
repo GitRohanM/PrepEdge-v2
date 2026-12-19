@@ -4,7 +4,6 @@ import { connectDB } from '@/lib/db';
 import { Booking, Subscription, User, Notification } from '@/lib/models';
 import { cycleDurationDays, PLANS } from '@/lib/plans';
 import { logInfo, logError } from '@/lib/logger';
-import { createBookingCalendarEvent } from '@/lib/calendar';
 
 function verifyWebhookSignature(body, signature, secret) {
   const expected = crypto.createHmac('sha256', secret).update(body).digest('hex');
@@ -106,68 +105,13 @@ export async function POST(request) {
           // Subscription purchase
           await activateSubscriptionFromWebhook(orderId, paymentId);
         } else {
-          // Expert-session booking (legacy / default path)
-          const confirmedBooking = await Booking.findOneAndUpdate(
-            { razorpayOrderId: orderId },
-            {
-              $set: {
-                status: 'confirmed',
-                ...(paymentId ? { razorpayPaymentId: paymentId } : {}),
-              },
-            },
-            { sort: { createdAt: -1 }, new: true }
-          ).populate('student', 'name email').populate('interviewer', 'name email');
-
-          // Create Google Calendar event with Meet link — non-fatal if it fails
-          if (confirmedBooking) {
-            try {
-              const calResult = await createBookingCalendarEvent({
-                title:            `PrepEdge Session: ${confirmedBooking.student?.name} with ${confirmedBooking.interviewer?.name}`,
-                description:      `PrepEdge mock interview session. Student notes: ${confirmedBooking.studentNotes || 'None'}`,
-                date:             confirmedBooking.date,
-                startTime:        confirmedBooking.startTime,
-                durationMinutes:  60,
-                studentEmail:     confirmedBooking.student?.email,
-                interviewerEmail: confirmedBooking.interviewer?.email,
-                studentName:      confirmedBooking.student?.name,
-                interviewerName:  confirmedBooking.interviewer?.name,
-              });
-
-              if (calResult?.meetLink) {
-                await Booking.updateOne(
-                  { _id: confirmedBooking._id },
-                  { $set: { meetingLink: calResult.meetLink } }
-                );
-                logInfo('booking.calendar_event_created', { bookingId: confirmedBooking._id, meetLink: calResult.meetLink });
-              }
-            } catch (calErr) {
-              logError('booking.calendar_event_failed', { message: calErr.message, bookingId: confirmedBooking._id });
-            }
-
-            // Notify both parties
-            try {
-              await Notification.insertMany([
-                {
-                  user:      confirmedBooking.student._id,
-                  type:      'booking_confirmed',
-                  title:     'Session Confirmed!',
-                  message:   `Your session with ${confirmedBooking.interviewer?.name} on ${confirmedBooking.date} at ${confirmedBooking.startTime} is confirmed.`,
-                  actionUrl: '/dashboard/bookings',
-                  data:      { bookingId: confirmedBooking._id },
-                },
-                {
-                  user:      confirmedBooking.interviewer._id,
-                  type:      'booking_confirmed',
-                  title:     'New Session Booked',
-                  message:   `${confirmedBooking.student?.name} has booked a session on ${confirmedBooking.date} at ${confirmedBooking.startTime}.`,
-                  actionUrl: '/interviewer/bookings',
-                  data:      { bookingId: confirmedBooking._id },
-                },
-              ]);
-            } catch (notifErr) {
-              logError('booking.notification_failed', { message: notifErr.message });
-            }
-          }
+          // Payment and interviewer acceptance are separate. Late or repeated
+          // capture events must never confirm or reopen a session.
+          await Booking.findOneAndUpdate(
+            { razorpayOrderId: orderId, status: 'pending_payment' },
+            { $set: { status: 'paid', ...(paymentId ? { razorpayPaymentId: paymentId } : {}) } },
+            { sort: { createdAt: -1 } }
+          );
         }
       }
     }
@@ -185,7 +129,7 @@ export async function POST(request) {
           );
         } else {
           await Booking.findOneAndUpdate(
-            { razorpayOrderId: orderId, status: { $in: ['pending_payment', 'paid'] } },
+            { razorpayOrderId: orderId, status: 'pending_payment' },
             { $set: { status: 'cancelled' } },
             { sort: { createdAt: -1 } }
           );

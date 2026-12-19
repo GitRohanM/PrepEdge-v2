@@ -1,4 +1,5 @@
 'use client';
+import './interviewer.css';
 import { LayoutGrid, Calendar, Clock, Star, User } from 'lucide-react';
 import DashboardShell from '@/components/layout/DashboardShell';
 

@@ -5,12 +5,9 @@ import { ArrowRight, BookOpen, CalendarDays, Crosshair, Mic } from 'lucide-react
 import { Card } from '@/components/ui/PrepCard';
 import { ErrorCard } from '@/components/ui/error-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
-import { PRACTICE_ZONE, nextBooking, todaysTasks } from '@/lib/student-progress';
+import { formatBooking } from '@/lib/booking-time';
+import { nextBooking, todaysTasks } from '@/lib/student-progress';
 import { usePracticeRound } from './interview-request';
-
-const appointment = new Intl.DateTimeFormat('en-US', {
-  weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: PRACTICE_ZONE,
-});
 
 export function FocusNext({ skill, role }) {
   const start = usePracticeRound();
@@ -55,7 +52,7 @@ export function PracticeAgenda({ plan }) {
             <Link href="/dashboard/bookings">Bookings <ArrowRight size={15} /></Link>
           </div>
           <h3>{booking.service?.type || 'Expert session'}{booking.interviewer?.name && ' with ' + booking.interviewer.name}</h3>
-          <p><time dateTime={booking.starts.toISOString()}>{appointment.format(booking.starts)} IST</time>
+          <p><time dateTime={booking.starts.toISOString()}>{formatBooking(booking)} IST</time>
             {booking.service?.duration && ' · ' + booking.service.duration + ' min'}</p>
           {booking.status === 'paid' && <small>Awaiting confirmation</small>}
         </Card>

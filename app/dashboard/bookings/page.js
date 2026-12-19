@@ -1,4 +1,6 @@
 'use client';
+import { meetingUrl } from '@/lib/interviewer-agenda';
+import { formatDay, formatTime } from '@/lib/booking-time';
 import { EmptyState } from '@/components/ui/empty-state';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
@@ -24,7 +26,7 @@ const STATUS_VARIANT = {
 
 const STATUS_LABEL = {
   pending_payment: 'Pending Payment',
-  paid: 'Paid',
+  paid: 'Paid · Awaiting confirmation',
   confirmed: 'Confirmed',
   completed: 'Completed',
   cancelled: 'Cancelled',
@@ -167,16 +169,16 @@ export default function BookingsPage() {
                         </p>
                         <div className="flex items-center gap-4 mt-1.5 text-[12px] text-muted-foreground flex-wrap font-semibold">
                           <span className="flex items-center gap-1">
-                            <Calendar size={12} /> {b.date}
+                            <Calendar size={12} /> {formatDay(b.date || b.slot?.date)}
                           </span>
                           <span className="flex items-center gap-1">
-                            <Clock size={12} /> {b.startTime} · {b.service?.duration || '—'} min
+                            <Clock size={12} /> {formatTime(b.startTime || b.slot?.startTime)} IST · {b.service?.duration || '—'} min
                           </span>
                         </div>
                       </div>
 
                       <div className="flex gap-2 w-full md:w-auto shrink-0 md:justify-end">
-                        {b.meetingLink ? (
+                        {b.status === 'confirmed' && meetingUrl(b.meetingLink) ? (
                           <a
                             href={b.meetingLink}
                             target="_blank"
@@ -234,10 +236,10 @@ export default function BookingsPage() {
                           </p>
                           <div className="flex items-center gap-4 mt-1.5 text-[12px] text-muted-foreground flex-wrap font-semibold">
                             <span className="flex items-center gap-1">
-                              <Calendar size={12} /> {b.date}
+                              <Calendar size={12} /> {formatDay(b.date || b.slot?.date)}
                             </span>
                             <span className="flex items-center gap-1">
-                              <Clock size={12} /> {b.startTime}
+                              <Clock size={12} /> {formatTime(b.startTime || b.slot?.startTime)} IST
                             </span>
                           </div>
                         </div>

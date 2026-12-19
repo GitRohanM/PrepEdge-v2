@@ -1,9 +1,10 @@
 'use client';
+import { dateKey, formatDay, formatTime } from '@/lib/booking-time';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Card } from '@/components/ui/PrepCard';
 import { GradientButton } from '@/components/ui/GradientButton';
 import { Label } from '@/components/ui/label';
@@ -22,15 +23,10 @@ const TIMES = [
 export default function SlotsPage() {
   const { items: slots, setItems: setSlots, loading, failed, retry } = useWorkspaceList('/api/slots', 'slots');
   const [saving, setSaving] = useState(false);
-  const [date, setDate] = useState('');
+  const [date, setDate] = useState(() => dateKey(Date.now() + 86400000));
   const [start, setStart] = useState('10:00');
   const [end, setEnd] = useState('11:00');
 
-  useEffect(() => {
-    const nextDay = new Date();
-    nextDay.setDate(nextDay.getDate() + 1);
-    setDate(nextDay.toISOString().split('T')[0]);
-  }, []);
 
   const addSlot = async () => {
     if (!date || !start || !end) return;
@@ -60,7 +56,7 @@ export default function SlotsPage() {
     setSlots((current) => current.filter((slot) => slot._id !== id));
   };
 
-  const byDate = slots.reduce((acc, slot) => {
+  const byDate = [...slots].sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime)).reduce((acc, slot) => {
     if (!acc[slot.date]) acc[slot.date] = [];
     acc[slot.date].push(slot);
     return acc;
@@ -80,7 +76,7 @@ export default function SlotsPage() {
           Availability <span className="gradient-text">Slots</span> 📅
         </h1>
         <p className="text-muted-foreground text-sm mt-1">
-          Set your available time slots. Students can only book sessions during these active windows.
+          Publish times when students can book you. All times are in IST.
         </p>
       </div>
 
@@ -104,7 +100,7 @@ export default function SlotsPage() {
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                min={new Date(Date.now() + 86400000).toISOString().split('T')[0]}
+                min={dateKey(Date.now() + 86400000)}
                 className="flex h-11 w-full rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm font-semibold text-[#0f172a] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               />
             </div>
@@ -116,10 +112,14 @@ export default function SlotsPage() {
               <select id="start-time"
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 text-sm font-semibold text-[#0f172a] dark:text-slate-200 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 value={start}
-                onChange={(e) => setStart(e.target.value)}
+                onChange={e => {
+                  const next = e.target.value;
+                  setStart(next);
+                  if (end <= next) setEnd(TIMES[TIMES.indexOf(next) + 1]);
+                }}
               >
-                {TIMES.map((time) => (
-                  <option key={time} value={time}>{time}</option>
+                {TIMES.slice(0, -1).map((time) => (
+                  <option key={time} value={time}>{formatTime(time)}</option>
                 ))}
               </select>
             </div>
@@ -134,7 +134,7 @@ export default function SlotsPage() {
                 onChange={(e) => setEnd(e.target.value)}
               >
                 {TIMES.filter((time) => time > start).map((time) => (
-                  <option key={time} value={time}>{time}</option>
+                  <option key={time} value={time}>{formatTime(time)}</option>
                 ))}
               </select>
             </div>
@@ -164,13 +164,13 @@ export default function SlotsPage() {
                   className="rounded-[28px] border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 overflow-hidden shadow-[0_18px_50px_rgba(15,23,42,0.04)]"
                 >
                   {/* Header band */}
-                  <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-gradient-to-r from-slate-50/50 via-white to-blue-50/10 dark:from-slate-900/30 dark:via-slate-950 dark:to-transparent">
+                  <div className="flex flex-wrap gap-2 items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-gradient-to-r from-slate-50/50 via-white to-blue-50/10 dark:from-slate-900/30 dark:via-slate-950 dark:to-transparent">
                     <div>
                       <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1">
                         Availability Day
                       </p>
                       <p className="text-base font-extrabold text-slate-900 dark:text-white leading-none">
-                        {new Date(`${day}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
+                        {formatDay(day)}
                       </p>
                     </div>
                     <Pill variant="info" className="px-3.5 py-1.5 flex items-center gap-1.5 text-[10px] font-extrabold tracking-wider uppercase">
@@ -197,10 +197,10 @@ export default function SlotsPage() {
                               {slot.isBooked ? 'Booked Session' : 'Open For Booking'}
                             </div>
                             <div className="text-2xl font-black leading-none text-slate-900 dark:text-white">
-                              {slot.startTime}
+                              {formatTime(slot.startTime)}
                             </div>
                             <div className="text-sm font-semibold opacity-75 mt-1 text-muted-foreground">
-                              to {slot.endTime}
+                              to {formatTime(slot.endTime)}
                             </div>
                           </div>
 
@@ -212,7 +212,8 @@ export default function SlotsPage() {
                             <button
                               onClick={() => deleteSlot(slot._id)}
                               className="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-negative dark:bg-red-500/10 dark:hover:bg-red-500/20 dark:text-red-400 border border-red-100 dark:border-red-550/20 transition-all cursor-pointer shrink-0 hover:scale-[1.03]"
-                              title="Remove Slot"
+                              aria-label={`Remove slot on ${formatDay(slot.date)} at ${formatTime(slot.startTime)}`}
+                              title="Remove slot"
                             >
                               <Trash2 size={13.5} />
                             </button>
