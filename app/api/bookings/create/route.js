@@ -1,3 +1,4 @@
+import { publicInterviewer } from '@/lib/interviewer-visibility';
 import { formatBooking } from '@/lib/booking-time';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
@@ -23,22 +24,26 @@ export async function POST(request) {
   }
 
   // Verify RazorPay signature
-  const isMock = String(razorpayOrderId).startsWith('order_mock_') && razorpaySignature === 'mock_signature';
+  const isMock = process.env.NODE_ENV === 'development' && !process.env.RAZORPAY_KEY_ID &&
+    !process.env.RAZORPAY_KEY_SECRET && String(razorpayOrderId).startsWith('order_mock_') && razorpaySignature === 'mock_signature';
   if (!isMock) {
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
-    if (keySecret) {
-      const expectedSig = crypto
-        .createHmac('sha256', keySecret)
-        .update(`${razorpayOrderId}|${razorpayPaymentId}`)
-        .digest('hex');
-      if (expectedSig !== razorpaySignature)
-        return NextResponse.json({ success: false, message: 'Payment verification failed' }, { status: 400 });
+    if (!keySecret || !process.env.RAZORPAY_KEY_ID) {
+      return NextResponse.json({ success: false, message: 'Payments are unavailable.' }, { status: 503 });
     }
+    const expectedSig = crypto
+      .createHmac('sha256', keySecret)
+      .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+      .digest('hex');
+    if (expectedSig !== razorpaySignature)
+      return NextResponse.json({ success: false, message: 'Payment verification failed' }, { status: 400 });
   }
 
   // Fetch service for amount
   const service = await InterviewerService.findById(serviceId);
-  if (!service) return NextResponse.json({ success: false, message: 'Service not found' }, { status: 404 });
+  if (!service?.isActive || !(await User.exists({ ...publicInterviewer, _id: service.interviewer }))) {
+    return NextResponse.json({ success: false, message: 'Service not found' }, { status: 404 });
+  }
   if (service.interviewer.toString() !== interviewerId) {
     return NextResponse.json({ success: false, message: 'Interviewer mismatch for selected service' }, { status: 400 });
   }

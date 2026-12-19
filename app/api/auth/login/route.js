@@ -33,7 +33,7 @@ export async function POST(request) {
       return NextResponse.json({ success: false, message: 'Enter a valid email address' }, { status: 400 });
 
     const user = await User.findOne({ email }).select('+password +isVerified');
-    if (!user || !(await user.matchPassword(password))) {
+    if (!user?.password || !(await user.matchPassword(password))) {
       logWarn('auth.login_failed', { ...getRequestMeta(request), email });
       return NextResponse.json({ success: false, message: 'Invalid email or password' }, { status: 401 });
     }

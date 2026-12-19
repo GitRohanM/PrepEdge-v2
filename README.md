@@ -188,7 +188,7 @@ The [Vercel Git integration](https://vercel.com/docs/git) deploys `main` to prod
 
 If verification times out, check that the Vercel project is connected to this repository, tracks `main`, and posts commit statuses. If the project is renamed, update the project slug in the workflow's status filter.
 
-Configure the app's environment variables in the deployment environment. Set both base URLs to your production origin and point Razorpay at `https://your-domain.example/api/razorpay/webhook`. Review [`vercel.json`](vercel.json) before deploying. Its coach and study plan timeout entries omit the `users/` path segment, and its permissions policy disables microphone access.
+Configure the app's environment variables in the deployment environment. Set both base URLs to your production origin and point Razorpay at `https://your-domain.example/api/razorpay/webhook`. Function timeouts live in [vercel.json](vercel.json). [Next.js headers](next.config.js) allow same-origin microphone use and disable API caching. Production bookings require Razorpay credentials. Only development builds without payment keys can simulate checkout.
 
 ## Contributing
 

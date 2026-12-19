@@ -1,3 +1,4 @@
+import { publicInterviewer } from '@/lib/interviewer-visibility';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User, InterviewerService, TimeSlot } from '@/lib/models';
@@ -8,7 +9,7 @@ export async function GET(request) {
   await connectDB();
   const url = new URL(request.url);
   const expertise = url.searchParams.get('expertise');
-  const query = { accountType: 'interviewer', isActive: true };
+  const query = { ...publicInterviewer };
   if (expertise) query.expertise = expertise;
 
   const interviewers = await User.find(query)

@@ -100,7 +100,7 @@ export async function POST(request) {
       verificationToken,
       verificationExpires,
       // Interviewers need admin approval before they can accept bookings
-      isActive: type !== 'interviewer',
+      isActive: true,
     });
 
     try {

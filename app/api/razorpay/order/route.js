@@ -1,10 +1,11 @@
+import { publicInterviewer } from '@/lib/interviewer-visibility';
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/middleware';
 import crypto from 'crypto';
 import { applyRouteRateLimit, safeJson } from '@/lib/api';
 import { parseWithSchema, razorpayOrderSchema } from '@/lib/validation';
 import { connectDB } from '@/lib/db';
-import { InterviewerService, TimeSlot } from '@/lib/models';
+import { InterviewerService, TimeSlot, User } from '@/lib/models';
 import { logError } from '@/lib/logger';
 
 export async function POST(request) {
@@ -34,7 +35,7 @@ export async function POST(request) {
   // which allowed payment tampering.
   await connectDB();
   const service = await InterviewerService.findById(serviceId).lean();
-  if (!service || !service.isActive) {
+  if (!service?.isActive || !await User.exists({ ...publicInterviewer, _id: service.interviewer })) {
     return NextResponse.json(
       { success: false, message: 'Service not found or no longer available' },
       { status: 404 }
@@ -79,6 +80,9 @@ export async function POST(request) {
   const keySecret = process.env.RAZORPAY_KEY_SECRET;
 
   if (!keyId || !keySecret) {
+    if (process.env.NODE_ENV !== 'development' || keyId || keySecret) {
+      return NextResponse.json({ success: false, message: 'Payments are unavailable.' }, { status: 503 });
+    }
     return NextResponse.json({
       success: true,
       order: {

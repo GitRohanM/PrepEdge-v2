@@ -105,7 +105,7 @@ export function NotificationBell({ className }) {
             markAllAsRead();
           }
         }}
-        aria-label="Notifications" aria-expanded={showDropdown} className="relative icon-action"
+        aria-label={unreadCount ? `Notifications, ${unreadCount > 9 ? '9+' : unreadCount} unread` : 'Notifications'} aria-expanded={showDropdown} className="relative icon-action"
       >
         <Bell size={20} />
         {unreadCount > 0 && (

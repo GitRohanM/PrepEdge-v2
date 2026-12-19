@@ -8,7 +8,7 @@ jest.mock('@/components/layout/DashboardShell', () => ({
   useWorkspaceUser: () => ({ _id: 'admin', name: 'Administrator', email: 'admin@example.invalid' }),
 }));
 
-const user = { _id: 'one', name: 'Alex', accountType: 'interviewer', isActive: true, email: 'a@example.invalid', expertise: 'React' };
+const user = { _id: 'one', name: 'Alex', accountType: 'interviewer', isActive: true, isVerified: true, email: 'a@example.invalid', expertise: 'React' };
 const question = { _id: 'q1', text: 'Use a queue?', category: 'Technical', role: 'Developer', difficulty: 'Medium', keyConcepts: ['FIFO'], isActive: true };
 const answer = body => fetch.mockResolvedValueOnce({ json: async () => ({ success: true, ...body }) });
 const results = (key, rows, page = 1, total = rows.length) => answer({
@@ -32,7 +32,7 @@ test('the overview displays actual history, role totals and selectable daily cou
   fireEvent.focus(bar);
   expect(bar).toHaveAttribute('aria-pressed', 'true');
   fireEvent.change(screen.getByLabelText('Chart metric'), { target: { value: 'users' } });
-  expect(screen.getByRole('button', { name: '1 Jan, New users 2' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Thu 1 Jan, New users 2' })).toBeVisible();
   answer({ ...snapshot, series: [{ date: '2026-01-02', users: 0, interviews: 0 }] });
   fireEvent.change(screen.getByLabelText('Activity period'), { target: { value: '30' } });
   expect(await screen.findByText('No activity in this period')).toBeVisible();

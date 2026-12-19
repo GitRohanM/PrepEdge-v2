@@ -1,0 +1,85 @@
+/** @jest-environment node */
+import { existsSync } from 'node:fs';
+import { POST as createBooking } from '@/app/api/bookings/create/route';
+import { POST as verifySubscription } from '@/app/api/subscriptions/verify/route';
+import { POST as order } from '@/app/api/razorpay/order/route';
+import { POST as register } from '@/app/api/auth/register/route';
+import { InterviewerService, User } from '@/lib/models';
+import config from '../next.config';
+import vercel from '../vercel.json';
+
+jest.mock('@/lib/db', () => ({ connectDB: jest.fn() }));
+jest.mock('@/lib/email', () => ({ mailConfigured: () => true, sendVerificationEmail: jest.fn() }));
+jest.mock('@/lib/logger', () => ({ logError: jest.fn(), logInfo: jest.fn() }));
+jest.mock('@/lib/middleware', () => ({ requireAuth: async () => ({ userId: 'student' }) }));
+jest.mock('@/lib/api', () => ({
+  ...jest.requireActual('@/lib/api'),
+  applyRouteRateLimit: jest.fn(),
+}));
+jest.mock('@/lib/models', () => ({
+  InterviewerService: { findById: jest.fn() },
+  User: { exists: jest.fn(), findOne: jest.fn(), create: jest.fn() },
+}));
+
+const request = body => new Request('https://example.invalid/api', {
+  method: 'POST', body: JSON.stringify(body),
+});
+const serviceId = 'a123456789abcdef01234567';
+const booking = {
+  serviceId, interviewerId: 'coach', date: '2030-05-01', startTime: '10:00',
+  razorpayOrderId: 'order_mock_fixture', razorpayPaymentId: 'pay_fixture', razorpaySignature: 'mock_signature',
+};
+
+beforeEach(() => {
+  jest.replaceProperty(process, 'env', { ...process.env, RAZORPAY_KEY_ID: '', RAZORPAY_KEY_SECRET: '' });
+  InterviewerService.findById.mockReturnValue({
+    lean: async () => ({ _id: serviceId, interviewer: 'coach', isActive: true, price: 100 }),
+  });
+});
+afterEach(() => {
+  jest.restoreAllMocks();
+  jest.clearAllMocks();
+});
+
+test('new interviewers can sign in after verification and still need approval', async () => {
+  const result = await register(request({
+    name: 'Test Coach', email: 'coach@example.com', password: 'Example!123', accountType: 'interviewer',
+  }));
+  expect(result.status).toBe(201);
+  expect(User.create).toHaveBeenCalledWith(expect.objectContaining({
+    accountType: 'interviewer', isActive: true, isApprovedInterviewer: false, isVerified: false,
+  }));
+});
+
+test('checkout requires a visible interviewer and configured payment provider', async () => {
+  User.exists.mockResolvedValueOnce(null).mockResolvedValueOnce(true);
+  expect((await order(request({ serviceId }))).status).toBe(404);
+  expect(User.exists).toHaveBeenCalledWith({
+    _id: 'coach', accountType: 'interviewer', isActive: true, isVerified: true, isApprovedInterviewer: true,
+  });
+  expect((await order(request({ serviceId }))).status).toBe(503);
+  expect((await createBooking(request(booking))).status).toBe(503);
+});
+
+test('demo confirmations cannot replace provider verification', async () => {
+  process.env.RAZORPAY_KEY_ID = 'fixture';
+  process.env.RAZORPAY_KEY_SECRET = 'fixture';
+  expect((await createBooking(request(booking))).status).toBe(400);
+  expect(InterviewerService.findById).not.toHaveBeenCalled();
+  expect((await verifySubscription(request({
+    razorpay_order_id: booking.razorpayOrderId,
+    razorpay_payment_id: booking.razorpayPaymentId,
+    razorpay_signature: booking.razorpaySignature,
+  }))).status).toBe(400);
+});
+
+test('deployment functions exist and voice interviews can use the microphone', async () => {
+  for (const path of Object.keys(vercel.functions)) expect(existsSync(path)).toBe(true);
+  const headers = await config.headers();
+  expect(headers.find(rule => rule.source === '/:path*').headers).toContainEqual({
+    key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()',
+  });
+  expect(headers.find(rule => rule.source === '/api/:path*').headers).toContainEqual({
+    key: 'Cache-Control', value: 'private, no-store',
+  });
+});

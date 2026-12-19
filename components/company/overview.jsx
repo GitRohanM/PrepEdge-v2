@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { AlertCircle, ArrowUpRight, Briefcase, CheckCheck, ChevronRight, MessagesSquare, Plus, Star, Users } from 'lucide-react';
 import { CountUp } from '@/components/ui/count-up';
 import { EmptyState } from '@/components/ui/empty-state';
-import { funnelCounts, listingState, milestones, missingProfileFields } from '@/lib/hiring';
+import { funnelCounts, initials, listingState, milestones, missingProfileFields } from '@/lib/hiring';
 import { ListingMeta } from './listing-meta';
 
 export function CompanyHeader({ user, jobs, count }) {
@@ -14,7 +14,7 @@ export function CompanyHeader({ user, jobs, count }) {
     <>
       <header className="company-heading">
         <div className="company-identity">
-          <Link className="company-mark" href="/company/profile" aria-label={`${name} company profile`}>
+          <Link className="company-mark" href="/company/profile" aria-label={`${initials(name)} ${name} company profile`}>
             <ProfileAvatar square src={user.profilePhoto} name={name} alt={name + ' logo'} className="w-full h-full" />
           </Link>
           <div>

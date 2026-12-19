@@ -56,13 +56,14 @@ function Trends({ series }) {
         <div className="adm-plot" role="group" aria-label="Daily activity. Use arrow keys to move between days." onMouseLeave={() => setActive(null)}>
           {series.map((day, i) => {
             const label = dayText(day.date, { day: 'numeric', month: 'short' });
+            const weekday = dayText(day.date, { weekday: 'short' });
             const summary = keys.map(key => seriesNames[key] + ' ' + number(day[key])).join(', ');
-            return <button key={day.date} type="button" aria-label={label + ', ' + summary}
+            return <button key={day.date} type="button" aria-label={(long ? '' : weekday + ' ') + label + ', ' + summary}
               tabIndex={i === (active ?? 0) ? 0 : -1} onKeyDown={e => moveDay(e, i)}
               aria-pressed={active === i} onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)}
               onBlur={() => setActive(null)} onClick={() => setActive(i)}>
               {keys.map(key => <i key={key} data-kind={key} style={{ height: day[key] / (step * 4) * 100 + '%' }} />)}
-              {(!long || i % 7 === 0) && <span aria-hidden="true">{long ? label : dayText(day.date, { weekday: 'short' })}</span>}
+              {(!long || i % 7 === 0) && <span aria-hidden="true">{long ? label : weekday}</span>}
             </button>;
           })}
           {chosen && <div className="adm-tooltip" aria-hidden="true" style={{ left: 'clamp(min(106px, 45%), ' + (active + 0.5) / series.length * 100 + '%, max(55%, 100% - 106px))' }}>

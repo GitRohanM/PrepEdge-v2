@@ -38,7 +38,7 @@ export async function GET(request) {
     let currentUserId = null;
     try {
       const { cookies } = require('next/headers');
-      const token = cookies().get('accessToken')?.value || request.headers.get('authorization');
+      const token = (await cookies()).get('accessToken')?.value || request.headers.get('authorization');
       if (token) {
         const auth = await requireAuth(request);
         if (auth && !auth.error) currentUserId = auth.userId;
