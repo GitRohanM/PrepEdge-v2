@@ -1,3 +1,4 @@
+import { formatBooking } from '@/lib/booking-time';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Booking, TimeSlot, InterviewerService, User } from '@/lib/models';
@@ -100,11 +101,12 @@ export async function POST(request) {
     ]);
     const { sendNewBookingEmail } = await import('@/lib/email');
     const { sendNotification } = await import('@/lib/api');
+    const when = formatBooking(booking) + ' IST';
     const details = {
       student: student?.name || 'Student',
       interviewer: interviewer?.name || 'Interviewer',
       service: service.type,
-      slot: `${date} at ${startTime}`,
+      slot: when,
     };
     // Email to interviewer
     if (interviewer?.email) {
@@ -113,18 +115,18 @@ export async function POST(request) {
     // Notification to interviewer
     sendNotification(
       interviewerId,
-      'booking_confirmed',
-      'New Booking Confirmed!',
-      `${student?.name || 'A student'} booked your ${service.type} session for ${date} at ${startTime}`,
+      'system',
+      'New booking request',
+      `${student?.name || 'A student'} requested your ${service.type} session for ${when}.`,
       { bookingId: booking._id, studentId: auth.userId },
       '/interviewer/bookings'
     );
     // Notification to student
     sendNotification(
       auth.userId,
-      'booking_confirmed',
-      'Booking Confirmed!',
-      `Your ${service.type} session with ${interviewer?.name || 'interviewer'} is confirmed for ${date} at ${startTime}`,
+      'system',
+      'Payment received',
+      `Your ${service.type} session with ${interviewer?.name || 'interviewer'} for ${when} is awaiting confirmation.`,
       { bookingId: booking._id, interviewerId },
       '/dashboard/bookings'
     );

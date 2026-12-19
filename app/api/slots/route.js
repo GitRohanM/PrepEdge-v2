@@ -1,3 +1,4 @@
+import { dateKey, startOfSession } from '@/lib/booking-time';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { TimeSlot } from '@/lib/models';
@@ -10,7 +11,7 @@ export async function GET(request) {
   await connectDB();
   const url = new URL(request.url);
   const requestedInterviewerId = url.searchParams.get('interviewer');
-  const today = new Date().toISOString().split('T')[0];
+  const today = dateKey();
 
   let interviewerId = requestedInterviewerId;
   let includeBooked = false;
@@ -29,7 +30,8 @@ export async function GET(request) {
   };
 
   const slots = await TimeSlot.find(query).sort({ date: 1, startTime: 1 });
-  return NextResponse.json({ success: true, slots });
+  const now = Date.now();
+  return NextResponse.json({ success: true, slots: slots.filter(s => s.isBooked || startOfSession(s) > now) });
 }
 
 export async function POST(request) {

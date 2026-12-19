@@ -1,4 +1,5 @@
 'use client';
+import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
@@ -70,7 +71,8 @@ const SERVICE_TEMPLATES = {
 };
 
 export default function ServicesPage() {
-  const { items: services, setItems: setServices, loading, failed, retry } = useWorkspaceList('/api/services', 'services');
+  const user = useWorkspaceUser();
+  const { items: services, setItems: setServices, loading, failed, retry } = useWorkspaceList(`/api/services?interviewer=${encodeURIComponent(user._id)}`, 'services');
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ type: 'Mock Interview', duration: '60', price: '1499', description: SERVICE_TEMPLATES['Mock Interview'].description });
