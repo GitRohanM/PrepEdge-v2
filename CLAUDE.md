@@ -137,4 +137,4 @@ Jest runs in jsdom by default. Route tests need `/** @jest-environment node */` 
 
 ## Documentation accuracy
 
-`README.md` is current. `docs/ARCHITECTURE.md` and `docs/deployment-guide.md` are partly outdated (token lifetimes, plan limits, seed commands), so prefer the code. `docs/redesign-plan.md` describes a proposed portfolio mode; `PREPEDGE_MODE` and `/portfolio` do not exist yet.
+`README.md` and `docs/setup.md` are current; the README is the overview, and setup, configuration, the API and deployment are in `docs/setup.md`. `docs/ARCHITECTURE.md` and `docs/deployment-guide.md` are partly outdated (token lifetimes, plan limits, seed commands), so prefer the code. `docs/redesign-plan.md` describes a proposed portfolio mode; `PREPEDGE_MODE` and `/portfolio` do not exist yet.
