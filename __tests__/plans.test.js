@@ -5,7 +5,6 @@ const {
   getEffectivePlan,
   getPlanLimits,
   planAllows,
-  planAtLeast,
   priceFor,
   sessionPrice,
   cycleDurationDays,
@@ -85,7 +84,7 @@ describe('getEffectivePlan() — expiry handling', () => {
   });
 });
 
-describe('planAllows() and planAtLeast()', () => {
+describe('planAllows()', () => {
   const future = new Date(Date.now() + 1000 * 60 * 60 * 24);
   const past   = new Date(Date.now() - 1000 * 60 * 60);
 
@@ -110,19 +109,6 @@ describe('planAllows() and planAtLeast()', () => {
   test('Lapsed Pro user is treated as Free', () => {
     const u = { plan: 'pro', planExpiresAt: past };
     expect(planAllows(u, 'studyPlanEnabled')).toBe(false);
-    expect(planAtLeast(u, 'pro')).toBe(false);
-  });
-
-  test('planAtLeast() respects tier ordering', () => {
-    const free  = { plan: 'free' };
-    const pro   = { plan: 'pro',   planExpiresAt: future };
-    const elite = { plan: 'elite', planExpiresAt: future };
-    expect(planAtLeast(free,  'free')).toBe(true);
-    expect(planAtLeast(free,  'pro')).toBe(false);
-    expect(planAtLeast(pro,   'pro')).toBe(true);
-    expect(planAtLeast(pro,   'elite')).toBe(false);
-    expect(planAtLeast(elite, 'pro')).toBe(true);
-    expect(planAtLeast(elite, 'elite')).toBe(true);
   });
 });
 

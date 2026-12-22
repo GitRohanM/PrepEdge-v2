@@ -1,8 +1,7 @@
-.section-block { padding-block: clamp(66px, 7.4vw, 106px); }
 .kicker { display: block; font-weight: 800; color: var(--grape); font-size: 13px; text-transform: uppercase; letter-spacing: .12em; margin-bottom: 13px; }
-.section-block h2, .public-title { font-size: clamp(36px, 4vw, 58px); letter-spacing: -.052em; }
-.section-block em, .public-title em { color: var(--grape); font-style: normal; }
-.section-block p, .question-list p, .public-lead { color: var(--copy); line-height: 1.65; }
+.public-title { font-size: clamp(36px, 4vw, 58px); letter-spacing: -.052em; }
+.public-title em { color: var(--grape); font-style: normal; }
+.question-list p, .public-lead { color: var(--copy); line-height: 1.65; }
 .sticker { display: inline-grid; place-items: center; width: 54px; height: 54px; border-radius: 6px; background: var(--lavender); color: var(--grape); }
 .faq-layout { display: grid; grid-template-columns: 4fr 5fr; align-items: start; gap: 8%; }
 .faq-layout h2 { margin-bottom: 16px; }

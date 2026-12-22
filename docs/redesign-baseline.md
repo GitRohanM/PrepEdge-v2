@@ -32,7 +32,7 @@ Development skips database-backed rate limiting. To repeat the route check, use 
 
 The checkout contained 36 pages and 55 API route files. The full interview uses MongoDB for sessions and usage. [Evaluation](../services/langchain.js#L258) can invoke Groq before its fallback. Source review also identified transcription, OAuth, mail, Cloudinary, payments, Calendar and Meet, notification polling and the database health check. The [integration inventory](redesign-plan.md#before-using-any-external-service) links to these paths. No live provider, payment, account or database was used.
 
-For the portfolio, use a self-drawn waveform and annotated answer card with a text-only fallback. The [artwork notes](illustrations.md) describe how the WebPs were generated. Reuse, adaptation, public display and attribution terms remain unverified. No editable 3D model was found. The installed Bricolage Grotesque and DM Sans packages include the SIL Open Font License 1.1. Retain those license files.
+For the portfolio, use a self-drawn waveform and annotated answer card with a text-only fallback. The generated WebPs and their prompts were removed on 22 December 2026 and remain in the Git history. Reuse, adaptation, public display and attribution terms remain unverified. No editable 3D model was found. The installed Bricolage Grotesque and DM Sans packages include the SIL Open Font License 1.1. Retain those license files.
 
 ## Verification record
 
