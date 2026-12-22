@@ -43,7 +43,7 @@ export default function PrivacyPage() {
           <ul>
             <li><strong>Hiring companies:</strong> Applying sends the employer your name, email and cover note. You can also share your mock interview average for that application. The company sees the score at the time you share it. You can stop sharing in the Applications tab of the Job Board.</li>
             <li><strong>AI provider (Groq):</strong> Your interview answers, voice recordings, resume text and coach messages are sent to Groq to be read or turned into text. PrepEdge does not store your voice recordings.</li>
-            <li><strong>Your browser&apos;s speech service:</strong> If you turn on &ldquo;Show my words while I speak&rdquo;, some browsers send the sound to their own speech service, such as Google&apos;s in Chrome. You can turn it off before you record.</li>
+            <li><strong>Live speech services (Deepgram, or your browser&apos;s own):</strong> While &ldquo;Show my words while I speak&rdquo; is on, the sound of your answer goes to Deepgram to be turned into text. We ask Deepgram not to use it for training. If Deepgram can&apos;t be reached, your browser&apos;s own speech service may be used instead, such as Google&apos;s in Chrome. You can turn this off before you record.</li>
             <li><strong>Cloud storage (Cloudinary):</strong> Profile photos only.</li>
             <li><strong>Email providers (Resend):</strong> For transactional emails.</li>
             <li><strong>Payment processor (Razorpay):</strong> For payment processing only.</li>

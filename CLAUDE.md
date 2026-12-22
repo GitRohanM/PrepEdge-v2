@@ -113,7 +113,7 @@ Amounts are always derived on the server. Subscriptions create a `pending` row w
 
 ### AI
 
-All chat-model calls live in `services/langchain.js` (Groq through LangChain, model set by `GROQ_MODEL`). Transcription calls Groq Whisper directly in `app/api/interviews/transcribe/route.js`. Most functions in `services/langchain.js` catch errors and return rule-based fallback content, so a successful response does not prove the model ran; look for `langchain.*_failed` logs, `_fallback`, or `modelUsed`. Text interpolated into a `ChatPromptTemplate` string is parsed for `{}` placeholders, so pass user or model text as input variables.
+All chat-model calls live in `services/langchain.js` (Groq through LangChain, model set by `GROQ_MODEL`). Transcription calls Groq Whisper directly in `app/api/interviews/transcribe/route.js`. Live words (`components/practice/live-words.js`) are only a preview: the browser streams the recorder's pieces to Deepgram with a 30-second pass from `/api/interviews/live-token`, then falls back to the browser's own speech service, then says that there are none. Most functions in `services/langchain.js` catch errors and return rule-based fallback content, so a successful response does not prove the model ran; look for `langchain.*_failed` logs, `_fallback`, or `modelUsed`. Text interpolated into a `ChatPromptTemplate` string is parsed for `{}` placeholders, so pass user or model text as input variables.
 
 ### Dates and shared rules
 
