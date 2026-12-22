@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
-import { Booking, Subscription, User } from '@/lib/models';
+import { Subscription } from '@/lib/models';
 import { signatureMatches } from '@/lib/razorpay';
 import { activateSubscription } from '@/lib/subscriptions';
 import { settleBookingPayment } from '@/lib/booking-payments';
+import { settleRefund } from '@/lib/refunds';
 import { logError, logWarn } from '@/lib/logger';
 
 // Our own records decide what an order was for. Notes in the event are not trusted.
@@ -59,26 +60,7 @@ export async function POST(request) {
     }
 
     if (event === 'refund.processed') {
-      const payment = payload?.payload?.payment?.entity;
-      if (payment?.id) {
-        // The order ID also finds a refund for a payment we never finished recording.
-        const match = { $or: [
-          { razorpayPaymentId: payment.id },
-          ...(payment.order_id ? [{ razorpayOrderId: payment.order_id }] : []),
-        ] };
-        const sub = await Subscription.findOne(match).lean();
-        if (!sub) {
-          await Booking.updateOne(match, { $set: { status: 'refunded' } });
-        } else if (sub.status !== 'refunded') {
-          if (sub.status === 'active') {
-            await User.updateOne(
-              { _id: sub.user, plan: sub.plan },
-              { $set: { plan: 'free', planStatus: 'expired', planExpiresAt: new Date() } }
-            );
-          }
-          await Subscription.updateOne({ _id: sub._id }, { $set: { status: 'refunded' } });
-        }
-      }
+      await settleRefund({ payment: payload?.payload?.payment?.entity, refund: payload?.payload?.refund?.entity });
     }
   } catch (err) {
     logError('razorpay.webhook_handler_failed', { event, message: err.message });
