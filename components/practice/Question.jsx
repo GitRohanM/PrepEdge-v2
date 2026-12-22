@@ -27,8 +27,11 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, o
   const { phase, sessionId, questions, index, config, skill, error, retrying } = round;
   const question = questions[index];
   const draft = retrying ? retryDraft(index) : index;
-  const advice = retrying && (question.retry || question).evaluation.improvements;
-  const [text, setText] = useState(() => readDraft(sessionId, draft));
+  const previous = retrying && (question.retry || question);
+  const advice = previous && previous.evaluation.improvements;
+  const [text, setText] = useState(() => readDraft(sessionId, draft)
+    // When the AI was unavailable, the same answer can be sent again without retyping it.
+    || (previous && isEstimate(previous.evaluation) ? previous.answer : ''));
   const [hint, setHint] = useState(false);
   const [ending, setEnding] = useState(false);
   const [elapsed, setElapsed] = useState(0);

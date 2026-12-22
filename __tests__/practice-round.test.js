@@ -167,6 +167,8 @@ describe('trying a question again', () => {
     await answerTwice({ ...better, modelUsed: 'rule-based-fallback' });
     expect(screen.getByRole('heading', { name: 'Two answers, side by side.' })).toBeVisible();
     expect(screen.queryByRole('list', { name: 'Change in each skill' })).not.toBeInTheDocument();
+    press('Try again'); // the AI was down, so the answer can be sent again as it is
+    expect(screen.getByLabelText('Your new answer')).toHaveValue('My second answer.');
   });
 
   test('a second try survives a refresh', async () => {

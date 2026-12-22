@@ -84,9 +84,9 @@
 .practice-feedback summary { padding: 12px 0; font-weight: 700; cursor: pointer; }
 
 /* Results */
-.practice-results { min-height: 100dvh; }
-.practice-results > header { display: flex; align-items: center; justify-content: space-between; padding: 14px 40px; background: var(--room); color: #fff; font-weight: 600; --focus-color: var(--voice); }
-.practice-outcome { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 48px 6%; padding: 56px 40px 72px; background: var(--room); color: #fff; --focus-color: var(--voice); }
+.practice-results { --edge: max(40px, (100% - 1360px) / 2); min-height: 100dvh; } /* lines up with .wrap */
+.practice-results > header { display: flex; align-items: center; justify-content: space-between; padding: 14px var(--edge); background: var(--room); color: #fff; font-weight: 600; --focus-color: var(--voice); }
+.practice-outcome { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 48px 6%; padding: 56px var(--edge) 72px; background: var(--room); color: #fff; --focus-color: var(--voice); }
 .practice-outcome h1 { font-size: clamp(40px, 5.2vw, 80px); line-height: 1; text-wrap: balance; }
 .practice-outcome p { max-width: 40ch; margin-top: 20px; font-size: 19px; line-height: 1.45; }
 .practice-outcome .practice-estimate { font-size: 16px; }

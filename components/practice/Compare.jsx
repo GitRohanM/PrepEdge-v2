@@ -43,7 +43,7 @@ export function Compare({ round, onRetry, onNext, onFinish, onBack }) {
             <p>{question.text}</p>
             <p className="practice-estimate">{fair
               ? 'Your first answer still counts for this round. This try is for practice.'
-              : 'AI scoring was unavailable for at least one answer, so these scores can’t be compared fairly.'}</p>
+              : 'AI scoring was unavailable for at least one answer, so these scores can’t be compared fairly. Press Try again to send your answer for scoring once more.'}</p>
             <div>
               <button type="button" className="ink-button light-button" disabled={finishing} onClick={onward}>{finishing ? 'Preparing your results…' : label} <ArrowRight size={18} aria-hidden="true" /></button>
               <button type="button" className="ink-button practice-plain" disabled={finishing} onClick={onRetry}>Try again</button>
