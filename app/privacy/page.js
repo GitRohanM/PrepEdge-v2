@@ -58,11 +58,11 @@ export default function PrivacyPage() {
         </Section>
 
         <Section title="6. Your Rights">
-          <p>You may request to view, correct, or delete your account data at any time by contacting us at <a href="mailto:privacy@prepedge.com">privacy@prepedge.com</a>.</p>
+          <p>You may request to view, correct, or delete your account data at any time by contacting us at <a href="mailto:prepedge.app@gmail.com">prepedge.app@gmail.com</a>.</p>
         </Section>
 
         <Section title="7. Contact">
-          <p>For privacy-related questions, contact us at <a href="/contact">our contact page</a> or <a href="mailto:privacy@prepedge.com">privacy@prepedge.com</a>.</p>
+          <p>For privacy-related questions, contact us at <a href="/contact">our contact page</a> or <a href="mailto:prepedge.app@gmail.com">prepedge.app@gmail.com</a>.</p>
         </Section>
       </main>
       <Footer />
