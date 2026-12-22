@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 const STATUS_VARIANT = {
   pending_payment: 'warning',
   paid: 'info',
+  refund_due: 'warning',
   confirmed: 'success',
   completed: 'muted',
   cancelled: 'danger',
@@ -27,6 +28,7 @@ const STATUS_VARIANT = {
 const STATUS_LABEL = {
   pending_payment: 'Pending Payment',
   paid: 'Paid · Awaiting confirmation',
+  refund_due: 'Slot unavailable · Refund due',
   confirmed: 'Confirmed',
   completed: 'Completed',
   cancelled: 'Cancelled',
@@ -98,8 +100,8 @@ export default function BookingsPage() {
   if (loading) return <SkeletonCard label="Loading bookings" />;
 
   // Split bookings dynamically into Upcoming vs Past
-  const upcoming = bookings.filter(b => b.status === 'paid' || b.status === 'confirmed' || b.status === 'pending_payment');
-  const past = bookings.filter(b => b.status === 'completed' || b.status === 'cancelled' || b.status === 'refunded');
+  const upcoming = bookings.filter(b => b.status === 'paid' || b.status === 'confirmed');
+  const past = bookings.filter(b => b.status === 'completed' || b.status === 'cancelled' || b.status === 'refund_due' || b.status === 'refunded');
 
   return (
     <motion.div

@@ -18,19 +18,20 @@ export async function GET(request) {
   });
 }
 import { planAllows, getEffectivePlan } from '@/lib/plans';
-import { checkUsage, incrementUsage } from '@/lib/usage';
+import { consumeUsage, releaseUsage } from '@/lib/usage';
 import { upgradeRequired } from '@/lib/upgrade-required';
+import { logError } from '@/lib/logger';
 
 export async function POST(request) {
+  const auth = await requireAuth(request, { requireActive: true, requireVerified: true });
+  if (auth.error) return auth.error;
   const rateLimitResponse = await applyRouteRateLimit(request, 'ai:coach', {
+    subject: auth.userId,
     limit: Number(process.env.AI_RATE_LIMIT_PER_HOUR || 30),
     windowMs: 60 * 60 * 1000,
     message: 'AI coach limit reached for this hour.',
   });
   if (rateLimitResponse) return rateLimitResponse;
-
-  const auth = await requireAuth(request, { requireActive: true, requireVerified: true });
-  if (auth.error) return auth.error;
 
   const body = await safeJson(request);
   if (!body) return NextResponse.json({ success: false, message: 'Invalid request body' }, { status: 400 });
@@ -54,7 +55,7 @@ export async function POST(request) {
   // Plan gate: Free = 10 messages/day, no persistent memory.
   // Pro/Elite = unlimited messages + persistent memory across sessions.
   const memoryEnabled = planAllows(user || {}, 'coachMemoryEnabled');
-  const usage         = checkUsage(user || {}, 'coachMessages');
+  const usage         = await consumeUsage(user, 'coachMessages');
   if (!usage.allowed) {
     return upgradeRequired({
       feature:      'coach_messages',
@@ -66,18 +67,23 @@ export async function POST(request) {
 
   // For Free users, route through coach memory but immediately clear it
   // afterwards so we don't persist across days.
-  const reply = await coachResponse(message, auth.userId, {
-    name:       user?.name,
-    role:       user?.role,
-    experience: user?.experience,
-  });
+  let reply;
+  try {
+    reply = await coachResponse(message, auth.userId, {
+      name:       user?.name,
+      role:       user?.role,
+      experience: user?.experience,
+    });
+  } catch (err) {
+    await releaseUsage(auth.userId, 'coachMessages').catch(() => {});
+    logError('coach.reply_failed', { message: err.message, userId: auth.userId });
+    return NextResponse.json({ success: false, message: 'The coach could not reply. Please try again.' }, { status: 500 });
+  }
 
   if (!memoryEnabled) {
     // Free tier: each message stands alone.
     try { await clearCoachMemory(auth.userId); } catch { /* best-effort */ }
   }
-
-  await incrementUsage(auth.userId, 'coachMessages');
 
   return NextResponse.json({ success: true, reply, memoryEnabled });
 }

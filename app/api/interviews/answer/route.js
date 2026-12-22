@@ -9,15 +9,15 @@ import { logError } from '@/lib/logger';
 const MAX_ANSWER_LEN = 5000;
 
 export async function POST(request) {
+  const auth = await requireAuth(request, { requireActive: true, requireVerified: true });
+  if (auth.error) return auth.error;
   const rateLimitResponse = await applyRouteRateLimit(request, 'interviews:answer', {
+    subject: auth.userId,
     limit: Number(process.env.AI_RATE_LIMIT_PER_HOUR || 30),
     windowMs: 60 * 60 * 1000,
     message: 'AI answer evaluation limit reached for this hour.',
   });
   if (rateLimitResponse) return rateLimitResponse;
-
-  const auth = await requireAuth(request, { requireActive: true, requireVerified: true });
-  if (auth.error) return auth.error;
 
   try {
     await connectDB();

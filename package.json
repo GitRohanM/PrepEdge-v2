@@ -64,6 +64,7 @@
     "eslint-config-next": "^16.5.3",
     "jest": "30.5.2",
     "jest-environment-jsdom": "^30.2.0",
+    "mongodb-memory-server-core": "^12.1.0",
     "postcss": "^8.5.13",
     "tailwindcss": "^3.4.19"
   },
@@ -73,6 +74,7 @@
     },
     "glob": "14.0.6",
     "minimatch": "11.0.15",
-    "nodemailer": "$nodemailer"
+    "nodemailer": "$nodemailer",
+    "parse5": "^8.1.1"
   }
 }

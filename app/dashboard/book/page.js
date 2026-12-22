@@ -94,44 +94,42 @@ export default function BookSessionPage() {
         body: JSON.stringify({
           serviceId: pickedService._id,
           slotId: pickedSlot._id,
-          notes: {
-            service: pickedService.type,
-            interviewer: selected.name,
-            student: user?.name || 'Student',
-            studentEmail: user?.email || '',
-            slot: `${pickedSlot.date} ${pickedSlot.startTime}`,
-          },
+          studentNotes: notes,
         })
       });
       const orderData = await orderRes.json();
       if (!orderData.success) throw new Error(orderData.message || 'Unable to start payment');
-      
-      if (orderData.isMock) {
-        const bookRes = await fetch('/api/bookings/create', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            serviceId: pickedService._id,
-            slotId: pickedSlot._id,
-            interviewerId: selected._id,
-            date: pickedSlot.date,
-            startTime: pickedSlot.startTime,
-            razorpayOrderId: orderData.order.id,
-            razorpayPaymentId: `pay_mock_${Date.now()}`,
-            razorpaySignature: 'mock_signature',
-            studentNotes: notes
-          })
-        });
-        const bookData = await bookRes.json();
-        if (bookData.success) {
-          toast.success('Booking requested (demo)');
-          setStep('success');
-        } else {
-          toast.error(`Booking failed: ${bookData.message}`);
+
+      // The server already saved the session details with the order.
+      const confirmBooking = async (payment, message) => {
+        try {
+          const bookRes = await fetch('/api/bookings/create', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payment)
+          });
+          const bookData = await bookRes.json();
+          if (bookData.success) {
+            toast.success(message);
+            setStep('success');
+            return;
+          }
+          toast.error(bookData.message || 'Booking failed');
+          openInterviewer(selected);
+        } catch {
+          toast('We could not reach PrepEdge to confirm your booking. Check My Bookings in a few minutes before paying again.', { duration: 10000 });
+        } finally {
           setPaying(false);
-          if (selected?._id) openInterviewer(selected);
         }
+      };
+
+      if (orderData.isMock) {
+        await confirmBooking({
+          razorpayOrderId: orderData.order.id,
+          razorpayPaymentId: `pay_mock_${Date.now()}`,
+          razorpaySignature: 'mock_signature',
+        }, 'Booking requested (demo)');
         return;
       }
 
@@ -144,36 +142,15 @@ export default function BookSessionPage() {
         description: `${pickedService.type} with ${selected.name}`,
         order_id: orderData.order.id,
         prefill: { name: user?.name || '', email: user?.email || '', contact: user?.phone || '' },
-        notes: orderData.order.notes || {},
         readonly: { email: true, contact: true, name: false },
         theme: { color: '#3b82f6' },
-        handler: async (response) => {
-          const bookRes = await fetch('/api/bookings/create', {
-            method: 'POST',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              serviceId: pickedService._id,
-              slotId: pickedSlot._id,
-              interviewerId: selected._id,
-              date: pickedSlot.date,
-              startTime: pickedSlot.startTime,
-              razorpayOrderId: response.razorpay_order_id,
-              razorpayPaymentId: response.razorpay_payment_id,
-              razorpaySignature: response.razorpay_signature,
-              studentNotes: notes
-            })
-          });
-          const bookData = await bookRes.json();
-          if (bookData.success) {
-            toast.success('Booking requested. Awaiting interviewer confirmation.');
-            setStep('success');
-          } else {
-            toast.error(`Booking failed: ${bookData.message}`);
-            setPaying(false);
-            if (selected?._id) openInterviewer(selected);
-          }
-        },
+        // Checkout closes when the slot reservation ends.
+        timeout: orderData.holdSeconds,
+        handler: (response) => confirmBooking({
+          razorpayOrderId: response.razorpay_order_id,
+          razorpayPaymentId: response.razorpay_payment_id,
+          razorpaySignature: response.razorpay_signature,
+        }, 'Booking requested. Awaiting interviewer confirmation.'),
         modal: { ondismiss: () => setPaying(false) },
         config: { display: { blocks: { primary: { name: 'Choose payment method', instruments: [{ method: 'upi' }, { method: 'card' }, { method: 'netbanking' }, { method: 'wallet' }] } }, sequence: ['block.primary'], preferences: { show_default_blocks: false } } },
       };
@@ -532,6 +509,7 @@ export default function BookSessionPage() {
             <div className="space-y-1.5">
               <label htmlFor="message-to-interviewer" className="text-xs font-bold uppercase text-muted-foreground tracking-wider block">Message to interviewer (optional)</label>
               <Textarea id="message-to-interviewer"
+                maxLength={1000}
                 value={notes}
                 onChange={e => setNotes(e.target.value)}
                 placeholder="What would you like to focus on during this session?"

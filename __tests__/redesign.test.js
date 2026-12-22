@@ -5,6 +5,7 @@ import BookSessionPage from '@/app/dashboard/book/page';
 import FileUpload from '@/components/ui/file-upload';
 import { GradientButton } from '@/components/ui/GradientButton';
 import { dashboardPath } from '@/lib/dashboard-path';
+import { Toaster } from 'react-hot-toast';
 
 jest.mock('next-auth/react', () => ({ signIn: jest.fn() }));
 
@@ -62,6 +63,36 @@ test('a missing interviewer list shows a retry action instead of crashing', asyn
   render(<BookSessionPage />);
   expect(await screen.findByRole('alert')).toHaveTextContent(/load the interviewer list/);
   await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible());
+});
+
+test('checkout sends only the chosen session and payment, and explains a lost connection', async () => {
+  const reply = data => ({ json: async () => ({ success: true, ...data }) });
+  const coach = {
+    _id: 'coach', name: 'Meera', expertise: 'System Design', openSlotCount: 1, minPrice: 500,
+    services: [{ _id: 'service', type: 'Mock interview', duration: 60, price: 500 }],
+  };
+  const posts = [];
+  fetch.mockImplementation(async (url, options) => {
+    if (options?.method === 'POST') posts.push([url, JSON.parse(options.body)]);
+    if (url === '/api/users/me') return reply({ user: { name: 'Asha' } });
+    if (url === '/api/interviewers') return reply({ interviewers: [coach] });
+    if (url.startsWith('/api/slots')) return reply({ slots: [{ _id: 'slot', date: '2035-05-01', startTime: '10:00', endTime: '11:00' }] });
+    if (url === '/api/razorpay/order') return reply({ isMock: true, order: { id: 'order_mock_1' } });
+    throw new Error('offline');
+  });
+  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+  render(<><BookSessionPage /><Toaster /></>);
+  fireEvent.click(await screen.findByText('Meera'));
+  fireEvent.click(await screen.findByText('Mock interview'));
+  fireEvent.click(await screen.findByText(/10:00 AM/));
+  fireEvent.click(await screen.findByRole('button', { name: /Pay ₹500/ }));
+  expect(await screen.findByText(/Check My Bookings in a few minutes before paying again/)).toBeInTheDocument();
+  expect(posts).toEqual([
+    ['/api/razorpay/order', { serviceId: 'service', slotId: 'slot', studentNotes: '' }],
+    ['/api/bookings/create', {
+      razorpayOrderId: 'order_mock_1', razorpayPaymentId: expect.any(String), razorpaySignature: 'mock_signature',
+    }],
+  ]);
 });
 
 test.each([

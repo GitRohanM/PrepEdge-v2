@@ -2,6 +2,7 @@ import { publicInterviewer } from '@/lib/interviewer-visibility';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User, InterviewerService, TimeSlot } from '@/lib/models';
+import { openSlotFilter } from '@/lib/booking-payments';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +22,7 @@ export async function GET(request) {
 
   const [services, openSlots] = await Promise.all([
     InterviewerService.find({ interviewer: { $in: interviewerIds }, isActive: true }).lean(),
-    TimeSlot.find({ interviewer: { $in: interviewerIds }, isBooked: false, date: { $gte: today } }).select('interviewer').lean(),
+    TimeSlot.find({ interviewer: { $in: interviewerIds }, ...openSlotFilter(), date: { $gte: today } }).select('interviewer').lean(),
   ]);
 
   const servicesByInterviewer = services.reduce((acc, service) => {

@@ -4,7 +4,9 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { TimeSlot, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
-import { safeJson } from '@/lib/api';
+import { getAuthUser } from '@/lib/auth';
+import { openSlotFilter } from '@/lib/booking-payments';
+import { jsonError, safeJson } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,10 +32,11 @@ export async function GET(request) {
   const query = {
     interviewer: interviewerId,
     date: { $gte: today },
-    ...(includeBooked ? {} : { isBooked: false }),
+    // Students still see a slot they are holding, so they can return to checkout.
+    ...(includeBooked ? {} : openSlotFilter((await getAuthUser())?.id)),
   };
 
-  const slots = await TimeSlot.find(query).sort({ date: 1, startTime: 1 });
+  const slots = await TimeSlot.find(query).select('-heldBy -bookedBy').sort({ date: 1, startTime: 1 });
   const now = Date.now();
   return NextResponse.json({ success: true, slots: slots.filter(s => s.isBooked || startOfSession(s) > now) });
 }
@@ -85,6 +88,7 @@ export async function DELETE(request) {
   await connectDB();
   const body = await safeJson(request);
   const id = body?.id;
-  await TimeSlot.findOneAndDelete({ _id: id, interviewer: auth.userId, isBooked: false });
+  const removed = await TimeSlot.findOneAndDelete({ _id: id, interviewer: auth.userId, ...openSlotFilter() });
+  if (!removed) return jsonError('This slot is booked or a student is paying for it.', 409);
   return NextResponse.json({ success: true });
 }

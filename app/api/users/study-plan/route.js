@@ -8,15 +8,15 @@ import { planAllows, getEffectivePlan } from '@/lib/plans';
 import { upgradeRequired } from '@/lib/upgrade-required';
 
 export async function GET(request) {
+  const auth = await requireAuth(request, { requireActive: true, requireVerified: true });
+  if (auth.error) return auth.error;
   const rateLimitResponse = await applyRouteRateLimit(request, 'ai:study-plan', {
+    subject: auth.userId,
     limit: Number(process.env.AI_RATE_LIMIT_PER_HOUR || 30),
     windowMs: 60 * 60 * 1000,
     message: 'Study plan generation limit reached for this hour.',
   });
   if (rateLimitResponse) return rateLimitResponse;
-
-  const auth = await requireAuth(request, { requireActive: true, requireVerified: true });
-  if (auth.error) return auth.error;
   await connectDB();
 
   const user = await User.findById(auth.userId).lean();

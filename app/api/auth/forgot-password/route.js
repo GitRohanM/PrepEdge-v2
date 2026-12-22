@@ -10,16 +10,16 @@ export async function POST(request) {
   if (!mailConfigured()) {
     return NextResponse.json({ success: false, message: 'Email delivery is temporarily unavailable. Please try again later.' }, { status: 503 });
   }
-  const rateLimitResponse = await applyRouteRateLimit(request, 'auth:forgot-password', {
-    limit: 3, windowMs: 60 * 60 * 1000,
-    message: 'Too many reset requests. Try again in an hour.',
-  });
-  if (rateLimitResponse) return rateLimitResponse;
-
   try {
     const body  = await safeJson(request);
     const email = normalizeEmail(body?.email);
     if (!email) return NextResponse.json({ success: false, message: 'Email is required' }, { status: 400 });
+
+    const rateLimitResponse = await applyRouteRateLimit(request, 'auth:forgot-password', {
+      subject: email, limit: 3, networkLimit: 30, windowMs: 60 * 60 * 1000,
+      message: 'Too many reset requests. Try again in an hour.',
+    });
+    if (rateLimitResponse) return rateLimitResponse;
 
     await connectDB();
     const user = await User.findOne({ email });
