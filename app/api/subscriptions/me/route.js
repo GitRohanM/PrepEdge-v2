@@ -21,7 +21,7 @@ export async function GET(request) {
   const history = await Subscription.find({ user: auth.userId })
     .sort({ createdAt: -1 })
     .limit(20)
-    .select('plan billingCycle amount currency status startedAt expiresAt paidAt razorpayOrderId razorpayPaymentId createdAt')
+    .select('plan billingCycle amount currency status startedAt expiresAt paidAt razorpayOrderId razorpayPaymentId refunds.amount createdAt')
     .lean();
 
   const summary = planSummaryFor(user || {});
@@ -34,6 +34,8 @@ export async function GET(request) {
       resumeAnalyses: checkUsage(user || {}, 'resumeAnalyses'),
       coachMessages:  checkUsage(user || {}, 'coachMessages'),
     },
-    history,
+    history: history.map(({ refunds = [], ...row }) => ({
+      ...row, refundedAmount: refunds.reduce((sum, refund) => sum + refund.amount, 0) / 100,
+    })),
   });
 }

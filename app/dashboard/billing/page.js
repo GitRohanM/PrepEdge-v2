@@ -55,7 +55,7 @@ function Payments({ history }) {
     <ul className="payments">
       {history.map(row => (
         <li key={row.razorpayOrderId}>
-          <span><b>{PLANS[row.plan]?.name || row.plan}, {row.billingCycle === 'annual' ? '1 year' : '1 month'}</b>{day(row.paidAt || row.createdAt)}</span>
+          <span><b>{PLANS[row.plan]?.name || row.plan}, {row.billingCycle === 'annual' ? '1 year' : '1 month'}</b>{day(row.paidAt || row.createdAt)}{row.status === 'active' && row.refundedAmount > 0 && `, ${rupees(row.refundedAmount)} refunded`}</span>
           <span className="payment-id">{row.razorpayOrderId}</span>
           <strong>{rupees(row.amount)}</strong>
           <b className="stage" data-stage={row.status}>{statuses[row.status] || row.status}</b>

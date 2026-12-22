@@ -6,6 +6,7 @@ import { POST as confirm } from '@/app/api/bookings/create/route';
 import { GET as listBookings, PUT as updateBooking } from '@/app/api/bookings/mine/route';
 import { DELETE as deleteSlot } from '@/app/api/slots/route';
 import { POST as webhook } from '@/app/api/razorpay/webhook/route';
+import { GET as billing } from '@/app/api/subscriptions/me/route';
 import { POST as verifyPlan } from '@/app/api/subscriptions/verify/route';
 import { Booking, InterviewerService, Notification, Subscription, TimeSlot, User } from '@/lib/models';
 import { withTemporaryDatabase } from '../test-utils/database';
@@ -35,6 +36,17 @@ async function event(name, orderId, id = 'pay_' + orderId) {
     method: 'POST', body, headers: { 'x-razorpay-signature': sign(body) },
   }));
 }
+
+// Amounts are in paise, as Razorpay sends them.
+const refund = (orderId, amount, refundId = 'rfnd_' + orderId) => {
+  const body = JSON.stringify({ event: 'refund.processed', payload: {
+    refund: { entity: { id: refundId, amount, payment_id: 'pay_' + orderId } },
+    payment: { entity: { id: 'pay_' + orderId, order_id: orderId } },
+  } });
+  return webhook(new Request('https://example.invalid/hook', {
+    method: 'POST', body, headers: { 'x-razorpay-signature': sign(body) },
+  }));
+};
 
 let coach, asha, ravi, service, slot, orders;
 const person = (name, fields) => User.create({ name, email: `${name}@example.com`, isVerified: true, ...fields });
@@ -185,6 +197,38 @@ describe('booking payments', () => {
     expect((await as(ravi, confirm, payment(next.order.id))).status).toBe(200);
   });
 
+  test('a full refund opens the slot again, once, and never takes it from the next student', async () => {
+    const { order } = await checkout(asha);
+    await as(asha, confirm, payment(order.id));
+    await Notification.deleteMany({});
+    expect((await refund(order.id, 20000, 'part')).status).toBe(200);
+    expect((await Booking.findOne().lean()).status).toBe('paid');
+    expect((await TimeSlot.findById(slot._id).lean()).isBooked).toBe(true);
+
+    await refund(order.id, 30000, 'rest');
+    expect((await Booking.findOne().lean()).status).toBe('refunded');
+    expect((await TimeSlot.findById(slot._id).lean()).isBooked).toBe(false);
+    expect(await Notification.countDocuments()).toBe(2); // one each for student and interviewer
+
+    const next = await checkout(ravi);
+    expect((await as(ravi, confirm, payment(next.order.id))).status).toBe(200);
+    await refund(order.id, 30000, 'rest');
+    const taken = await TimeSlot.findById(slot._id).lean();
+    expect(taken.isBooked).toBe(true);
+    expect(taken.bookedBy).toEqual((await Booking.findOne({ student: ravi._id }).lean())._id);
+    expect(await Notification.countDocuments()).toBe(4); // only the new booking added two
+  });
+
+  test('a refund that arrives while the payment is being saved leaves the slot open', async () => {
+    const { order } = await checkout(asha);
+    const claim = TimeSlot.findOneAndUpdate.bind(TimeSlot);
+    jest.spyOn(TimeSlot, 'findOneAndUpdate').mockImplementationOnce((...args) => ({
+      lean: async () => { const row = await claim(...args).lean(); await Booking.updateOne({}, { status: 'refunded' }); return row; },
+    }));
+    expect((await as(asha, confirm, payment(order.id))).status).toBe(409);
+    expect((await TimeSlot.findById(slot._id).lean()).isBooked).toBe(false);
+  });
+
   test('the database itself refuses a second booking for one payment', async () => {
     const row = () => ({
       student: asha._id, interviewer: coach._id, service: service._id, date: '2035-05-01', startTime: '10:00',
@@ -233,10 +277,91 @@ describe('subscription payments', () => {
   test('a refunded payment cannot switch the plan back on', async () => {
     await plan('one');
     await verify('one');
-    expect((await event('refund.processed', 'one')).status).toBe(200);
+    expect((await refund('one', 49900)).status).toBe(200);
     expect((await verify('one')).status).toBe(409);
     await event('payment.captured', 'one');
     expect((await User.findById(asha._id).lean()).plan).toBe('free');
+  });
+
+  const account = () => User.findById(asha._id).lean();
+  // Moves everything already paid into the past, as if the days had gone by.
+  const wait = async days => {
+    const shift = async (Model, fields) => Promise.all((await Model.find().lean()).map(row => Model.updateOne(
+      { _id: row._id }, { $set: Object.fromEntries(fields.filter(key => row[key]).map(key => [key, new Date(row[key] - days * DAY)])) }
+    )));
+    await shift(Subscription, ['paidAt', 'startedAt', 'expiresAt']);
+    await shift(User, ['planStartedAt', 'planExpiresAt']);
+  };
+
+  test('refunding one of two payments keeps the time the other one bought', async () => {
+    await plan('one'); await verify('one');
+    await plan('two'); await verify('two');
+    expect(await daysLeft()).toBe(60);
+    await refund('one', 49900);
+    expect((await account()).plan).toBe('pro');
+    expect(await daysLeft()).toBe(30);
+    await refund('one', 49900); // sent again
+    expect(await daysLeft()).toBe(30);
+    expect(await Notification.countDocuments({ title: 'Pro payment refunded' })).toBe(1);
+    await refund('two', 49900);
+    expect((await account()).plan).toBe('free');
+  });
+
+  test('part refunds keep the plan until together they return the whole payment', async () => {
+    await plan('one'); await verify('one');
+    await Promise.all([refund('one', 10000, 'a'), refund('one', 10000, 'a'), refund('one', 20000, 'b')]);
+    expect(await daysLeft()).toBe(30);
+    expect(await Subscription.findOne().lean()).toMatchObject({ status: 'active' });
+    expect((await as(asha, billing)).history[0]).toMatchObject({ status: 'active', refundedAmount: 300 });
+    await refund('one', 19900, 'c');
+    expect((await account()).plan).toBe('free');
+    expect((await Subscription.findOne().lean()).status).toBe('refunded');
+  });
+
+  test('refunding a switch to Elite brings back the Pro time it replaced', async () => {
+    await plan('one', { billingCycle: 'annual', amount: 4999 }); await verify('one');
+    await wait(10);
+    await plan('two', { plan: 'elite', amount: 999 }); await verify('two');
+    expect(await account()).toMatchObject({ plan: 'elite' });
+    await refund('two', 99900);
+    expect(await account()).toMatchObject({ plan: 'pro', planStatus: 'active', planBillingCycle: 'annual' });
+    expect(await daysLeft()).toBe(355);
+  });
+
+  test('a refund for a plan that ended long ago does not shorten the current one', async () => {
+    await plan('one'); await verify('one');
+    await wait(90);
+    await plan('two'); await verify('two');
+    await refund('one', 49900);
+    expect((await account()).plan).toBe('pro');
+    expect(await daysLeft()).toBe(30);
+  });
+
+  test('refunds and a new payment at the same moment all count', async () => {
+    for (const id of ['one', 'two', 'three']) await plan(id);
+    await verify('one'); await verify('two');
+    const replies = await Promise.all([refund('one', 49900), refund('two', 49900), event('payment.captured', 'three')]);
+    expect(replies.map(reply => reply.status)).toEqual([200, 200, 200]);
+    expect((await account()).plan).toBe('pro');
+    expect(await daysLeft()).toBe(30);
+  });
+
+  test('a refund that failed halfway is finished when Razorpay sends it again', async () => {
+    await plan('one'); await verify('one');
+    jest.spyOn(User, 'updateOne').mockRejectedValueOnce(new Error('offline'));
+    expect((await refund('one', 49900)).status).toBe(500);
+    expect((await refund('one', 49900)).status).toBe(200);
+    expect((await account()).plan).toBe('free');
+  });
+
+  test('a refund that arrives while the payment is being saved leaves no paid time', async () => {
+    await plan('one');
+    const extend = User.findOneAndUpdate.bind(User);
+    jest.spyOn(User, 'findOneAndUpdate').mockImplementationOnce((...args) => ({
+      lean: async () => { await refund('one', 49900); return extend(...args).lean(); },
+    }));
+    expect((await verify('one')).status).toBe(409);
+    expect((await account()).plan).toBe('free');
   });
 
   test('one account cannot use another account’s order', async () => {
