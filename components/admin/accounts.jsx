@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
-import { initials } from '@/lib/hiring';
 import { Collection, Confirm, dateLabel, Modal, Tag } from './shared';
 
 export function Person({ user, subtitle }) {
   return <div className="adm-person">
-    <span aria-hidden="true">{initials(user.name)}</span>
     <div><strong>{user.name}</strong><small>{subtitle || user.email}</small></div>
   </div>;
 }
@@ -23,7 +21,7 @@ function AccountPanel({ user, self, approvals, save, busy, close }) {
   ];
   const actions = [
     ...(reviewer && user.isActive && (approved || user.isVerified) ? [['isApprovedInterviewer', approved ? 'Withdraw approval' : 'Approve interviewer',
-      approved ? 'The interviewer will return to the review queue.' : 'This profile will show as an approved coach.']] : []),
+      approved ? 'The interviewer will return to the review queue.' : 'Students will be able to find and book them.']] : []),
     ['isAdmin', user.isAdmin ? 'Revoke admin access' : 'Grant admin access',
       user.isAdmin ? 'This account will lose admin access.' : 'This account will be able to manage other accounts and moderate content.'],
     ['isActive', user.isActive ? 'Suspend account' : 'Reactivate account',
@@ -50,8 +48,8 @@ function AccountPanel({ user, self, approvals, save, busy, close }) {
 
 export function Accounts({ approvals = false, admins = false }) {
   const me = useWorkspaceUser();
-  return <Collection endpoint="users" title={approvals ? 'Interviewer approvals' : 'Users'}
-    description={approvals ? 'Review active interviewers awaiting approval, oldest first.' : 'Manage accounts, access and interviewer approvals.'}
+  return <Collection endpoint="users" title={approvals ? 'Expert approvals' : 'Users'}
+    description={approvals ? 'Experts waiting to be shown to students, longest wait first.' : 'Everyone with an account, and what they can do.'}
     search="Search name or email" initial={approvals ? { status: 'pending' } : { role: admins ? 'admin' : '' }}
     filters={approvals ? [] : [
       ['role', 'Account type', [['', 'All roles'], ['student', 'Students'], ['interviewer', 'Interviewers'], ['company', 'Companies'], ['admin', 'Admins']]],

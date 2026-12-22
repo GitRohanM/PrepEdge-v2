@@ -1,23 +1,23 @@
 import Link from 'next/link';
 import { useState } from 'react';
-import { ArrowUpRight, Briefcase, ChartNoAxesColumn, FileQuestion, FileText, Mic, Target, UserCheck, Users } from 'lucide-react';
-import { CountUp } from '@/components/ui/count-up';
+import { ChartNoAxesColumn, UserCheck } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { dateLabel, Heading, number, percent, useAdminData } from './shared';
 import { Person } from './accounts';
 import { EventLabel } from './platform';
 
 function Metrics({ items }) {
-  return <div className="adm-metrics">
-    {items.map(([label, value, Icon, href]) => {
-      const content = <>
-        <span className="adm-stamp"><Icon size={21} /></span>
-        <div><p>{label}</p><strong><CountUp value={value} /></strong></div>
-      </>;
-      return href ? <Link href={'/admin?tab=' + href} key={label}>{content}</Link> :
-        <div key={label}>{content}</div>;
-    })}
-  </div>;
+  return <dl className="adm-metrics">{items.map(([label, value, href]) => <div key={label}>
+    <dt>{href ? <Link href={'/admin?tab=' + href}>{label}</Link> : label}</dt><dd>{value}</dd>
+  </div>)}</dl>;
+}
+
+function Shares({ rows, total }) {
+  return <ul className="adm-progress">{rows.map(([name, value]) => <li key={name}>
+    <span>{name}</span>
+    <div aria-hidden="true"><i style={{ width: (total ? value / total * 100 : 0) + '%' }} /></div>
+    <strong>{number(value)}</strong>
+  </li>)}</ul>;
 }
 
 const dayText = (date, options) => new Date(date + 'T12:00:00Z').toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
@@ -39,9 +39,9 @@ function Trends({ series }) {
     const next = Math.max(0, Math.min(series.length - 1, targets[event.key]));
     event.currentTarget.parentElement.querySelectorAll('button')[next].focus();
   }
-  return <section className="card-base adm-trends">
+  return <section className="adm-trends">
     <div className="adm-between">
-      <h2>Platform activity</h2>
+      <h2>Activity by day</h2>
       <select value={metric} aria-label="Chart metric" onChange={event => setMetric(event.target.value)}>
         <option value="">Both metrics</option>
         {Object.entries(seriesNames).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -68,7 +68,7 @@ function Trends({ series }) {
           })}
           {chosen && <div className="adm-tooltip" aria-hidden="true" style={{ left: 'clamp(min(106px, 45%), ' + (active + 0.5) / series.length * 100 + '%, max(55%, 100% - 106px))' }}>
             <b>{dayText(chosen.date, { day: 'numeric', month: 'short' })}</b>
-            {keys.map(key => <div key={key}>{seriesNames[key]} · {number(chosen[key])}</div>)}
+            {keys.map(key => <div key={key}>{seriesNames[key]}: {number(chosen[key])}</div>)}
           </div>}
         </div>
       </div>}
@@ -78,43 +78,29 @@ function Trends({ series }) {
   </section>;
 }
 
-function Distribution({ stats }) {
-  const groups = [['Students', stats.students], ['Interviewers', stats.interviewers], ['Companies', stats.companies]];
-  const total = stats.totalUsers;
-  const portion = count => total ? count / total * 100 : 0;
-  return <section className="card-base adm-distribution">
-    <h2>Accounts by role</h2>
-    {total ? <div className="adm-split">
-      <div className="adm-donut" aria-hidden="true" style={{
-        '--first': portion(stats.students) + '%', '--second': portion(stats.students + stats.interviewers) + '%',
-      }}><div><strong>{number(total)}</strong><small>Users</small></div></div>
-      <ul>{groups.map(([label, count]) => <li key={label}>
-        <i /><span>{label}</span><strong>{number(count)}</strong><small>{Math.round(portion(count))}%</small>
+function Waiting({ queue, stats }) {
+  return <section>
+    <h2>Waiting for you</h2>
+    <ul className="adm-waiting">
+      <li><Link href="/admin?tab=approvals">Expert approvals</Link><b>{number(stats.pendingCount)}</b></li>
+      <li><Link href="/admin?tab=resources">Shared resources</Link><b>{number(stats.pendingResources)}</b></li>
+    </ul>
+    {queue.length ? <>
+      <h3>Longest waiting experts</h3>
+      <ul className="adm-rows">{queue.map(user => <li key={user._id}>
+        <Person user={user} subtitle={user.expertise || 'Area not listed'} /><small>{dateLabel(user.createdAt)}</small>
       </li>)}</ul>
-    </div> : <EmptyState compact title="No accounts yet" />}
-  </section>;
-}
-
-function Queue({ queue, count }) {
-  return <section className="card-base adm-queue">
-    <div className="adm-between"><h2>Interviewer approvals</h2><b>{number(count)}</b></div>
-    {queue.length ? <ul>{queue.map(user => <li key={user._id}>
-      <Person user={user} subtitle={user.expertise || 'Expertise not listed'} />
-      <small>{dateLabel(user.createdAt)}</small>
-    </li>)}</ul> : <EmptyState compact icon={UserCheck} title="All caught up" description="No interviewer profiles are waiting." />}
-    <Link className="ink-button small" href="/admin?tab=approvals">Review queue <ArrowUpRight size={16} /></Link>
+    </> : <EmptyState compact icon={UserCheck} title="All caught up" description="No experts are waiting." />}
   </section>;
 }
 
 function Recent({ events }) {
-  return <section className="card-base adm-recent">
-    <div className="adm-between">
-      <h2>Recent changes</h2>
-      <Link className="adm-link" href="/admin?tab=activity">View log <ArrowUpRight size={15} /></Link>
-    </div>
-    {events.length ? <ul>{events.map(e => <li className="adm-between" key={e._id}>
-      <EventLabel event={e} /><small>{e.actor} · {dateLabel(e.createdAt)}</small>
-    </li>)}</ul> : <EmptyState compact title="No changes recorded" description="New admin actions will appear here." />}
+  return <section>
+    <h2>Recent changes</h2>
+    {events.length ? <ul className="adm-rows">{events.map(event => <li key={event._id}>
+      <EventLabel event={event} /><small>{event.actor}, {dateLabel(event.createdAt)}</small>
+    </li>)}</ul> : <EmptyState compact title="No changes recorded" description="Changes made by admins appear here." />}
+    <Link className="adm-link" href="/admin?tab=activity">See the activity log</Link>
   </section>;
 }
 
@@ -122,49 +108,40 @@ export function Overview({ analytics = false }) {
   const [days, setDays] = useState('7');
   const state = useAdminData('/api/admin/stats?days=' + days);
   const { stats, period, series, events, queue } = state.data || {};
-  const range = series && [series[0], series.at(-1)].map(row => dayText(row.date, { month: 'short', day: 'numeric' })).join(' – ');
   return <>
-    <Heading title={analytics ? 'Analytics' : <>Admin <em>overview</em></>} state={state}
-      description={analytics ? 'Practice sessions started in the selected period, including today (IST).' : 'Monitor platform activity and review pending interviewers.'}>
+    <Heading title={analytics ? 'Analytics' : 'Admin'} state={state}
+      description={analytics ? 'Interviews started in this period, including today (IST).' : 'What’s happening on PrepEdge, and what needs you.'}>
       <select aria-label="Activity period" value={days} onChange={e => setDays(e.target.value)}>
         <option value="7">Last 7 days</option><option value="30">Last 30 days</option>
       </select>
     </Heading>
     {state.pending || <>
       <Metrics items={analytics ? [
-        ['Participants', number(period.learners), Users],
-        ['Sessions started', number(period.started), Mic],
-        ['Finished', number(period.finished), UserCheck],
-        ['Completion rate', percent(period.completion), Target],
+        ['People practising', number(period.learners)], ['Interviews started', number(period.started)],
+        ['Finished', number(period.finished)], ['Completion rate', percent(period.completion)],
       ] : [
-        ['Total users', number(stats.totalUsers), Users, 'users'],
-        ['Completed interviews', number(stats.totalSessions), Mic, 'analytics'],
-        ['Active jobs', number(stats.activeJobs), Briefcase, 'jobs'],
-        ['Live questions', number(stats.totalQuestions), FileQuestion, 'questions'],
+        ['Users', number(stats.totalUsers), 'users'], ['Completed interviews', number(stats.totalSessions), 'analytics'],
+        ['Active jobs', number(stats.activeJobs), 'jobs'], ['Live questions', number(stats.totalQuestions), 'questions'],
       ]} />
       <div className="adm-columns">
         <Trends series={series} />
-        {analytics ? <section className="card-base adm-summary">
-          <h2>All-time results</h2>
-          <p><Target size={20} />Average score <strong>{percent(stats.avgScore)}</strong></p>
-          <p><Mic size={20} />Scored interviews <strong>{number(stats.scoredSessions)}</strong></p>
-          <p><FileText size={20} />Resumes <strong>{number(stats.totalResumes)}</strong></p>
-          <small>The average excludes interviews with no answers. A dash means there is no score yet.</small>
-        </section> : <Queue queue={queue} count={stats.pendingCount} />}
-        {analytics ? <section className="card-base">
-          <h2>Session progress</h2>
-          <p className="adm-sub">For interviews started {range} (IST)</p>
-          <ul className="adm-progress">
-            {[['Completed', period.finished], ['In progress', period.inProgress], ['Abandoned', period.abandoned]].map(([name, value]) =>
-              <li key={name}>
-                <span>{name}</span>
-                <div aria-hidden="true"><i style={{ width: (period.started ? value / period.started * 100 : 0) + '%' }} /></div>
-                <strong>{number(value)}</strong>
-              </li>)}
-          </ul>
-          <small>The activity chart also counts interviews started earlier and completed in this period.</small>
+        {analytics ? <section>
+          <h2>All time</h2>
+          <dl className="adm-facts is-large">
+            <div><dt>Average score</dt><dd className="adm-score">{percent(stats.avgScore)}</dd></div>
+            <div><dt>Scored interviews</dt><dd>{number(stats.scoredSessions)}</dd></div>
+            <div><dt>Resumes checked</dt><dd>{number(stats.totalResumes)}</dd></div>
+          </dl>
+          <p className="adm-sub">Interviews with no answers are not counted in the average.</p>
+        </section> : <Waiting queue={queue} stats={stats} />}
+        {analytics ? <section>
+          <h2>Interviews started in this period</h2>
+          <Shares total={period.started} rows={[['Completed', period.finished], ['In progress', period.inProgress], ['Abandoned', period.abandoned]]} />
         </section> : <Recent events={events} />}
-        <Distribution stats={stats} />
+        <section>
+          <h2>Accounts</h2>
+          <Shares total={stats.totalUsers} rows={[['Students', stats.students], ['Experts', stats.interviewers], ['Companies', stats.companies]]} />
+        </section>
       </div>
     </>}
   </>;

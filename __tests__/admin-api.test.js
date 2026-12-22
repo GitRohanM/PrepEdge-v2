@@ -5,8 +5,10 @@ import { GET as settings } from '@/app/api/admin/settings/route';
 import { GET as stats } from '@/app/api/admin/stats/route';
 import { GET as jobs, PATCH as close } from '@/app/api/admin/jobs/route';
 import { GET as questions, PUT as edit, POST as add, DELETE as remove } from '@/app/api/admin/questions/route';
+import { GET as links, PUT as review } from '@/app/api/admin/resources/route';
+import { GET as posts, DELETE as removePost } from '@/app/api/admin/community/route';
 import { requireAuth } from '@/lib/middleware';
-import { User, Session, Question, Resume, AdminEvent, JobListing } from '@/lib/models';
+import { User, Session, Question, Resume, Resource, AdminEvent, JobListing } from '@/lib/models';
 import { chartRange, chartRows, percentage } from '@/lib/admin/metrics';
 
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
@@ -16,7 +18,7 @@ jest.mock('@/lib/models', () => {
   const model = () => ({
     find: jest.fn(), findOneAndUpdate: jest.fn(), create: jest.fn(), countDocuments: jest.fn(), aggregate: jest.fn(),
   });
-  return { User: model(), Session: model(), Question: model(), Resume: model(), AdminEvent: model(), JobListing: model() };
+  return { User: model(), Session: model(), Question: model(), Resume: model(), Resource: model(), AdminEvent: model(), JobListing: model(), CommunityPost: model() };
 });
 const admin = 'a123456789abcdef01234567';
 const id = 'b123456789abcdef01234567';
@@ -32,7 +34,7 @@ beforeEach(() => {
 
 test('all dashboard endpoints reject non-admin requests before accessing data', async () => {
   requireAuth.mockResolvedValue({ error: Response.json({ success: false }, { status: 403 }) });
-  for (const endpoint of [users, change, activity, settings, stats, jobs, close, questions, edit, add, remove]) {
+  for (const endpoint of [users, change, activity, settings, stats, jobs, close, questions, edit, add, remove, links, review, posts, removePost]) {
     const request = req();
     expect((await endpoint(request)).status).toBe(403);
     expect(requireAuth).toHaveBeenLastCalledWith(request, expect.objectContaining({ adminOnly: true, requireActive: true }));
@@ -138,7 +140,7 @@ test('stats distinguish completion date from starting cohort and exclude skipped
     .mockResolvedValueOnce([{ learners: 2, started: 3, finished: 2, inProgress: 1, abandoned: 0 }]);
   User.find.mockReturnValue(chain([]));
   AdminEvent.find.mockReturnValue(chain([]));
-  for (const model of [User, Question, Resume, Session, JobListing]) model.countDocuments.mockResolvedValue(0);
+  for (const model of [User, Question, Resume, Resource, Session, JobListing]) model.countDocuments.mockResolvedValue(0);
   const data = await (await stats(req({}, 'days=30'))).json();
   expect(data.series).toHaveLength(30);
   expect(data.period).toMatchObject({ learners: 2, started: 3, inProgress: 1, abandoned: 0, completion: 67 });

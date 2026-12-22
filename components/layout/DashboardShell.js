@@ -99,7 +99,7 @@ function Sidebar({ mini, navItems, current, onClose, onToggle, ...account }) {
   );
 }
 
-export default function DashboardShell({ children, navItems, roleName, accountTypeCheck, topBarExtra, basePath, fullScreenPaths = [] }) {
+export default function DashboardShell({ children, navItems, roleName, accountTypeCheck, basePath, fullScreenPaths = [] }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -167,7 +167,6 @@ export default function DashboardShell({ children, navItems, roleName, accountTy
               <b className="truncate">{current?.label || 'Notifications'}</b>
             </div>
             {basePath === '/dashboard' && <Link href="/dashboard/billing" className="plan-link">{user.planSummary?.plan || 'Free'} plan</Link>}
-            {topBarExtra}
             <AnimatedThemeToggler />
             <NotificationBell basePath={basePath} />
             <AccountMenu {...account} compact />

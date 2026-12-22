@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Accounts } from '@/components/admin/accounts';
+import { Community, Resources } from '@/components/admin/community';
 import { Jobs, Questions } from '@/components/admin/content';
 import { Overview } from '@/components/admin/overview';
 import { Activity, Settings } from '@/components/admin/platform';
@@ -20,7 +21,7 @@ beforeEach(() => fetch.mockReset());
 
 test('the overview displays actual history, role totals and selectable daily counts', async () => {
   const snapshot = {
-    stats: { totalUsers: 2, students: 1, companies: 0, interviewers: 1, pendingCount: 0 },
+    stats: { totalUsers: 2, students: 1, companies: 0, interviewers: 1, pendingCount: 0, pendingResources: 4 },
     series: [{ date: '2026-01-01', users: 2, interviews: 1 }], queue: [],
     events: [{ _id: 'e1', actor: 'Test Admin', action: 'Closed job', target: 'Designer', area: 'jobs' }],
   };
@@ -28,6 +29,7 @@ test('the overview displays actual history, role totals and selectable daily cou
   render(<Overview />);
   expect(await screen.findByText('Closed job')).toBeVisible();
   expect(screen.getByText('All caught up')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Shared resources' }).parentElement).toHaveTextContent('4');
   const bar = screen.getByRole('button', { name: /1 Jan, New users 2, Completed interviews 1/ });
   fireEvent.focus(bar);
   expect(bar).toHaveAttribute('aria-pressed', 'true');
@@ -150,6 +152,43 @@ test('job moderation uses only the admin route and keeps the closed record', asy
   expect(sent(1)).toEqual({ id: 'j', action: 'close' });
   expect(await screen.findByText('Designer')).toBeVisible();
   expect(screen.queryByText('Active', { selector: '.adm-tag' })).toBeNull();
+});
+
+test('shared links wait for approval, and a refused change keeps the review open', async () => {
+  const item = { _id: 'r', title: 'Sorting guide', url: 'https://example.com/sort', type: 'article', category: 'Frontend', isApproved: false, addedBy: { name: 'Asha' } };
+  results('resources', [item]);
+  render(<Resources />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Review Sorting guide' }));
+  expect(fetch.mock.calls[0][0]).toContain('status=pending');
+  expect(screen.getByRole('link', { name: /example.com/ })).toHaveAttribute('href', item.url);
+  answer({ success: false, message: 'This resource has already changed.' });
+  click('Approve');
+  expect(await screen.findByRole('alert')).toHaveTextContent('already changed');
+  answer({}); results('resources', []);
+  click('Approve');
+  expect(await screen.findByText('Resource approved. Students can see it now.')).toBeVisible();
+  expect(sent(2)).toEqual({ resourceId: 'r', action: 'approve' });
+});
+
+test('a reply or a whole post can be removed, after a confirmation', async () => {
+  const post = { _id: 'p', title: 'Question', body: 'Hello', category: 'General', author: { name: 'Asha' }, replies: [{ _id: 'x', body: 'Spam', author: null }] };
+  results('posts', [post]);
+  render(<Community />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Review Question' }));
+  click('Remove reply by Former member');
+  click('Cancel');
+  expect(fetch).toHaveBeenCalledTimes(1);
+  click('Remove reply by Former member');
+  answer({}); results('posts', [{ ...post, replies: [] }]);
+  click('Remove reply');
+  expect(await screen.findByText('Reply removed.')).toBeVisible();
+  expect(sent(1)).toEqual({ postId: 'p', replyId: 'x' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Review Question' }));
+  click('Remove post');
+  answer({}); results('posts', []);
+  click('Remove post');
+  expect(await screen.findByText('Post removed.')).toBeVisible();
+  expect(sent(3)).toEqual({ postId: 'p' });
 });
 
 test('the activity log retries a failed response without rendering false empty data', async () => {

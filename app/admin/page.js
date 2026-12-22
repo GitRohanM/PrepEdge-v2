@@ -1,6 +1,7 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
+import { Community, Resources } from '@/components/admin/community';
 import { Accounts } from '@/components/admin/accounts';
 import { Jobs, Questions } from '@/components/admin/content';
 import { Overview } from '@/components/admin/overview';
@@ -16,11 +17,13 @@ export default function AdminPage() {
     approvals: <Accounts approvals />,
     questions: <Questions />,
     jobs: <Jobs />,
+    resources: <Resources />,
+    community: <Community />,
     analytics: <Overview analytics />,
     activity: <Activity />,
     settings: <Settings />,
   };
-  return <div className="admin-space" key={tab + admins}>
+  return <div className="admin-space tool-page" key={tab + admins}>
     {Object.hasOwn(pages, tab) ? pages[tab] : pages.overview}
   </div>;
 }

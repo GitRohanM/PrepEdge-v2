@@ -37,7 +37,7 @@ These are sensible defaults, so work can start. Change any of them before the st
 
 ## The 3D design
 
-**Changed on 22 December 2026.** The first toon-style desk did not look 3D, so the homepage now uses one realistic blue interview room. Blue is always the room and yellow is always the candidate's voice. The views are still pictures rendered in advance from [room.py](../scratch/interview-room/README.md), so visitors download no 3D code. The notes below about cream, violet, toon materials and live scenes describe the earlier idea. The colours and type live in [design.css](../app/design.css), so the whole app shares them. The student sidebar, Overview, Resume, AI Coach, Study Plan, Analytics, History, Book Session, My Bookings, Job Board, Resources, Community, Profile, Billing and Notifications are redesigned. The expert workspace is redesigned too. The other dashboard pages have the new colours but still need their layouts improved, one group at a time.
+**Changed on 22 December 2026.** The first toon-style desk did not look 3D, so the homepage now uses one realistic blue interview room. Blue is always the room and yellow is always the candidate's voice. The views are still pictures rendered in advance from [room.py](../scratch/interview-room/README.md), so visitors download no 3D code. The notes below about cream, violet, toon materials and live scenes describe the earlier idea. The colours and type live in [design.css](../app/design.css), so the whole app shares them. The student sidebar, Overview, Resume, AI Coach, Study Plan, Analytics, History, Book Session, My Bookings, Job Board, Resources, Community, Profile, Billing and Notifications are redesigned. The expert, company and admin workspaces and the emails are redesigned too.
 
 ### Where 3D appears
 
@@ -267,9 +267,9 @@ At the last count, tests covered 33% of lines, and 39 of 55 API files had no cov
 | Plans | The Elite discount and booking access are advertised but not applied | Prices and access match the pricing page, or the claim is removed |
 | Jobs and applications | Score sharing can include AI-failure estimates | Only real scores are shared, and only with consent |
 | Company hiring | The applicant list has no page limit | Paged list, and candidates are told about changes |
-| Resources | Admins have no approval screen, so new links stay hidden. The API for it exists | An approval tab in admin |
-| Community | No way to remove a post | Delete and report |
+| Community | Admins can remove posts and replies. Members can’t delete their own or report others | Delete your own, and report |
 | Profile photo | Uploads need Cloudinary on Vercel. Without it, students see a clear message | Set the Cloudinary keys |
+| Company profile | Students see only the company name on a job | Show the description, website and logo on job listings |
 | Elite plan | The student's discount is applied and saved on the booking. Who pays for it is undecided | Decide what experts are paid for discounted sessions |
 
 ## Before using any external service
