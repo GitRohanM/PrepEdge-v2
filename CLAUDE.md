@@ -1,0 +1,136 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+@AGENTS.md
+
+## Development guidelines
+
+### Development
+
+- Understand existing code before modifying it.
+- Follow existing architecture and conventions.
+- Prefer simple, maintainable solutions.
+- Avoid unnecessary abstractions and dependencies.
+- Avoid unrelated modifications.
+
+### Security
+
+- Never expose credentials or environment variable values.
+- Never commit .env files. The `.env.example` template is the one tracked exception and must hold placeholders only.
+- Never hardcode secrets.
+- Ask before destructive database operations.
+- Never deploy or push code without explicit permission. Pushing to `main` deploys to production.
+
+### Testing
+
+- Run relevant tests after implementation.
+- Run the full test suite once at completion when appropriate.
+- Avoid repeatedly running passing tests.
+- Perform additional verification for risky changes.
+
+### Workflow
+
+- Explain the implementation plan before major changes.
+- Provide short progress updates.
+- Work independently on routine decisions.
+- Identify unrelated improvements separately.
+- Report anything unfinished or unverified.
+
+### Code review
+
+- Check correctness, maintainability and performance.
+- Check edge cases and error handling.
+- Review changes before declaring completion.
+
+### Learning
+
+- Explain important engineering decisions.
+- Explain unfamiliar concepts with examples.
+- Help the user understand the code so they can maintain it themselves.
+
+## Commands
+
+Node 22 is recommended. CI runs 20.x and 22.x, and Mongoose needs at least 20.19.
+
+```sh
+npm ci                 # install
+npm run dev            # http://localhost:3000
+npm run lint           # eslint; ignores scratch/
+npm test               # all Jest suites
+npm run build
+npm run check          # lint, build, then test
+
+npm test -- __tests__/plans.test.js                     # one file
+npm test -- __tests__/plans.test.js -t "part of name"   # one test
+```
+
+- `npm run seed` and `npm run seed:demo` are broken: `lib/seed.js` and `lib/seed-demo.js` do not exist. No seed is needed, because interview questions are generated when the question bank is empty.
+- Scripts in `scratch/` load `.env` and can write to whichever database it points at. Do not run them as part of normal work.
+- Copy `.env.example` to `.env.local` for setup. `GET /api/health` checks MongoDB only.
+- CI also runs `npm audit`, and any finding of any severity fails that job. Vercel deploys every push to `main` without waiting for CI.
+
+## Architecture
+
+One Next.js 16 App Router app holds both the React 19 UI and the API (`app/api/**/route.js`), backed by MongoDB through Mongoose. Code is mostly plain JavaScript; the few `.tsx` files are not type-checked. `@/` maps to the repo root.
+
+There are four workspaces: `/dashboard` (student), `/interviewer`, `/company` and `/admin`. `isAdmin` is a flag on the user, separate from `accountType`, and takes precedence in `lib/dashboard-path.js`.
+
+### Authentication
+
+The API trusts only the app's own JWT in the httpOnly `accessToken` cookie (or a bearer token), issued by `setAuthCookies` in `lib/auth.js`. NextAuth (`lib/auth-options.js`) only handles the Google/GitHub handshake: `/auth/callback` then calls `POST /api/auth/oauth-session`, which swaps the NextAuth session for that cookie. The access token lasts 12 hours. A refresh cookie is set, but no refresh endpoint exists.
+
+There is no Next.js middleware or proxy file. `lib/middleware.js` is a helper, and page protection in `DashboardShell` is client-side only, so every route handler must enforce access itself.
+
+### Route handler pattern
+
+```js
+const limited = await applyRouteRateLimit(request, 'area:action', { limit, windowMs, message });
+if (limited) return limited;
+const auth = await requireAuth(request, { accountType: 'student', requireVerified: true });
+if (auth.error) return auth.error;
+await connectDB();
+const body = await safeJson(request); // null on invalid JSON; strips $-prefixed keys
+```
+
+- Responses are `{ success, message?, ...data }`. Use `jsonError` from `lib/api.js` for failures.
+- `requireAuth` returns `user` only when a role, admin, verified or `includeUser` option is passed. That user is a limited projection without plan or usage fields.
+- Rate limits are keyed by IP, not by user, and are skipped in development.
+- Admin routes use `adminRoute`, `pageOf`, `searchFilter` and `recordChange` from `lib/admin/server.js`. Call `recordChange` only after the change has succeeded.
+- Status changes (bookings, applications, listings) put the expected current state in the `findOneAndUpdate` filter and return 409 when nothing matches. Keep that pattern so stale tabs and double clicks cannot apply a change twice.
+
+### Data model
+
+All 16 Mongoose models are in `lib/models.js`. Interview answers and community replies are embedded documents. `User` holds the current plan, usage counters, lifetime stats and cached study plan, while `Subscription` holds payment history.
+
+### Plans and quotas
+
+`lib/plans.js` is the only source for prices, limits and feature flags. Plan expiry is evaluated on read by `getEffectivePlan`, with no cron job, so never check `user.plan` directly. `lib/usage.js` tracks monthly and daily counters in UTC. Gated routes return `upgradeRequired()` (HTTP 402, code `UPGRADE_REQUIRED`), which the client passes to `handleUpgradeRequired`. A flag in `PLAN_LIMITS` does nothing until a route checks it; `expertSessionsEnabled`, `expertSessionDiscountPct` and `advancedAnalyticsEnabled` are currently unenforced.
+
+### Payments
+
+Amounts are always derived on the server. Subscriptions create a `pending` row with the order, then activate through either `/api/subscriptions/verify` or the Razorpay webhook, whose activation logic is duplicated and must stay in step. Bookings differ: the `Booking` row is created only after checkout, as `paid`, and the interviewer then confirms or declines it. Simulated booking checkout works only in development with both Razorpay keys unset. Subscriptions have no simulated mode.
+
+### AI
+
+All chat-model calls live in `services/langchain.js` (Groq through LangChain, model set by `GROQ_MODEL`). Transcription calls Groq Whisper directly in `app/api/interviews/transcribe/route.js`. Most functions in `services/langchain.js` catch errors and return rule-based fallback content, so a successful response does not prove the model ran; look for `langchain.*_failed` logs, `_fallback`, or `modelUsed`. Text interpolated into a `ChatPromptTemplate` string is parsed for `{}` placeholders, so pass user or model text as input variables.
+
+### Dates and shared rules
+
+Booking dates and times are stored as IST strings (`YYYY-MM-DD`, `HH:MM`). Use `lib/booking-time.js` rather than parsing them with `new Date()`. Student progress and admin charts also use IST. Job stages, job types and the 15-day listing window are in `lib/hiring.js`. Interviewers are public only when they match `publicInterviewer` in `lib/interviewer-visibility.js`.
+
+### Frontend
+
+Nearly every page is a client component that fetches its own data. All workspace layouts wrap `components/layout/DashboardShell.js`, which loads `/api/users/me` and provides `useWorkspaceUser()`. After changing the profile or plan, dispatch a `prepedge:user-updated` window event with the new user in `detail`. `useWorkspaceList` in `components/ui/use-workspace-list.js` handles list loading, failure and retry.
+
+"Practice again" links use `usePracticeRound` (`components/student/interview-request.js`), which passes settings in memory instead of the URL so that a refresh or shared link cannot spend an interview credit.
+
+Styling combines Tailwind with CSS variables from `app/globals.css` and `app/design.css`. `app/workspace.css` and `app/public.css` cover the dashboard and public pages, and some routes add their own CSS file. Many files in `components/ui` are unused, so check for imports before extending one.
+
+## Tests
+
+Jest runs in jsdom by default. Route tests need `/** @jest-environment node */` on the first line, import the handlers directly, and mock `@/lib/db`, `@/lib/models` and `@/lib/middleware`. No test uses a real database. `jest.setup.js` mocks `next/navigation` and `fetch` globally.
+
+## Documentation accuracy
+
+`README.md` is current. `docs/ARCHITECTURE.md` and `docs/deployment-guide.md` are partly outdated (token lifetimes, plan limits, seed commands), so prefer the code. `docs/redesign-plan.md` describes a proposed portfolio mode; `PREPEDGE_MODE` and `/portfolio` do not exist yet.
