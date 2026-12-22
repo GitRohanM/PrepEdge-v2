@@ -122,8 +122,8 @@ test('skipped questions do not pull down the skill averages', () => {
 describe('voice answers', () => {
   let track;
   beforeEach(() => {
-    track = { stop: jest.fn() };
-    navigator.mediaDevices = { getUserMedia: jest.fn(async () => ({ getTracks: () => [track] })) };
+    track = { stop: jest.fn(), readyState: 'live' };
+    navigator.mediaDevices = { getUserMedia: jest.fn(async () => ({ getTracks: () => [track], getAudioTracks: () => [track] })) };
     global.MediaRecorder = class {
       static isTypeSupported(type) { return type === 'audio/mp4'; }
       constructor(stream, options) { this.mimeType = options.mimeType; this.state = 'inactive'; }
@@ -165,6 +165,25 @@ describe('voice answers', () => {
     await waitFor(() => expect(screen.getByLabelText('Your answer')).toHaveValue('second time'));
   });
 
+  test('a login that runs out while speaking is renewed, and the recording is not lost', async () => {
+    const calls = server();
+    const answer = fetch.getMockImplementation();
+    let expired = true;
+    fetch.mockImplementation(async (url, options) => {
+      const reply = await answer(url, options);
+      if (url.endsWith('/refresh')) { expired = false; return { ok: true, status: 200 }; }
+      if (!url.endsWith('/transcribe')) return reply;
+      return expired ? json({ success: false, message: 'Please log in again.' }, 401) : json({ success: true, text: 'still here' });
+    });
+    render(<InterviewPage />);
+    await record();
+    press('Stop recording');
+    await waitFor(() => expect(screen.getByLabelText('Your answer')).toHaveValue('still here'));
+    expect(calls('transcribe')).toHaveLength(2);
+    expect(calls('refresh')).toHaveLength(1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   test('leaving turns the microphone off without sending anything', async () => {
     const calls = server();
     const page = render(<InterviewPage />);
@@ -184,5 +203,102 @@ describe('voice answers', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/microphone is blocked/);
     type('Typed instead');
     expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
+  });
+
+  describe('live words', () => {
+    let speech;
+    const hear = (...phrases) => act(() => speech.onresult({ results: phrases.map(transcript => [{ transcript }]) }));
+    beforeEach(() => {
+      window.SpeechRecognition = class {
+        static available() {}
+        constructor() { speech = this; this.start = jest.fn(); this.abort = jest.fn(); }
+      };
+    });
+    afterEach(() => { delete window.SpeechRecognition; jest.useRealTimers(); });
+
+    test('appear while speaking, then the accurate transcript replaces them', async () => {
+      server({ transcribe: { success: true, text: 'I used a REST API.' } });
+      render(<InterviewPage />);
+      await record();
+      expect(speech.start).toHaveBeenCalledWith(track); // the recorder's own microphone, not a second one
+      hear('I used ', 'arrest a p i');
+      expect(screen.getByText('I used arrest a p i')).toBeVisible();
+      expect(screen.getByLabelText('Your answer')).toHaveValue('');
+      press('Stop recording');
+      await waitFor(() => expect(screen.getByLabelText('Your answer')).toHaveValue('I used a REST API.'));
+      expect(screen.queryByText('I used arrest a p i')).not.toBeInTheDocument();
+      expect(speech.abort).toHaveBeenCalled();
+    });
+
+    test('carry on after a pause, but not after a problem that will not fix itself', async () => {
+      server();
+      render(<InterviewPage />);
+      await record();
+      jest.useFakeTimers();
+      hear('First part');
+      act(() => speech.onend());
+      act(() => jest.advanceTimersByTime(300));
+      expect(speech.start).toHaveBeenCalledTimes(2);
+      hear('second part');
+      expect(screen.getByText('First part second part')).toBeVisible();
+      act(() => { speech.onerror({ error: 'network' }); speech.onend(); });
+      act(() => jest.advanceTimersByTime(300));
+      expect(speech.start).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('button', { name: 'Stop recording' })).toBeEnabled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    test('can rescue an answer that could not be transcribed', async () => {
+      server({ transcribe: { success: false, message: 'Try later.' } });
+      render(<InterviewPage />);
+      await record();
+      hear('my rough words');
+      press('Stop recording');
+      fireEvent.click(await screen.findByRole('button', { name: 'Use the words on screen' }));
+      expect(screen.getByLabelText('Your answer')).toHaveValue('my rough words');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    test('can be turned off, and that choice is remembered', async () => {
+      server();
+      speech = undefined;
+      const page = render(<InterviewPage />);
+      await takeSeat();
+      press('Use my voice');
+      const choice = screen.getByRole('checkbox', { name: /Show my words while I speak/ });
+      expect(choice).toBeChecked();
+      expect(screen.getByText(/may send the sound to its own speech service/)).toBeVisible();
+      fireEvent.click(choice);
+      press('Start recording');
+      await screen.findByRole('button', { name: 'Stop recording' });
+      expect(speech).toBeUndefined();
+      page.unmount();
+      render(<InterviewPage />);
+      await takeSeat();
+      press('Use my voice');
+      expect(screen.getByRole('checkbox', { name: /Show my words/ })).not.toBeChecked();
+    });
+
+    test.each([['is missing', () => { delete window.SpeechRecognition; }], ['could take over the microphone', () => { delete window.SpeechRecognition.available; }]])(
+      'are not offered when speech recognition %s', async (name, change) => {
+        change();
+        speech = undefined;
+        server({ transcribe: { success: true, text: 'spoken words' } });
+        render(<InterviewPage />);
+        await record();
+        expect(speech).toBeUndefined();
+        press('Stop recording');
+        await waitFor(() => expect(screen.getByLabelText('Your answer')).toHaveValue('spoken words'));
+        expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+      });
+
+    test('that crash on starting never stop the recording', async () => {
+      window.SpeechRecognition = class { static available() {} constructor() { throw new Error('broken'); } };
+      server({ transcribe: { success: true, text: 'still works' } });
+      render(<InterviewPage />);
+      await record();
+      press('Stop recording');
+      await waitFor(() => expect(screen.getByLabelText('Your answer')).toHaveValue('still works'));
+    });
   });
 });

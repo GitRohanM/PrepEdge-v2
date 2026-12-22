@@ -6,6 +6,7 @@ import { ErrorCard } from './error-card';
 import { SkeletonCard } from './skeleton-card';
 import { Button } from './button';
 import { Badge } from './badge';
+import { fetchWithSession } from '@/lib/fetch-with-session';
 
 export function NotificationBell({ className, basePath = '/dashboard' }) {
   const [notifications, setNotifications] = useState([]);
@@ -18,7 +19,7 @@ export function NotificationBell({ className, basePath = '/dashboard' }) {
   const loadNotifications = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/notifications?limit=10', { credentials: 'include' });
+      const res = await fetchWithSession('/api/notifications?limit=10', { credentials: 'include' });
       const data = await res.json();
       if (!data.success || !Array.isArray(data.notifications)) throw new Error();
       setFailed(false);
@@ -43,7 +44,7 @@ export function NotificationBell({ className, basePath = '/dashboard' }) {
 
   const markAsRead = async (notificationIds) => {
     try {
-      await fetch('/api/notifications', {
+      await fetchWithSession('/api/notifications', {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -60,7 +61,7 @@ export function NotificationBell({ className, basePath = '/dashboard' }) {
 
   const markAllAsRead = async () => {
     try {
-      await fetch('/api/notifications', {
+      await fetchWithSession('/api/notifications', {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -75,7 +76,7 @@ export function NotificationBell({ className, basePath = '/dashboard' }) {
 
   const deleteNotification = async (notificationId) => {
     try {
-      await fetch('/api/notifications', {
+      await fetchWithSession('/api/notifications', {
         method: 'DELETE',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },

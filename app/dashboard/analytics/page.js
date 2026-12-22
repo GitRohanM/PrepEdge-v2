@@ -12,6 +12,7 @@ import { SkillBreakdown } from '@/components/ui/skill-breakdown';
 import { FocusNext } from '@/components/student/practice-agenda';
 import { InterviewStats, ScoreChart } from '@/components/student/progress-panels';
 import { focusSkill, PRACTICE_ZONE } from '@/lib/student-progress';
+import { fetchWithSession } from '@/lib/fetch-with-session';
 import '../overview.css';
 import './analytics.css';
 
@@ -72,7 +73,7 @@ export default function AnalyticsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/analytics/overview', { credentials: 'include', signal: controller.signal })
+    fetchWithSession('/api/analytics/overview', { credentials: 'include', signal: controller.signal })
       .then(response => response.json())
       .then(result => {
         if (controller.signal.aborted) return;

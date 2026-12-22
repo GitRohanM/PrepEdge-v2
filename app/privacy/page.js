@@ -15,7 +15,7 @@ export default function PrivacyPage() {
     <div className="room-theme">
       <Navbar />
       <main className="wrap legal-page">
-        <span className="kicker">Last updated March 2025</span>
+        <span className="kicker">Last updated December 2026</span>
         <h1 className="public-title">{metadata.title}</h1>
         <p className="public-lead">Your privacy matters to us. This policy explains how PrepEdge collects, uses, and safeguards your personal information.</p>
         <Section title="1. Information We Collect">
@@ -24,7 +24,7 @@ export default function PrivacyPage() {
             <li><strong>Account data:</strong> Name, email address, and password (hashed) when you register.</li>
             <li><strong>Profile data:</strong> Target role, experience level, skills, college, and profile photo (optional).</li>
             <li><strong>Interview data:</strong> Your answers, evaluation scores, and session history for feedback and analytics.</li>
-            <li><strong>Resume data:</strong> Uploaded resumes are processed for analysis and not stored permanently.</li>
+            <li><strong>Resume data:</strong> We don&apos;t keep the file you upload. We save the text we read from it, with your results, so you can look back at them.</li>
             <li><strong>Payment data:</strong> Processed through Razorpay. We do not store card details.</li>
           </ul>
         </Section>
@@ -42,7 +42,8 @@ export default function PrivacyPage() {
           <p>We do not sell your personal data. We share data only with:</p>
           <ul>
             <li><strong>Hiring companies:</strong> Applying sends the employer your name, email and cover note. You can also share your mock interview average for that application. The company sees the score at the time you share it. You can stop sharing in the Applications tab of the Job Board.</li>
-            <li><strong>AI providers (Groq):</strong> Your interview answers are sent to Groq&apos;s LLaMA model for evaluation. Data is not retained by Groq beyond the API call.</li>
+            <li><strong>AI provider (Groq):</strong> Your interview answers, voice recordings, resume text and coach messages are sent to Groq to be read or turned into text. PrepEdge does not store your voice recordings.</li>
+            <li><strong>Your browser&apos;s speech service:</strong> If you turn on &ldquo;Show my words while I speak&rdquo;, some browsers send the sound to their own speech service, such as Google&apos;s in Chrome. You can turn it off before you record.</li>
             <li><strong>Cloud storage (Cloudinary):</strong> Profile photos only.</li>
             <li><strong>Email providers (Resend):</strong> For transactional emails.</li>
             <li><strong>Payment processor (Razorpay):</strong> For payment processing only.</li>

@@ -78,7 +78,7 @@ There are four workspaces: `/dashboard` (student), `/interviewer`, `/company` an
 
 ### Authentication
 
-The API trusts only the app's own JWT in the httpOnly `accessToken` cookie (or a bearer token), issued by `setAuthCookies` in `lib/auth.js`. NextAuth (`lib/auth-options.js`) only handles the Google/GitHub handshake: `/auth/callback` then calls `POST /api/auth/oauth-session`, which swaps the NextAuth session for that cookie. The access token lasts 12 hours. A refresh cookie is set, but no refresh endpoint exists.
+The API trusts only the app's own JWT in the httpOnly `accessToken` cookie (or a bearer token), issued by `setAuthCookies` in `lib/auth.js`. NextAuth (`lib/auth-options.js`) only handles the Google/GitHub handshake: `/auth/callback` then calls `POST /api/auth/oauth-session`, which swaps the NextAuth session for that cookie. The access token lasts 12 hours. Signed-in pages use `fetchWithSession` (or `sendJson`, which calls it): on a 401 it renews the login through `POST /api/auth/refresh` and repeats the request once. The refresh cookie lasts 14 days and stops working after a password reset or suspension.
 
 There is no Next.js middleware or proxy file. `lib/middleware.js` is a helper, and page protection in `DashboardShell` is client-side only, so every route handler must enforce access itself.
 

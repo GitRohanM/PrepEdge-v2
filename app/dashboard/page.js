@@ -13,6 +13,7 @@ import { FocusNext, PracticeAgenda } from '@/components/student/practice-agenda'
 import { InterviewStats, ScoreChart, WeeklyGoal } from '@/components/student/progress-panels';
 import { RecentInterviews } from '@/components/student/recent-interviews';
 import { focusSkill } from '@/lib/student-progress';
+import { fetchWithSession } from '@/lib/fetch-with-session';
 import './overview.css';
 
 const shortcuts = [
@@ -29,7 +30,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/analytics/overview', { signal: controller.signal })
+    fetchWithSession('/api/analytics/overview', { signal: controller.signal })
       .then(r => r.json())
       .then(result => {
         if (controller.signal.aborted) return;

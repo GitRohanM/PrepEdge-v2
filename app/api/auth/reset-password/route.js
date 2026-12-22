@@ -25,6 +25,7 @@ export async function POST(request) {
     user.password             = password;
     user.resetPasswordToken   = undefined;
     user.resetPasswordExpires = undefined;
+    user.loginsValidFrom      = new Date(); // other devices must log in with the new password
     await user.save();
 
     return NextResponse.json({ success: true, message: 'Password reset successfully! You can now log in.' });

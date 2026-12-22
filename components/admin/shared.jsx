@@ -5,6 +5,7 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { BOOKING_ZONE } from '@/lib/booking-time';
+import { fetchWithSession } from '@/lib/fetch-with-session';
 
 export const number = n => n == null ? '—' : n.toLocaleString('en-IN');
 export const percent = n => n == null ? '—' : n + '%';
@@ -17,7 +18,7 @@ export function dateLabel(date, time = false) {
 }
 
 async function request(url, options) {
-  const response = await fetch(url, { credentials: 'include', cache: 'no-store', ...options });
+  const response = await fetchWithSession(url, { credentials: 'include', cache: 'no-store', ...options });
   const data = await response.json();
   if (response.ok === false || !data.success) throw new Error(data.message || 'Request failed. Please try again.');
   return data;

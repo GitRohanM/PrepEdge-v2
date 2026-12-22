@@ -10,6 +10,7 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { PRACTICE_ZONE } from '@/lib/student-progress';
 import { usePracticeRound } from './interview-request';
+import { fetchWithSession } from '@/lib/fetch-with-session';
 
 const dateLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: PRACTICE_ZONE });
 
@@ -20,7 +21,7 @@ export function AnswerFeedback({ id }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/report?sessionId=' + encodeURIComponent(id), { signal: controller.signal })
+    fetchWithSession('/api/report?sessionId=' + encodeURIComponent(id), { signal: controller.signal })
       .then(response => response.json())
       .then(data => {
         if (controller.signal.aborted) return;

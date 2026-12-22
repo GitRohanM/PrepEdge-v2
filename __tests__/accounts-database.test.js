@@ -1,7 +1,10 @@
 /** @jest-environment node */
 import { POST as login } from '@/app/api/auth/login/route';
+import { POST as refresh } from '@/app/api/auth/refresh/route';
+import { POST as resetPassword } from '@/app/api/auth/reset-password/route';
 import { POST as logout } from '@/app/api/auth/logout/route';
 import { applyRouteRateLimit } from '@/lib/api';
+import { generateRefreshToken, verifyAccessToken } from '@/lib/auth';
 import { RateLimitCounter, User } from '@/lib/models';
 import { findOrCreateSocialUser } from '@/lib/social-login';
 import { consumeUsage, releaseUsage } from '@/lib/usage';
@@ -147,5 +150,46 @@ describe('request limits', () => {
   test('one network cannot use unlimited identities', async () => {
     for (let i = 0; i < 5; i++) expect(await attempt('user' + i)).toBeNull();
     expect((await attempt('user6')).status).toBe(429);
+  });
+});
+
+describe('renewing a login', () => {
+  let user;
+  const renew = token => {
+    mockCookies = token ? [{ name: 'refreshToken', value: token }] : [];
+    return refresh(request());
+  };
+  beforeEach(async () => {
+    user = await User.create({ name: 'Asha', email: 'asha@example.com', password: 'First!Pass1', isVerified: true });
+  });
+  afterEach(() => { mockCookies = []; jest.useRealTimers(); });
+
+  test('gives a new access cookie to the same person', async () => {
+    const response = await renew(generateRefreshToken(user._id));
+    expect(response.status).toBe(200);
+    const access = response.headers.getSetCookie().find(cookie => cookie.startsWith('accessToken='));
+    expect(verifyAccessToken(access.split(/[=;]/)[1]).id).toBe(user.id);
+    expect(access).toContain('HttpOnly');
+  });
+
+  test('is refused without a valid login, or for a suspended account', async () => {
+    for (const token of [undefined, 'made-up']) {
+      const response = await renew(token);
+      expect(response.status).toBe(401);
+      expect(response.headers.getSetCookie()).toEqual([]);
+    }
+    await User.updateOne({ _id: user._id }, { isActive: false });
+    expect((await renew(generateRefreshToken(user._id))).status).toBe(401);
+  });
+
+  test('stops for older logins after a password reset, but works for new ones', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'], now: Date.now() - 5000 });
+    const old = generateRefreshToken(user._id);
+    jest.useRealTimers();
+    await User.updateOne({ _id: user._id }, { resetPasswordToken: 'reset', resetPasswordExpires: new Date(Date.now() + 60000) });
+    expect((await renew(old)).status).toBe(200);
+    expect((await resetPassword(request({ token: 'reset', password: 'Second!Pass2' }))).status).toBe(200);
+    expect((await renew(old)).status).toBe(401);
+    expect((await renew(generateRefreshToken(user._id))).status).toBe(200);
   });
 });

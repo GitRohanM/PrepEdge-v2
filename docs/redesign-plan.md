@@ -131,7 +131,7 @@ The site is live and the repository is public, so this comes before any visual w
 **Build after the redesign, in this order**
 
 1. **Keep the last answer after a refresh.** Built in the new practice page: the text is saved in the browser and comes back with **Resume interview**. Confirm it on the live site after release. It does not follow the student to another device.
-2. **Show words live while speaking.** Today the words appear only after recording stops. Use the browser's free speech recognition for a live preview, then replace it with the accurate transcript. Keep today's behaviour in browsers without it, and say that some browsers send the sound to their own speech service.
+2. **Show words live while speaking.** Built. Desktop Chrome, Edge and Firefox can read the recorder's own microphone track, so they show a rough preview that the accurate transcript replaces. Safari and phones would open the microphone twice and could spoil the recording, so they keep the earlier behaviour. Students can turn it off, and the page says that some browsers send the sound to their own speech service. Still to confirm with a real voice.
 3. **Try a question again and compare both answers** (items 2 and 3 below), with the 3D score blocks.
 
 This is the heart of the product and of your demo.
@@ -256,7 +256,7 @@ At the last count, tests covered 33% of lines, and 39 of 55 API files had no cov
 
 | Feature | Gap today | Finished when |
 | --- | --- | --- |
-| Sign-up, email, reset | No browser test. A password reset leaves old sessions signed in | Each email link works once, and a reset signs out other devices |
+| Sign-up, email, reset | No browser test. After a password reset, another device can stay signed in for up to 12 hours, but cannot renew | Each email link works once, and a reset signs out other devices |
 | Google and GitHub sign-in | Sign-out does not fully end the session | Signing out on a shared computer is final |
 | Mock interview | See Step 2 | See Step 2 |
 | History and analytics | Loads all sessions with full answers | Pages load a limited list, and charts match reports |

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { fetchWithSession } from '@/lib/fetch-with-session';
 
 // A failed request must not be presented as a successful empty list.
 export function useWorkspaceList(url, key) {
@@ -14,7 +15,7 @@ export function useWorkspaceList(url, key) {
     const controller = new AbortController();
     setLoading(true);
     setFailed(false);
-    fetch(url, { credentials: 'include', signal: controller.signal })
+    fetchWithSession(url, { credentials: 'include', signal: controller.signal })
       .then(response => response.json())
       .then(result => {
         if (controller.signal.aborted) return;
