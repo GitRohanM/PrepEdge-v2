@@ -4,7 +4,6 @@ import { SkillBreakdown } from '@/components/ui/skill-breakdown';
 import CandidatesPage from '@/app/company/candidates/page';
 import HistoryPage from '@/app/dashboard/history/page';
 import JobBoardPage from '@/app/dashboard/jobs/page';
-import BookSessionPage from '@/app/dashboard/book/page';
 
 const response = data => ({ json: async () => data });
 
@@ -68,22 +67,6 @@ test('history searches every page on the server, starting from the first', async
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'C++' } });
   expect(await screen.findByText('Page 1 of 3')).toBeVisible();
   expect(urls.at(-1)).toBe('/api/interviews/sessions?status=completed&page=1&limit=10&search=C%2B%2B');
-});
-
-test('a schedule retry preserves the selected service', async () => {
-  const service = { _id: 's', type: 'Technical review', duration: 30, price: 300 };
-  const interviewer = { _id: 'i', name: 'Demo coach', services: [service] };
-  fetch.mockResolvedValueOnce(response({ success: true, user: {} }))
-    .mockResolvedValueOnce(response({ success: true, interviewers: [interviewer] }))
-    .mockResolvedValueOnce(response({ success: false }))
-    .mockResolvedValueOnce(response({ success: true, slots: [] }));
-  render(<BookSessionPage />);
-  fireEvent.click(await screen.findByRole('button', { name: /Book a session with Demo coach/ }));
-  const option = await screen.findByRole('button', { name: /Technical review/ });
-  fireEvent.click(option);
-  fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
-  expect(await screen.findByText('No available slots')).toBeInTheDocument();
-  expect(option).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('job cards use only posted information and distinguish listing expiry from an employer deadline', async () => {

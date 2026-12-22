@@ -155,3 +155,5 @@
   .workspace .notification-list { max-height: calc(100dvh - 80px); overflow-y: auto; }
 }
 .account-initial { background: var(--voice); color: var(--night-ink); }
+.back-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 14px; font-weight: 600; color: var(--grape); }
+.back-link:hover { text-decoration: underline; text-underline-offset: 4px; }

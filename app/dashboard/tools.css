@@ -3,8 +3,6 @@
 .workspace-content .tool-page h1, .workspace-content .coach-page h1 { font-size: clamp(32px, 3.4vw, 50px); font-weight: 800; line-height: 1.03; letter-spacing: -.03em; text-wrap: balance; }
 .tool-lead { margin: 10px 0 30px; font-size: 18px; color: var(--copy); }
 .tool-page section > h2 { margin-bottom: 14px; font-size: 24px; }
-.back-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 14px; font-weight: 600; color: var(--grape); }
-.back-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .workspace-content .tool-field { display: block; font-weight: 600; font-size: 16px; color: var(--ink); }
 .tool-field :is(select, input) { display: block; width: 100%; min-height: 52px; margin-top: 8px; padding: 10px 14px; border: 1.5px solid color-mix(in srgb, var(--ink) 44%, transparent); border-radius: 6px; background-color: var(--panel); color: var(--ink); font-size: 17px; font-weight: 450; }
 .tool-wait { margin-bottom: 14px; font-size: 18px; }

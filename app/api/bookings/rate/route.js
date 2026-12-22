@@ -42,7 +42,7 @@ export async function POST(request) {
       rating: { $gt: 0 }
     });
 
-    let newAvg = 4.9; // Default fallback
+    let newAvg = ratingVal;
     if (ratedBookings.length > 0) {
       const sum = ratedBookings.reduce((acc, curr) => acc + curr.rating, 0);
       newAvg = Number((sum / ratedBookings.length).toFixed(2));

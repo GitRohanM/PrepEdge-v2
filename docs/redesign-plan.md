@@ -37,7 +37,7 @@ These are sensible defaults, so work can start. Change any of them before the st
 
 ## The 3D design
 
-**Changed on 22 December 2026.** The first toon-style desk did not look 3D, so the homepage now uses one realistic blue interview room. Blue is always the room and yellow is always the candidate's voice. The views are still pictures rendered in advance from [room.py](../scratch/interview-room/README.md), so visitors download no 3D code. The notes below about cream, violet, toon materials and live scenes describe the earlier idea. The colours and type live in [design.css](../app/design.css), so the whole app shares them. The student sidebar, Overview, Resume, AI Coach, Study Plan, Analytics and History are redesigned. The other dashboard pages have the new colours but still need their layouts improved, one group at a time.
+**Changed on 22 December 2026.** The first toon-style desk did not look 3D, so the homepage now uses one realistic blue interview room. Blue is always the room and yellow is always the candidate's voice. The views are still pictures rendered in advance from [room.py](../scratch/interview-room/README.md), so visitors download no 3D code. The notes below about cream, violet, toon materials and live scenes describe the earlier idea. The colours and type live in [design.css](../app/design.css), so the whole app shares them. The student sidebar, Overview, Resume, AI Coach, Study Plan, Analytics, History, Book Session and My Bookings are redesigned. The other dashboard pages have the new colours but still need their layouts improved, one group at a time.
 
 ### Where 3D appears
 
@@ -263,7 +263,7 @@ At the last count, tests covered 33% of lines, and 39 of 55 API files had no cov
 | Résumé analysis | Past analyses now have a screen. If the AI fails, it still uses a credit | History is visible, and failures cost nothing |
 | AI coach | "Persistent" memory is erased at sign-out. Code in older messages can break its summary | Memory lasts for Pro users until they clear it |
 | Study plan | Skills are not carried into practice | Each task opens a matching practice round |
-| Expert booking | See Step 1. New experts show a 4.9 rating with no reviews | Payment, confirmation and rating work end to end, and new experts show "New" |
+| Expert booking | See Step 1. Ratings now come only from real reviews. Payment results stay on screen instead of in a pop-up | Payment, confirmation and rating work end to end, and new experts show "New" |
 | Plans | The Elite discount and booking access are advertised but not applied | Prices and access match the pricing page, or the claim is removed |
 | Jobs and applications | Score sharing can include AI-failure estimates | Only real scores are shared, and only with consent |
 | Company hiring | The applicant list has no page limit | Paged list, and candidates are told about changes |
