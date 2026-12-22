@@ -57,6 +57,8 @@ export async function GET(request) {
             category:     a.category,
             difficulty:   a.difficulty,
             answered:     Boolean(a.userAnswer && a.userAnswer !== ''),
+            // Lets a resumed round show earlier answers beside the right question
+            ...(a.userAnswer && { answer: a.userAnswer, evaluation: a.evaluation }),
           }))
         : undefined,
     }));

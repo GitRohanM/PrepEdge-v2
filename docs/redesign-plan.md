@@ -37,7 +37,7 @@ These are sensible defaults, so work can start. Change any of them before the st
 
 ## The 3D design
 
-**Changed on 22 December 2026.** The first toon-style desk did not look 3D, so the homepage now uses one realistic blue interview room. Blue is always the room and yellow is always the candidate's voice. The views are still pictures rendered in advance from [room.py](../scratch/interview-room/README.md), so visitors download no 3D code. The notes below about cream, violet, toon materials and live scenes describe the earlier idea. The look lives in [room.css](../app/room.css), and every public and sign-in page uses it. The dashboards still use the old style until Step 7.
+**Changed on 22 December 2026.** The first toon-style desk did not look 3D, so the homepage now uses one realistic blue interview room. Blue is always the room and yellow is always the candidate's voice. The views are still pictures rendered in advance from [room.py](../scratch/interview-room/README.md), so visitors download no 3D code. The notes below about cream, violet, toon materials and live scenes describe the earlier idea. The look lives in [room.css](../app/room.css), and every public and sign-in page uses it, as does the practice round. The other dashboard pages still use the old style until Step 7.
 
 ### Where 3D appears
 
@@ -125,6 +125,8 @@ The site is live and the repository is public, so this comes before any visual w
 **You will learn:** idempotency (doing the same thing twice has the same effect as once), database indexes and webhooks.
 
 ### Step 2 · Perfect the interview
+
+**Started on 22 December 2026.** The page is split into small files with one state machine (item 1). Estimates are labelled in the round and its results (part of item 4), drafts and resuming are dependable (item 5), and recording handles Safari, a blocked microphone, failed transcripts and leaving early (item 6). Trying a question again and comparing attempts (items 2 and 3) come next.
 
 This is the heart of the product and of your demo.
 

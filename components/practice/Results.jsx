@@ -1,0 +1,75 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useRef } from 'react';
+import { Plus } from 'lucide-react';
+import { downloadReport, isEstimate, skillAverages, wasSkipped } from './round';
+
+export function Results({ round, onAgain }) {
+  const { questions, summary, config } = round;
+  const heading = useRef(null);
+  const skills = skillAverages(questions);
+  const scored = skills.length > 0;
+  const estimated = questions.some(question => isEstimate(question.evaluation));
+  const lowest = scored && [...skills].sort((a, b) => a.score - b.score)[0];
+  const topics = [...new Set(questions.flatMap(question => question.evaluation?.suggestedTopics || []))];
+  const minutes = Math.round((summary.totalTimeSpent || 0) / 60);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+
+  return (
+    <div className="room-theme practice-results">
+      <header><b>{config.role}</b><Link href="/dashboard">Leave the room</Link></header>
+      <main>
+        <section className="practice-outcome">
+          <div>
+            <h1 ref={heading} tabIndex={-1}>{scored ? `You scored ${summary.avgScore} out of 100.` : 'No answers to score this time.'}</h1>
+            <p>{scored
+              ? <>You answered {summary.answeredQuestions} of {questions.length} questions{minutes > 0 && <> in {minutes} {minutes === 1 ? 'minute' : 'minutes'}</>}. {summary.grade && <>That’s grade {summary.grade}{summary.passed ? ', a pass' : ', below the pass mark of 60'}.</>}</>
+              : 'Answer at least one question to get a score and feedback.'}</p>
+            {estimated && <p className="practice-estimate">Some scores are basic estimates, because AI scoring was unavailable.</p>}
+            <div>
+              <button type="button" className="ink-button light-button" onClick={onAgain}>Start another round</button>
+              {scored && <button type="button" className="ink-button practice-plain" onClick={() => downloadReport(round)}>Download report</button>}
+            </div>
+          </div>
+          {scored && (
+            <ul className="practice-skills" aria-label="Average score for each skill">
+              {skills.map(({ key, name, score }) => <li key={key}><span>{name}</span><b>{score}</b><i style={{ width: score + '%' }} /></li>)}
+            </ul>
+          )}
+        </section>
+
+        <div className="wrap practice-review">
+          <section aria-labelledby="review-title">
+            <h2 id="review-title">Question by question</h2>
+            {questions.map((question, i) => {
+              const { evaluation } = question;
+              const answered = evaluation && !wasSkipped(question);
+              return (
+                <details key={i}>
+                  <summary><span>{question.text}</span><b>{answered ? evaluation.score : evaluation ? 'Skipped' : 'Not answered'}</b><Plus size={20} aria-hidden="true" /></summary>
+                  <div>
+                    {answered && <blockquote>{question.answer}</blockquote>}
+                    {answered && <p>{evaluation.feedback}</p>}
+                    {answered && evaluation.strengths?.length > 0 && <p><b>What worked:</b> {evaluation.strengths.join('; ')}</p>}
+                    {answered && evaluation.improvements?.length > 0 && <p><b>Try next:</b> {evaluation.improvements.join('; ')}</p>}
+                    {evaluation?.modelAnswerHint && <p><b>A strong answer:</b> {evaluation.modelAnswerHint}</p>}
+                    {answered && isEstimate(evaluation) && <p>This score is a basic estimate.</p>}
+                    {!evaluation && <p>You finished the round before this question.</p>}
+                  </div>
+                </details>
+              );
+            })}
+          </section>
+          {lowest && (
+            <aside>
+              <h2>Work on {lowest.name.toLowerCase()} next</h2>
+              <p>It’s your lowest skill in this round, at {lowest.score}.</p>
+              {topics.length > 0 && <><h3>Topics to study</h3><ul>{topics.map(topic => <li key={topic}>{topic}</li>)}</ul></>}
+            </aside>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

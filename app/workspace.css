@@ -133,34 +133,10 @@
   .metric b { font-size: 21px; }
 }
 
-/* Interview setup and administration */
-.interview-settings { container-type: inline-size; }
-.workspace-content .interview-settings label { display: inline-block; font-size: 14px; text-transform: none; letter-spacing: normal; font-weight: 670; color: var(--ink); }
-.interview-settings select { background-color: var(--paper); color: var(--ink); border-color: var(--card-line); }
-.interview-settings .interview-slider { background: var(--lavender); }
-.interview-settings .interview-slider::-webkit-slider-thumb { background: var(--grape); border-color: var(--ink); box-shadow: none; }
-.segments { display: flex; padding: 4px; gap: 4px; border-radius: 12px; background: var(--paper); border: 1px solid var(--card-line); }
-.segments label { flex: 1; min-width: 0; cursor: pointer; }
-.segments label > span { display: flex; align-items: center; gap: 6px; justify-content: center; color: var(--copy); border-radius: 8px; min-height: 40px; font-weight: 600; font-size: 14px; }
-.segments label:hover > span { background: var(--lavender); }
-.segments input:checked + span { background: var(--lavender); color: var(--grape); box-shadow: inset 0 0 0 1.5px var(--grape); }
-.segments input:focus-visible + span { outline: 2px solid var(--grape); outline-offset: 2px; }
-.interview-summary { padding: 18px 24px; background: var(--lavender); display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--card-line); }
-.interview-summary h2 { font-size: clamp(21px, 2vw, 26px); }
-.interview-summary .kicker { font-size: 11px; margin-bottom: 8px; }
-.interview-summary p { font-size: 14px; margin-top: 6px; color: var(--copy); }
-.interview-summary img { width: min(40%, 144px); }
+/* Administration */
 .admin-summary { background: var(--lavender); padding: clamp(16px, 2.2vw, 35px); border: 1.5px solid var(--ink); border-radius: 20px; }
 .admin-metric { background: var(--panel); border: 1px solid var(--card-line); padding: 16px; border-radius: 14px; }
 .admin-metric .text-slate-400 { color: var(--copy); }
-@container (max-width: 430px) {
-  .segments label > span { font-size: 12px; }
-  .segments svg { display: none; }
-}
-@container (max-width: 282px) {
-  .segments { flex-wrap: wrap; }
-  .segments label { flex-basis: 43%; }
-}
 
 .upload-drop { padding: 20px; text-wrap: balance; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; width: 100%; min-height: 240px; border: 2px dashed var(--grape); color: var(--copy); background: var(--lavender); font-size: 14px; border-radius: 16px; }
 .upload-drop .sticker { background: var(--sun); margin-bottom: 12px; }

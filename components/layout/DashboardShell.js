@@ -11,6 +11,7 @@ import { ProfileAvatar } from '@/components/ui/profile-avatar';
 import { NotificationBell } from '@/components/ui/notification-bell';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { dashboardPath } from '@/lib/dashboard-path';
+import { DRAFT_KEY } from '@/components/practice/round';
 import Loading from '@/app/loading';
 
 const UserContext = createContext(null);
@@ -98,7 +99,7 @@ function Sidebar({ mini, navItems, current, onClose, onToggle, ...account }) {
   );
 }
 
-export default function DashboardShell({ children, navItems, roleName, accountTypeCheck, topBarExtra, basePath }) {
+export default function DashboardShell({ children, navItems, roleName, accountTypeCheck, topBarExtra, basePath, fullScreenPaths = [] }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -135,10 +136,12 @@ export default function DashboardShell({ children, navItems, roleName, accountTy
   async function logout() {
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
     localStorage.removeItem('user');
+    localStorage.removeItem(DRAFT_KEY);
     router.replace('/login');
   }
 
   if (!user) return <Loading />;
+  if (fullScreenPaths.includes(pathname)) return <UserContext.Provider value={user}>{children}</UserContext.Provider>;
   const account = { user, basePath, roleName, logout };
   const sidebar = { ...account, navItems, current };
   return (

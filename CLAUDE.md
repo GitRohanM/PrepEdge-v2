@@ -125,6 +125,10 @@ Nearly every page is a client component that fetches its own data. All workspace
 
 "Practice again" links use `usePracticeRound` (`components/student/interview-request.js`), which passes settings in memory instead of the URL so that a refresh or shared link cannot spend an interview credit.
 
+The practice round (`app/dashboard/interview`) fills the screen without the sidebar, through `fullScreenPaths` on `DashboardShell`. Its steps all go through `roundReducer` in `components/practice/round.js`, and the unfinished answer is kept in `localStorage` until it is submitted.
+
+Public pages and the practice round use the blue room look: wrap the page in `room-theme` (`app/room.css`). The other dashboards still use `app/design.css`.
+
 Styling combines Tailwind with CSS variables from `app/globals.css` and `app/design.css`. `app/workspace.css` and `app/public.css` cover the dashboard and public pages, and some routes add their own CSS file. Many files in `components/ui` are unused, so check for imports before extending one.
 
 ## Tests
