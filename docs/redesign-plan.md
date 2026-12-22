@@ -37,7 +37,7 @@ These are sensible defaults, so work can start. Change any of them before the st
 
 ## The 3D design
 
-**Changed on 22 December 2026.** The first toon-style desk did not look 3D, so the homepage now uses one realistic blue interview room. Blue is always the room and yellow is always the candidate's voice. The views are still pictures rendered in advance from [room.py](../scratch/interview-room/README.md), so visitors download no 3D code. The notes below about cream, violet, toon materials and live scenes describe the earlier idea. The look lives in [room.css](../app/room.css), and pricing, login, sign-up and the password pages use it too. Contact, the legal pages and every dashboard still use the old style until Step 7.
+**Changed on 22 December 2026.** The first toon-style desk did not look 3D, so the homepage now uses one realistic blue interview room. Blue is always the room and yellow is always the candidate's voice. The views are still pictures rendered in advance from [room.py](../scratch/interview-room/README.md), so visitors download no 3D code. The notes below about cream, violet, toon materials and live scenes describe the earlier idea. The look lives in [room.css](../app/room.css), and every public and sign-in page uses it. The dashboards still use the old style until Step 7.
 
 ### Where 3D appears
 

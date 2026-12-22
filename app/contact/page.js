@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useState, useEffect } from 'react';
 import { Footer } from '@/components/landing/Footer';
 import { Navbar } from '@/components/landing/Navbar';
@@ -84,27 +85,27 @@ export default function ContactPage() {
 
 
   return (
-    <>
+    <div className="room-theme">
       <Navbar />
-      <main className="wrap section-block contact-page">
-        <div>
-          <span className="kicker">Contact us</span>
-          <h1 className="public-title">Let’s <em>talk.</em></h1>
+      <main className="contact-page">
+        <div className="contact-room">
+          <Image src="/landing/room/seat.webp" width={1920} height={1080} alt="" unoptimized loading="eager" />
+          <h1>Let’s talk.</h1>
           <p>Have a question, found a bug, or want to work together? Send a message to the PrepEdge team.</p>
           <ul>
-            <li><Mail /> <a className="text-link" href="mailto:prepedge.app@gmail.com">prepedge.app@gmail.com</a></li>
-            <li><Calendar /> Monday to Saturday, 9 am to 6 pm IST</li>
+            <li><Mail /> <a href="mailto:prepedge.app@gmail.com">prepedge.app@gmail.com</a></li>
+            <li><Calendar /> Mon to Sat, 9 am to 6 pm IST</li>
             <li><Clock /> Replies within 24 hours</li>
           </ul>
         </div>
         {sent ? (
-          <div className="paper-card" role="status">
+          <div className="contact-form" role="status">
             <CheckCircle className="text-brand mb-5" size={40} /><h2>Message sent</h2>
             <p>Thanks for reaching out. We’ll reply to {form.email}.</p>
             <button className="ink-button" onClick={() => { setForm(initial); setSent(false); }}>Send another message</button>
           </div>
         ) : (
-          <form className="paper-card form-stack" onSubmit={handleSubmit}>
+          <form className="contact-form form-stack" onSubmit={handleSubmit}>
             <fieldset>
               <legend>What can we help with?</legend>
               <div className="inquiry-types">
@@ -129,6 +130,6 @@ export default function ContactPage() {
         )}
       </main>
       <Footer />
-    </>
+    </div>
   );
 }

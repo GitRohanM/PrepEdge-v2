@@ -3,9 +3,6 @@
 .section-block h2, .public-title { font-size: clamp(36px, 4vw, 58px); letter-spacing: -.052em; }
 .section-block em, .public-title em { color: var(--grape); font-style: normal; }
 .section-block p, .question-list p, .public-lead { color: var(--copy); line-height: 1.65; }
-.paper-card {
-  border: 1.75px solid var(--ink); border-radius: 20px; background: var(--panel); padding: clamp(24px, 2.3vw, 36px);
-}
 .sticker { display: inline-grid; place-items: center; border: 2px solid var(--stroke); color: var(--stroke); width: 54px; height: 54px; border-radius: 16px; box-shadow: 2px 2px var(--stroke); transform: rotate(-6deg); }
 .faq-layout { display: grid; grid-template-columns: 4fr 5fr; align-items: start; gap: 8%; }
 .faq-layout h2 { margin-bottom: 16px; }
@@ -111,19 +108,12 @@ h1 + .form-stack { margin-top: 25px; }
 .payment-note, .contact-page li, .inquiry-types button { display: flex; align-items: center; gap: 9px; }
 .contact-page li svg { color: var(--grape); flex-shrink: 0; }
 .payment-note { justify-content: center; margin-top: 32px; text-align: center; }
-.contact-page { display: grid; grid-template-columns: 4fr 6fr; gap: 7%; align-items: start; max-width: 1120px; }
-.contact-page p { margin-block: 20px 32px; font-size: 18px; overflow-wrap: anywhere; }
 .contact-page li { margin-bottom: 18px; font-size: 15px; gap: 14px; }
 .contact-page li svg { width: 19px; }
-.contact-page .paper-card { min-width: 0; box-shadow: 5px 5px var(--stroke); }
 .inquiry-types { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .inquiry-types button { padding: 12px; border-radius: 10px; border: 1.5px solid var(--rule); font-size: 14px; font-weight: 650; }
 .inquiry-types button[aria-pressed=true], .inquiry-types button:hover { background: var(--lavender); border-color: var(--grape); color: var(--grape); }
-@media (max-width: 920px) {
-  .contact-page { grid-template-columns: 1fr; gap: 30px; max-width: 600px; margin-inline: auto; }
-}
 @media (max-width: 550px) {
-  .contact-page .paper-card { padding: 19px; }
   .inquiry-types { gap: 7px; }
   .inquiry-types button { padding: 12px 5px; font-size: 12px; gap: 5px; justify-content: center; }
   .billing-cycle button { padding: 8px 12px; }

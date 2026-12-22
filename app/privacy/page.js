@@ -12,7 +12,7 @@ function Section({ title, children }) {
 
 export default function PrivacyPage() {
   return (
-    <>
+    <div className="room-theme">
       <Navbar />
       <main className="wrap legal-page">
         <span className="kicker">Last updated March 2025</span>
@@ -66,6 +66,6 @@ export default function PrivacyPage() {
         </Section>
       </main>
       <Footer />
-    </>
+    </div>
   );
 }

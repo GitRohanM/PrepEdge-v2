@@ -1,8 +1,8 @@
 /*
- * The blue room look, used by the homepage, pricing and sign-in pages.
+ * The blue room look, used by every public page and the sign-in pages.
  * Blue is always the room and yellow is always the candidate's voice.
  * Wrap a page in "room-theme" and shared parts such as buttons, navigation and forms pick it up.
- * Dashboards and the other public pages still use design.css.
+ * Dashboards still use design.css.
  */
 .room-theme {
   --display-font: 'Archivo Variable', Arial, sans-serif;
@@ -104,10 +104,47 @@
 .room-theme .role-options b { font-size: 22px; font-weight: 700; }
 .room-theme .role-options small { font-size: 16px; }
 
+/* Contact */
+.contact-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.contact-room { position: relative; isolation: isolate; overflow: hidden; padding: 64px 40px; min-height: 720px; background: var(--room); color: #fff; --focus-color: var(--voice); }
+.contact-room img { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; object-position: 35% 50%; }
+.contact-room h1 { font-size: clamp(44px, 6vw, 88px); line-height: 1; }
+.contact-room p { max-width: 32ch; margin: 18px 0 28px; font-size: 19px; line-height: 1.45; }
+.contact-page .contact-room li { margin-bottom: 14px; gap: 12px; font-size: 16px; }
+.contact-page .contact-room li svg { color: inherit; }
+.contact-room a { text-decoration: underline; text-underline-offset: 4px; }
+.contact-form { align-self: center; width: 100%; max-width: 640px; margin-inline: auto; padding: 56px 40px; }
+.contact-form h2 { font-size: 40px; }
+.contact-form > p { margin: 14px 0 24px; color: var(--copy); overflow-wrap: anywhere; }
+.contact-form fieldset { min-width: 0; }
+.contact-form label > [role=alert] { display: block; margin-top: 6px; color: #b3261e; }
+.dark .contact-form label > [role=alert] { color: #ffb4ab; }
+.room-theme .inquiry-types button { min-height: 48px; border-radius: 6px; font-size: 15px; }
+.room-theme .inquiry-types button[aria-pressed=true] { background: var(--grape); border-color: var(--grape); color: var(--paper); }
+
+/* Privacy and terms */
+.room-theme .legal-page { max-width: 760px; padding-block: 72px 96px; }
+.room-theme .legal-page h1 { font-size: clamp(40px, 5vw, 66px); line-height: 1; }
+.room-theme .legal-page h2 { font-size: 26px; line-height: 1.2; }
+
+/* Page not found */
+.empty-room { isolation: isolate; overflow: hidden; min-height: 100dvh; display: flex; flex-direction: column; padding: 28px 40px 40px; }
+.room-theme.empty-room { background: var(--room); color: #fff; --ink: #fff; --focus-color: var(--voice); }
+.empty-room > img { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; }
+.empty-room h1 { max-width: 10ch; margin-top: 72px; font-size: clamp(40px, 5.4vw, 84px); line-height: 1; }
+.empty-room p { max-width: 30ch; margin: 20px 0 28px; font-size: 19px; line-height: 1.45; }
+
 @media (max-width: 960px) {
   .price-columns { grid-template-columns: minmax(0, 1fr); gap: 44px; }
 }
 @media (max-width: 850px) {
+  .contact-page { grid-template-columns: minmax(0, 1fr); }
+  .contact-room { min-height: 580px; padding: 44px 20px; }
+  .contact-room p { max-width: 27ch; }
+  .contact-form { padding: 40px 20px; }
+  .empty-room { padding: 20px 20px 32px; }
+  .empty-room h1 { margin-top: 48px; }
+  .empty-room > img { object-position: 47% 50%; }
   /* The picture is hidden here, so the top bar carries the blue. */
   .room-theme .account-main { padding-top: 0; }
   .room-theme .account-main > header { margin-inline: -24px; padding: 14px 24px; background: var(--room); --ink: #fff; --lavender: #ffffff26; --focus-color: var(--voice); }

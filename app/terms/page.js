@@ -12,7 +12,7 @@ function Section({ title, children }) {
 
 export default function TermsPage() {
   return (
-    <>
+    <div className="room-theme">
       <Navbar />
       <main className="wrap legal-page">
         <span className="kicker">Last updated March 2025</span>
@@ -61,6 +61,6 @@ export default function TermsPage() {
         </Section>
       </main>
       <Footer />
-    </>
+    </div>
   );
 }
