@@ -11,10 +11,12 @@ const post = (url, body) => fetch(url, {
  * Pays for one expert session.
  * onSettled runs once money may have moved: { status: 'requested' | 'refund' | 'unconfirmed', message }.
  * `notice` covers everything before that, when nothing was charged.
+ * `quote` is the server's price when it differs from the one on screen. The student must press pay again to accept it.
  */
 export function useSessionCheckout({ user, onSettled }) {
   const [paying, setPaying] = useState(false);
   const [notice, setNotice] = useState('');
+  const [quote, setQuote] = useState(null);
   const busy = useRef(false);
 
   function release(message = '') {
@@ -37,7 +39,7 @@ export function useSessionCheckout({ user, onSettled }) {
     onSettled(outcome);
   }
 
-  async function pay({ service, slot, notes, expertName }) {
+  async function pay({ service, slot, notes, expertName, price }) {
     // State updates arrive after a second fast click, so a ref does the blocking.
     if (busy.current) return;
     busy.current = true;
@@ -46,6 +48,12 @@ export function useSessionCheckout({ user, onSettled }) {
     try {
       const data = await (await post('/api/razorpay/order', { serviceId: service._id, slotId: slot._id, studentNotes: notes })).json();
       if (!data.success) throw new Error(data.message || 'We couldn’t start the payment. Please try again.');
+
+      // A plan can end, or an expert can change a price, while the page is open.
+      if (data.amount !== price) {
+        setQuote(data.amount);
+        throw new Error('The price has changed. Check the new total, then press pay again. Nothing was charged.');
+      }
 
       if (data.isMock) {
         await confirm({ razorpayOrderId: data.order.id, razorpayPaymentId: `pay_mock_${Date.now()}`, razorpaySignature: 'mock_signature' });
@@ -81,5 +89,5 @@ export function useSessionCheckout({ user, onSettled }) {
     }
   }
 
-  return { pay, paying, notice, clearNotice: () => setNotice('') };
+  return { pay, paying, notice, quote, clear: () => { setNotice(''); setQuote(null); } };
 }

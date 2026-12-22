@@ -8,6 +8,7 @@ import { connectDB } from '@/lib/db';
 import { Booking, InterviewerService, TimeSlot, User } from '@/lib/models';
 import { HOLD_MS, holdSlot, releaseHold } from '@/lib/booking-payments';
 import { createRazorpayOrder, mockPaymentsAllowed, razorpayKeys } from '@/lib/razorpay';
+import { getPlanLimits, sessionPrice } from '@/lib/plans';
 import { startOfSession } from '@/lib/booking-time';
 import { logError } from '@/lib/logger';
 
@@ -35,11 +36,15 @@ export async function POST(request) {
   if (!service?.isActive || !await User.exists({ ...publicInterviewer, _id: service.interviewer })) {
     return jsonError('Service not found or no longer available', 404);
   }
-  const amount = Number(service.price);
-  if (!Number.isFinite(amount) || amount <= 0) return jsonError('This service has no valid price configured');
+  const price = Number(service.price);
+  if (!Number.isFinite(price) || price <= 0) return jsonError('This service has no valid price configured');
 
   const keys = razorpayKeys();
   if (!keys && !mockPaymentsAllowed()) return jsonError('Payments are unavailable.', 503);
+
+  // Read the plan now, so an expired one never gets the discount.
+  const student = await User.findById(auth.userId).select('plan planStatus planExpiresAt').lean();
+  const amount = sessionPrice(price, getPlanLimits(student));
 
   const slot = await TimeSlot.findOne({ _id: slotId, interviewer: service.interviewer }).lean();
   if (!slot || !(startOfSession(slot) > Date.now())) return unavailable();
@@ -81,6 +86,7 @@ export async function POST(request) {
       date: slot.date,
       startTime: slot.startTime,
       amount,
+      discount: price - amount,
       status: 'pending_payment',
       razorpayOrderId: order.id,
       studentNotes,

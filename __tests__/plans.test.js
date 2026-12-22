@@ -7,6 +7,7 @@ const {
   planAllows,
   planAtLeast,
   priceFor,
+  sessionPrice,
   cycleDurationDays,
   currentUsagePeriod,
   currentUsageDay,
@@ -15,6 +16,13 @@ const {
 const { getUsage, checkUsage } = require('../lib/usage');
 
 describe('lib/plans pricing', () => {
+  test('only Elite gets money off expert sessions, in whole rupees and never free', () => {
+    expect(sessionPrice(500, PLAN_LIMITS.elite)).toBe(400);
+    expect(sessionPrice(999, PLAN_LIMITS.elite)).toBe(799);
+    expect(sessionPrice(1, PLAN_LIMITS.elite)).toBe(1);
+    for (const limits of [PLAN_LIMITS.free, PLAN_LIMITS.pro, undefined]) expect(sessionPrice(999, limits)).toBe(999);
+  });
+
   test('Pro and Elite have the documented prices', () => {
     expect(PLANS.pro.price.monthly).toBe(499);
     expect(PLANS.pro.price.annual).toBe(4788);
@@ -90,12 +98,12 @@ describe('planAllows() and planAtLeast()', () => {
     const u = { plan: 'pro', planExpiresAt: future };
     expect(planAllows(u, 'studyPlanEnabled')).toBe(true);
     expect(planAllows(u, 'coachMemoryEnabled')).toBe(true);
-    expect(planAllows(u, 'expertSessionsEnabled')).toBe(false);
+    expect(planAllows(u, 'expertSessionDiscountPct')).toBe(false);
   });
 
   test('Elite users unlock expert sessions and priority support', () => {
     const u = { plan: 'elite', planExpiresAt: future };
-    expect(planAllows(u, 'expertSessionsEnabled')).toBe(true);
+    expect(planAllows(u, 'expertSessionDiscountPct')).toBe(true);
     expect(planAllows(u, 'prioritySupport')).toBe(true);
   });
 

@@ -2,7 +2,9 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import BookSessionPage from '@/app/dashboard/book/page';
 import BookingsPage from '@/app/dashboard/bookings/page';
 
-jest.mock('@/components/layout/DashboardShell', () => ({ useWorkspaceUser: () => ({ name: 'Asha', email: 'asha@example.com', phone: '9' }) }));
+jest.mock('@/components/layout/DashboardShell', () => ({ useWorkspaceUser: () => mockUser }));
+let mockUser;
+const elite = { planSummary: { name: 'Elite', limits: { expertSessionDiscountPct: 20 } } };
 
 const json = data => ({ json: async () => data });
 const services = [{ _id: 'service', type: 'Mock interview', duration: 60, price: 1500 }, { _id: 'other', type: 'Resume review', duration: 30, price: 500 }];
@@ -11,7 +13,7 @@ const slot = { _id: 'slot', date: '2035-05-01', startTime: '10:00' };
 
 describe('booking an expert', () => {
   let posts, checkout;
-  function server({ order = { success: true, keyId: 'key', order: { id: 'order_1', amount: 150000 }, holdSeconds: 600 }, create = { success: true }, slots = () => ({ success: true, slots: [slot] }), experts = () => ({ success: true, interviewers: [expert] }) } = {}) {
+  function server({ order = { success: true, keyId: 'key', order: { id: 'order_1', amount: 150000 }, holdSeconds: 600, amount: 1500 }, create = { success: true }, slots = () => ({ success: true, slots: [slot] }), experts = () => ({ success: true, interviewers: [expert] }) } = {}) {
     posts = [];
     fetch.mockReset();
     fetch.mockImplementation(async (url, options = {}) => {
@@ -25,17 +27,18 @@ describe('booking an expert', () => {
   }
   beforeEach(() => {
     checkout = undefined;
+    mockUser = { name: 'Asha', email: 'asha@example.com', phone: '9' };
     window.scrollTo = jest.fn();
     window.Razorpay = class { constructor(options) { checkout = { options, open: jest.fn(), events: {} }; } on(name, run) { checkout.events[name] = run; } open() { checkout.open(); } };
   });
   afterEach(() => { delete window.Razorpay; });
 
-  async function choose() {
+  async function choose(label = 'Pay ₹1,500') {
     render(<BookSessionPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'See times with Meera' }));
     fireEvent.click(screen.getByRole('radio', { name: /Mock interview/ }));
     fireEvent.click(await screen.findByRole('radio', { name: '10:00 AM' }));
-    return screen.getByRole('button', { name: 'Pay ₹1,500' });
+    return screen.getByRole('button', { name: label });
   }
   const paid = () => act(async () => { checkout.options.handler({ razorpay_order_id: 'order_1', razorpay_payment_id: 'pay_1', razorpay_signature: 'sig' }); });
 
@@ -67,6 +70,28 @@ describe('booking an expert', () => {
     expect(screen.getByText(detail)).toBeVisible();
     expect(screen.queryByRole('button', { name: /Pay/ })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Contact us' })).toHaveAttribute('href', expect.stringContaining('/contact?subject='));
+  });
+
+  const reply = amount => ({ success: true, keyId: 'key', order: { id: 'order_1', amount: amount * 100 }, holdSeconds: 600, amount });
+
+  test('Elite members see the discount before paying it', async () => {
+    mockUser = { ...mockUser, ...elite };
+    server({ order: reply(1200) });
+    const pay = await choose('Pay ₹1,200');
+    expect(screen.getByText('Elite discount, 20%').nextSibling).toHaveTextContent('−₹300');
+    fireEvent.click(pay);
+    await waitFor(() => expect(checkout?.open).toHaveBeenCalled());
+  });
+
+  test('a price that changed is never charged without showing it first', async () => {
+    mockUser = { ...mockUser, ...elite }; // the plan has ended, but this page doesn't know yet
+    server({ order: reply(1500) });
+    fireEvent.click(await choose('Pay ₹1,200'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The price has changed');
+    expect(checkout).toBeUndefined();
+    expect(screen.queryByText(/Elite discount/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pay ₹1,500' }));
+    await waitFor(() => expect(checkout?.open).toHaveBeenCalledTimes(1));
   });
 
   test('closing checkout books nothing and lets the student continue', async () => {

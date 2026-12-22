@@ -10,6 +10,7 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
 import { formatBooking, formatDay, formatTime } from '@/lib/booking-time';
+import { sessionPrice } from '@/lib/plans';
 import './booking.css';
 
 const rupees = amount => '₹' + Number(amount).toLocaleString('en-IN');
@@ -23,7 +24,15 @@ function Rating({ expert }) {
 const about = expert => [expert.currentCompany, expert.expertise].filter(Boolean).join(', ');
 const experience = expert => expert.yearsOfExperience > 0 && <span>{plural(expert.yearsOfExperience, 'year')} of experience</span>;
 
+/** The price this student pays, with the usual price beside it when a discount applies. */
+function Price({ price, limits }) {
+  const pays = sessionPrice(price, limits);
+  if (pays === price) return rupees(price);
+  return <><s><span className="sr-only">Usual price </span>{rupees(price)}</s> <span className="sr-only">, you pay </span>{rupees(pays)}</>;
+}
+
 function Experts({ onChoose }) {
+  const limits = useWorkspaceUser()?.planSummary?.limits;
   const { items, loading, failed, retry } = useWorkspaceList('/api/interviewers', 'interviewers');
   const [area, setArea] = useState('');
   const areas = [...new Set(items.map(expert => expert.expertise).filter(Boolean))].sort();
@@ -51,7 +60,7 @@ function Experts({ onChoose }) {
                   {expert.interviewerBio && <p className="expert-bio">{expert.interviewerBio}</p>}
                 </div>
                 <div className="expert-action">
-                  {expert.minPrice != null && <p>From <b>{rupees(expert.minPrice)}</b></p>}
+                  {expert.minPrice != null && <p>From <b><Price price={expert.minPrice} limits={limits} /></b></p>}
                   <button type="button" className={'ink-button small' + (expert.openSlotCount ? '' : ' outline-button')} aria-label={'See times with ' + expert.name} onClick={() => onChoose(expert)}>See times</button>
                   <small>{expert.openSlotCount ? plural(expert.openSlotCount, 'open time') : 'No open times now'}</small>
                 </div>
@@ -65,6 +74,7 @@ function Experts({ onChoose }) {
 
 function Session({ expert, onBack, onSettled }) {
   const user = useWorkspaceUser();
+  const limits = user?.planSummary?.limits;
   const { items: slots, loading, failed, retry } = useWorkspaceList('/api/slots?interviewer=' + expert._id, 'slots');
   const [service, setService] = useState(expert.services?.length === 1 ? expert.services[0] : null);
   const [slotId, setSlotId] = useState('');
@@ -72,13 +82,16 @@ function Session({ expert, onBack, onSettled }) {
   const heading = useRef(null);
   const slot = slots.find(item => item._id === slotId);
   const days = [...new Set(slots.map(item => item.date))];
-  const { pay, paying, notice, clearNotice } = useSessionCheckout({ user, onSettled: outcome => onSettled({ ...outcome, expert, service, slot }) });
+  const { pay, paying, notice, quote, clear } = useSessionCheckout({ user, onSettled: outcome => onSettled({ ...outcome, expert, service, slot }) });
+
+  const price = service && (quote ?? sessionPrice(service.price, limits));
+  const discount = service && quote === null ? service.price - price : 0;
 
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
 
   // A time can be taken while it is on screen, so a refused order also refreshes the list.
   function reload() {
-    clearNotice();
+    clear();
     setSlotId('');
     retry();
   }
@@ -100,8 +113,8 @@ function Session({ expert, onBack, onSettled }) {
             {!expert.services?.length && <p>No sessions are listed yet.</p>}
             {expert.services?.map(item => (
               <label key={item._id}>
-                <input type="radio" name="service" checked={service?._id === item._id} onChange={() => setService(item)} />
-                <span><b>{item.type}</b><strong>{rupees(item.price)}</strong><small>{item.duration} minutes{item.description && '. ' + item.description}</small></span>
+                <input type="radio" name="service" checked={service?._id === item._id} onChange={() => { setService(item); clear(); }} />
+                <span><b>{item.type}</b><strong><Price price={item.price} limits={limits} /></strong><small>{item.duration} minutes{item.description && '. ' + item.description}</small></span>
               </label>
             ))}
           </fieldset>
@@ -129,14 +142,15 @@ function Session({ expert, onBack, onSettled }) {
           <dl>
             <div><dt>Session</dt><dd>{service ? `${service.type}, ${service.duration} minutes` : 'Not chosen yet'}</dd></div>
             <div><dt>Time</dt><dd>{slot ? formatDay(slot.date) + ', ' + formatTime(slot.startTime) + ' IST' : 'Not chosen yet'}</dd></div>
-            <div className="session-total"><dt>Total</dt><dd>{service ? rupees(service.price) : '—'}</dd></div>
+            {discount > 0 && <div><dt>{user.planSummary.name} discount, {limits.expertSessionDiscountPct}%</dt><dd>−{rupees(discount)}</dd></div>}
+            <div className="session-total"><dt>Total</dt><dd>{service ? rupees(price) : '—'}</dd></div>
           </dl>
           <label>What do you want to work on? <small>Optional</small>
             <textarea rows={3} maxLength={1000} value={notes} disabled={paying} onChange={event => setNotes(event.target.value)} />
           </label>
           {notice && <p className="form-error" role="alert">{notice} <button type="button" onClick={reload}>Refresh times</button></p>}
-          <button type="button" className="ink-button light-button" disabled={!service || !slot || paying} onClick={() => pay({ service, slot, notes, expertName: expert.name })}>
-            {paying ? 'Opening payment…' : service && slot ? 'Pay ' + rupees(service.price) : 'Choose a session and time'}
+          <button type="button" className="ink-button light-button" disabled={!service || !slot || paying} onClick={() => pay({ service, slot, notes, expertName: expert.name, price })}>
+            {paying ? 'Opening payment…' : service && slot ? 'Pay ' + rupees(price) : 'Choose a session and time'}
           </button>
           <p>You pay through Razorpay. {expert.name} then confirms or declines your request.</p>
         </section>

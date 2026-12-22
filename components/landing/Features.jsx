@@ -4,7 +4,7 @@ const tools = [
   ['Resume analysis', 'Check your resume against a job and find missing skills or keywords.'],
   ['AI coach', 'Ask for an example or work through a tricky follow-up question.'],
   ['Study plans', 'Turn your target role and available time into daily practice tasks.'],
-  ['Expert interviews', 'Book a paid, one-on-one session with an interviewer on Elite.'],
+  ['Expert interviews', 'Book a paid, one-on-one session with a real interviewer.'],
 ];
 
 export function Features() {
