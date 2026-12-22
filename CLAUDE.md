@@ -4,6 +4,51 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 @AGENTS.md
 
+## Development guidelines
+
+### Development
+
+- Understand existing code before modifying it.
+- Follow existing architecture and conventions.
+- Prefer simple, maintainable solutions.
+- Avoid unnecessary abstractions and dependencies.
+- Avoid unrelated modifications.
+
+### Security
+
+- Never expose credentials or environment variable values.
+- Never commit .env files. The `.env.example` template is the one tracked exception and must hold placeholders only.
+- Never hardcode secrets.
+- Ask before destructive database operations.
+- Never deploy or push code without explicit permission. Pushing to `main` deploys to production.
+
+### Testing
+
+- Run relevant tests after implementation.
+- Run the full test suite once at completion when appropriate.
+- Avoid repeatedly running passing tests.
+- Perform additional verification for risky changes.
+
+### Workflow
+
+- Explain the implementation plan before major changes.
+- Provide short progress updates.
+- Work independently on routine decisions.
+- Identify unrelated improvements separately.
+- Report anything unfinished or unverified.
+
+### Code review
+
+- Check correctness, maintainability and performance.
+- Check edge cases and error handling.
+- Review changes before declaring completion.
+
+### Learning
+
+- Explain important engineering decisions.
+- Explain unfamiliar concepts with examples.
+- Help the user understand the code so they can maintain it themselves.
+
 ## Commands
 
 Node 22 is recommended. CI runs 20.x and 22.x, and Mongoose needs at least 20.19.
