@@ -24,8 +24,9 @@ venv/bin/python room.py archivo.ttf out wide,seat,mic,results,phone         # fu
 | `wide` | Homepage, before "Take a seat" |
 | `seat` | The candidate's view, where the first question starts |
 | `mic` | Close-up for recording |
-| `results` | One column per skill. The upper block is what a retry added |
-| `phone` | Tall version of `wide` |
+| `results` | One column per skill, in proportion to the sample scores. The upper block is what a retry added |
+| `first` | The same view with only the first attempt, for the toggle |
+| `phone`, `phoneseat` | Tall versions of `wide` and `seat` |
 
 ## What was learned
 

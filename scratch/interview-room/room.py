@@ -237,14 +237,16 @@ def build():
     lathe('water', [(0, .0108), (.0319, .0123), (.0344, .072), (0, .072)], 'water', loc=(-.25, .27, T + .0002))
 
     # Results: one column per skill. The gap marks the first attempt; the block above it is the gain.
-    global RESULTS, TALK
+    global RESULTS, GAINS, TALK
     TALK = [o for o in scene.objects if o.name.split('.')[0] in ('base', 'neck', 'body', 'ring', 'foam', 'cable', 'glass', 'water')]
     before = set(scene.objects)
-    for i, (first, gain) in enumerate(((.15, .06), (.11, .13), (.19, .035), (.09, .10))):
+    for i, (a, b) in enumerate(((60, 80), (56, 84), (44, 88), (56, 76))):  # Sample scores. Height is in proportion.
+        first, gain = a * .0027, (b - a) * .0027
         x = -.33 + i * .22
         box('first', (.12, .12, first), 'block', bevel=.006, loc=(x, -.02, T + first / 2))
         box('gain', (.12, .12, gain), 'block', bevel=.006, loc=(x + .004, -.017, T + first + .0005 + gain / 2), rot=(0, 0, .05 * (-1) ** i))
     RESULTS = [o for o in scene.objects if o not in before]
+    GAINS = [o for o in RESULTS if o.name.startswith('gain')]
 
     if A.letters != 'none':
         f = bpy.data.fonts.load(os.path.abspath(A.font))
@@ -281,8 +283,10 @@ SHOTS = {
     'wide': ((-.25, -8.0, 1.40), (0, 0, 1.40), 50, None, 0, 1920, 1080),
     'seat': ((-1.12, -.05, 1.2), (1.1, -.12, .84), 29, (-.15, -.12, 1.0), 9, 1920, 1080),
     'mic': ((-.86, -.62, 1.13), (-.13, -.10, .965), 62, (-.215, -.16, 1.04), 3.2, 1600, 1200),
-    'phone': ((-.25, -8.0, 1.40), (0, 0, 1.30), 62, None, 0, 1080, 1620),
+    'phone': ((-.25, -8.0, 1.40), (0, 0, 1.42), 69, None, 0, 780, 1688),
+    'phoneseat': ((-1.12, -.08, 1.2), (.6, -.12, .98), 40, (-.15, -.12, 1.0), 9, 780, 1688),
     'results': ((-.55, -1.9, 1.24), (.0, 0, .90), 50, (0, -.05, .86), 4, 1920, 1080),
+    'first': ((-.55, -1.9, 1.24), (.0, 0, .90), 50, (0, -.05, .86), 4, 1920, 1080),
 }
 
 build(); lights()
@@ -294,8 +298,10 @@ scene.view_settings.view_transform = 'Khronos PBR Neutral'; scene.view_settings.
 cam = bpy.data.cameras.new('cam'); co = link('cam', cam); scene.camera = co
 for s in A.shots.split(','):
     pos, aim, lens, focus, stop, W, H = SHOTS[s]
-    for o in TALK: o.hide_render = s == 'results'
-    for o in RESULTS: o.hide_render = s != 'results'
+    for o in TALK:  # From the chair the glass is a dark blob in the way of the record button.
+        o.hide_render = s in ('results', 'first') or ('seat' in s and o.name.split('.')[0] in ('glass', 'water'))
+    for o in RESULTS: o.hide_render = s not in ('results', 'first')
+    for o in GAINS: o.hide_render = s != 'results'
     co.location = pos; co.rotation_euler = (Vector(aim) - Vector(pos)).to_track_quat('-Z', 'Y').to_euler(); cam.lens = lens
     cam.sensor_fit = 'HORIZONTAL'
     cam.dof.use_dof = bool(focus)
