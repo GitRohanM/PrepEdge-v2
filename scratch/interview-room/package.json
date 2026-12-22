@@ -1,0 +1,17 @@
+{
+  "name": "interview-room",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild set.js --bundle --minify --format=iife --global-name=S --outfile=set.min.js"
+  },
+  "dependencies": {
+    "esbuild": "*",
+    "opentype.js": "*",
+    "playwright-core": "*",
+    "three": "0.180.0",
+    "three-gpu-pathtracer": "0.0.24",
+    "three-mesh-bvh": "0.9.1",
+    "xatlas-web": "*"
+  }
+}
