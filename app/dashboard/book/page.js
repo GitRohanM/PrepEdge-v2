@@ -22,7 +22,8 @@ function Rating({ expert }) {
 }
 
 const about = expert => [expert.currentCompany, expert.expertise].filter(Boolean).join(', ');
-const experience = expert => expert.yearsOfExperience > 0 && <span>{plural(expert.yearsOfExperience, 'year')} of experience</span>;
+// Saved as a range such as "4-6 years". Older accounts can hold a plain number.
+const experience = ({ yearsOfExperience: years }) => years && <span>{/^\d+$/.test(years) ? plural(Number(years), 'year') : years} of experience</span>;
 
 /** The price this student pays, with the usual price beside it when a discount applies. */
 function Price({ price, limits }) {

@@ -4,6 +4,7 @@ import { connectDB } from '@/lib/db';
 import { InterviewerService } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { clampNumber, safeJson } from '@/lib/api';
+import { objectId } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,7 +50,7 @@ export async function DELETE(request) {
   await connectDB();
   const body = await safeJson(request);
   const id = body?.id;
-  const service = await InterviewerService.findOneAndUpdate({ _id: id, interviewer: auth.userId }, { isActive: false });
-  if (!service?.isActive || !await User.exists({ ...publicInterviewer, _id: service.interviewer })) return NextResponse.json({ success: false, message: 'Service not found' }, { status: 404 });
+  const service = objectId(id) && await InterviewerService.findOneAndUpdate({ _id: id, interviewer: auth.userId, isActive: true }, { isActive: false });
+  if (!service) return NextResponse.json({ success: false, message: 'Service not found' }, { status: 404 });
   return NextResponse.json({ success: true });
 }

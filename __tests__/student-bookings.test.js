@@ -119,11 +119,13 @@ describe('booking an expert', () => {
 
   test('a failed list offers retry, and ratings are never invented', async () => {
     let tries = 0;
-    server({ experts: () => ++tries === 1 ? { success: false } : { success: true, interviewers: [expert, { ...expert, _id: '2', name: 'Ravi', rating: 4.5, ratingCount: 2 }] } });
+    server({ experts: () => ++tries === 1 ? { success: false } : { success: true, interviewers: [{ ...expert, yearsOfExperience: '4-6 years' }, { ...expert, _id: '2', name: 'Ravi', rating: 4.5, ratingCount: 2, yearsOfExperience: '1' }] } });
     render(<BookSessionPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('New expert')).toBeVisible();
     expect(screen.getByText('4.5 from 2 reviews')).toBeVisible();
+    expect(screen.getByText('4-6 years of experience')).toBeVisible();
+    expect(screen.getByText('1 year of experience')).toBeVisible();
   });
 });
 
