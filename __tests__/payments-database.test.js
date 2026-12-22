@@ -101,6 +101,21 @@ describe('booking payments', () => {
     expect(orders[0]).toMatchObject({ amount: 50000, currency: 'INR', notes: { kind: 'booking' } });
   });
 
+  test('only a current Elite plan gets the discount, and the booking records it', async () => {
+    const plan = (plan, days) => User.updateOne({ _id: asha._id }, { plan, planExpiresAt: new Date(Date.now() + days * DAY) });
+    await plan('elite', 5);
+    const { order, amount } = await checkout(asha);
+    expect(amount).toBe(400);
+    expect(orders[0].amount).toBe(40000);
+    expect(await Booking.findOne({ razorpayOrderId: order.id }).lean()).toMatchObject({ amount: 400, discount: 100 });
+    // The plan ends before paying, so the old cheaper order is not offered again.
+    await plan('elite', -1);
+    expect(await checkout(asha)).toMatchObject({ amount: 500, order: { id: 'order_2', amount: 50000 } });
+    await plan('pro', 5);
+    expect((await checkout(asha)).amount).toBe(500);
+    expect((await as(asha, confirm, payment('order_2'))).booking).toMatchObject({ amount: 500, discount: 0 });
+  });
+
   test('two students racing for one slot cannot both reach payment', async () => {
     const results = [];
     // Each request resolves its user before the first database call, so start them in turn.

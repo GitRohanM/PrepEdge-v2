@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
-import { Bell, X, Check } from 'lucide-react';
+import Link from 'next/link';
+import { Bell, X } from 'lucide-react';
 import { EmptyState } from './empty-state';
 import { ErrorCard } from './error-card';
 import { SkeletonCard } from './skeleton-card';
 import { Button } from './button';
 import { Badge } from './badge';
 
-export function NotificationBell({ className }) {
+export function NotificationBell({ className, basePath = '/dashboard' }) {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -33,7 +34,11 @@ export function NotificationBell({ className }) {
     loadNotifications();
     // Poll for new notifications every 30 seconds
     const interval = setInterval(loadNotifications, 30000);
-    return () => clearInterval(interval);
+    window.addEventListener('prepedge:notifications-changed', loadNotifications);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('prepedge:notifications-changed', loadNotifications);
+    };
   }, []);
 
   const markAsRead = async (notificationIds) => {
@@ -191,14 +196,7 @@ export function NotificationBell({ className }) {
 
           {notifications.length > 0 && (
             <div className="p-3 border-t border-slate-200 text-center">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => window.location.href = '/dashboard/notifications'}
-                className="text-xs"
-              >
-                View all notifications
-              </Button>
+              <Link href={basePath + '/notifications'} onClick={() => setShowDropdown(false)} className="text-sm font-semibold text-brand hover:underline">View all notifications</Link>
             </div>
           )}
         </div>

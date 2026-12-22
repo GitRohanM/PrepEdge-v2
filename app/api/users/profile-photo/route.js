@@ -5,22 +5,14 @@ import { mkdir, writeFile } from 'fs/promises'
 import { connectDB } from '@/lib/db'
 import { User } from '@/lib/models'
 import { requireAuth } from '@/lib/middleware'
+import { logError } from '@/lib/logger'
 import { planSummaryFor } from '@/lib/plans'
 
 const MAX_SIZE = 4 * 1024 * 1024
 const CLOUDINARY_FOLDER = process.env.CLOUDINARY_FOLDER || 'prepedge/profile-photos'
 
-function extensionFromFile(file) {
-  const fileName = String(file?.name || '')
-  const ext = path.extname(fileName).toLowerCase()
-  if (ext) return ext
-
-  const type = String(file?.type || '')
-  if (type === 'image/png') return '.png'
-  if (type === 'image/webp') return '.webp'
-  if (type === 'image/gif') return '.gif'
-  return '.jpg'
-}
+// The file name comes from the visitor, so the extension is chosen from this list instead.
+const EXTENSIONS = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' }
 
 function getCloudinaryConfig() {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME
@@ -71,8 +63,9 @@ export async function POST(request) {
     return NextResponse.json({ success: false, message: 'Image file is required' }, { status: 400 })
   }
 
-  if (!String(file.type || '').startsWith('image/')) {
-    return NextResponse.json({ success: false, message: 'Only image uploads are allowed' }, { status: 400 })
+  const extension = EXTENSIONS[file.type]
+  if (!extension) {
+    return NextResponse.json({ success: false, message: 'Choose a JPG, PNG, WEBP or GIF image.' }, { status: 400 })
   }
 
   if ((file.size || 0) > MAX_SIZE) {
@@ -81,20 +74,28 @@ export async function POST(request) {
 
   let publicPath = ''
 
-  const cloudinaryPath = await uploadToCloudinary(file).catch(() => '')
+  const cloudinaryPath = await uploadToCloudinary(file).catch(error => {
+    logError('users.photo_upload_failed', { message: error.message })
+    return ''
+  })
   if (cloudinaryPath) {
     publicPath = cloudinaryPath
   } else {
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
-    const extension = extensionFromFile(file)
     const fileName = `${auth.userId}-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${extension}`
     const uploadDir = path.join(process.cwd(), 'public', 'uploads', 'profile-photos')
     const filePath = path.join(uploadDir, fileName)
     publicPath = `/uploads/profile-photos/${fileName}`
 
-    await mkdir(uploadDir, { recursive: true })
-    await writeFile(filePath, buffer)
+    try {
+      await mkdir(uploadDir, { recursive: true })
+      await writeFile(filePath, buffer)
+    } catch (error) {
+      // Hosts such as Vercel don't allow saving files, so photos there need Cloudinary.
+      logError('users.photo_save_failed', { message: error.message })
+      return NextResponse.json({ success: false, message: 'Photo uploads aren’t available right now. Your initial is shown instead.' }, { status: 503 })
+    }
   }
 
   const user = await User.findByIdAndUpdate(

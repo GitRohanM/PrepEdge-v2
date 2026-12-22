@@ -1,0 +1,131 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import CommunityPage from '@/app/dashboard/community/page';
+import JobBoardPage from '@/app/dashboard/jobs/page';
+import ResourcesPage from '@/app/dashboard/resources/page';
+
+const json = data => ({ json: async () => data });
+const page = (key, items, extra) => ({ success: true, [key]: items, pagination: { total: items.length, hasMore: false, ...extra } });
+const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const sent = method => fetch.mock.calls.filter(([, options]) => options?.method === method).map(([, options]) => JSON.parse(options.body));
+
+function serve(handler) {
+  fetch.mockReset();
+  fetch.mockImplementation(async (url, options = {}) => json(handler(new URL(url, 'http://test'), options.method || 'GET')));
+}
+
+describe('jobs', () => {
+  const job = { _id: 'j1', title: 'Data analyst', companyName: 'Test team', type: 'Full-time', createdAt: new Date().toISOString(), isActive: true };
+
+  test('shows only what the company posted', async () => {
+    serve(url => url.pathname === '/api/jobs' ? page('jobs', [job]) : { success: true, applications: [], mockScore: null });
+    render(<JobBoardPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'View job details' }));
+    expect(screen.getByText('Salary not listed')).toBeVisible();
+    expect(screen.getByText('No job description provided')).toBeInTheDocument();
+    expect(screen.getByText(/PrepEdge listing expires/)).toBeInTheDocument();
+  });
+
+  test('a score is private unless chosen, and a failed application keeps the note', async () => {
+    let fail = true;
+    serve((url, method) => {
+      if (url.pathname === '/api/jobs') return page('jobs', [job]);
+      if (method === 'GET') return { success: true, applications: [], mockScore: 72 };
+      return fail ? { success: false, message: 'This job is no longer active' } : { success: true, application: { _id: 'a1', status: 'applied', mockScore: null, createdAt: new Date().toISOString() } };
+    });
+    render(<JobBoardPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply for Data analyst' }));
+    type(/Cover note/, 'Hello');
+    expect(screen.getByRole('checkbox', { name: /practice average, 72%/ })).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Send application' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('no longer active');
+    expect(screen.getByLabelText(/Cover note/)).toHaveValue('Hello');
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Send application' }));
+    await waitFor(() => expect(screen.getByText('Applied')).toHaveFocus());
+    expect(sent('POST')[1]).toEqual({ jobId: 'j1', message: 'Hello', shareScore: false });
+    expect(screen.getByRole('button', { name: 'Your applications (1)' })).toBeVisible();
+  });
+
+  test('searches every job on the server and loads further pages without repeats', async () => {
+    serve(url => {
+      if (url.pathname !== '/api/jobs') return { success: true, applications: [] };
+      if (url.searchParams.get('search') === 'c++') return page('jobs', []);
+      return url.searchParams.get('page') === '2' ? page('jobs', [job, { ...job, _id: 'j2', title: 'Tester' }]) : page('jobs', [job], { hasMore: true });
+    });
+    render(<JobBoardPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Show more jobs' }));
+    await screen.findByRole('heading', { name: 'Tester' });
+    expect(screen.getAllByRole('heading', { name: 'Data analyst' })).toHaveLength(1);
+    type('Search', 'c++');
+    expect(await screen.findByText('No matching jobs')).toBeVisible();
+  });
+
+  test('sharing a score can be stopped for one application', async () => {
+    serve((url, method) => url.pathname === '/api/jobs' ? page('jobs', []) : method === 'PUT' ? { success: true, mockScore: null }
+      : { success: true, mockScore: 80, applications: [{ _id: 'a1', status: 'rejected', mockScore: 72, createdAt: new Date().toISOString(), job }] });
+    render(<JobBoardPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Your applications (1)' }));
+    expect(screen.getByText('Not selected')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop sharing' }));
+    expect(await screen.findByRole('button', { name: 'Share 80%' })).toBeVisible();
+    expect(sent('PUT')).toEqual([{ appId: 'a1', shareScore: false }]);
+  });
+});
+
+describe('resources', () => {
+  const item = { _id: 'r1', title: 'Sorting guide', url: 'https://example.com', type: 'article', category: 'Frontend', isApproved: true };
+
+  test('a shared link is marked as waiting, and no rating is invented', async () => {
+    serve((url, method) => method === 'POST' ? { success: true, message: 'Thanks for sharing.', resource: { ...item, _id: 'r2', title: 'My notes', isApproved: false } } : page('resources', [item]));
+    render(<ResourcesPage />);
+    expect(await screen.findByRole('link', { name: /Sorting guide/ })).toHaveAttribute('href', 'https://example.com');
+    expect(screen.queryByText(/4\.8/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Share a resource' }));
+    type('Title', 'My notes');
+    type('Link', 'https://example.com/notes');
+    type(/Tags/, 'arrays, , free');
+    fireEvent.click(screen.getByRole('button', { name: 'Send for review' }));
+    expect(await screen.findByText('Thanks for sharing.')).toBeVisible();
+    expect(screen.getByText(/Waiting for approval/)).toBeVisible();
+    expect(sent('POST')[0]).toMatchObject({ title: 'My notes', type: 'article', tags: ['arrays', 'free'] });
+  });
+
+  test('a failed list can be retried', async () => {
+    let tries = 0;
+    serve(() => ++tries === 1 ? { success: false } : page('resources', []));
+    render(<ResourcesPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('No resources yet')).toBeVisible();
+  });
+});
+
+describe('community', () => {
+  const post = { _id: 'p1', title: 'How do I start?', body: 'Any tips for a first interview?', category: 'Questions', upvotes: 2, voted: false, createdAt: new Date(Date.now() - 7200000).toISOString(), author: { name: 'Asha' }, replies: [{ _id: 'x', body: 'Practise aloud.', author: { name: 'Meera', accountType: 'interviewer' }, createdAt: new Date().toISOString() }] };
+
+  test('shows who replied, records a vote and keeps a reply that failed to send', async () => {
+    serve((url, method) => method === 'PUT' ? { success: true, upvotes: 3, voted: true } : method === 'POST' ? { success: false, message: 'Try later.' } : page('posts', [post]));
+    render(<CommunityPage />);
+    const card = within(await screen.findByRole('article', { name: 'How do I start?' }));
+    expect(card.getByText('2 hours ago')).toBeVisible();
+    fireEvent.click(card.getByRole('button', { name: 'Helpful, 2' }));
+    expect(await card.findByRole('button', { name: 'Helpful, 3' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(card.getByRole('button', { name: 'Read and see 1 reply' }));
+    expect(card.getByText('Meera')).toBeVisible();
+    fireEvent.change(card.getByLabelText('Your reply'), { target: { value: 'Thanks' } });
+    fireEvent.click(card.getByRole('button', { name: 'Send reply' }));
+    expect(await card.findByRole('alert')).toHaveTextContent('Try later.');
+    expect(card.getByLabelText('Your reply')).toHaveValue('Thanks');
+  });
+
+  test('has no sample people or numbers, and a new post appears', async () => {
+    serve((url, method) => method === 'POST' ? { success: true, post: { ...post, title: 'New question', replies: [] } } : page('posts', []));
+    render(<CommunityPage />);
+    expect(await screen.findByText('No posts yet')).toBeVisible();
+    expect(screen.queryByText(/leaderboard|members|active now/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Write a post' }));
+    type('Title', 'New question');
+    type('Your post', 'What should I revise?');
+    fireEvent.click(screen.getByRole('button', { name: 'Publish post' }));
+    expect(await screen.findByRole('heading', { name: 'New question' })).toBeVisible();
+  });
+});

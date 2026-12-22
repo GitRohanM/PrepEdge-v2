@@ -90,7 +90,7 @@ export default function InterviewerBookingsPage() {
           <div className="iv-session-meta">
             <span><Calendar size={16} /> {formatBooking(b)}</span>
             {b.service?.duration && <span>{b.service.duration} min</span>}
-            {b.amount != null && <span>Fee ₹{b.amount.toLocaleString('en-IN')}</span>}
+            {b.amount != null && <span>Student paid ₹{b.amount.toLocaleString('en-IN')}{b.discount > 0 && `, after a ₹${b.discount.toLocaleString('en-IN')} Elite discount`}</span>}
           </div>
           {b.studentNotes && <p className="iv-notes"><FileText size={16} /> {b.studentNotes}</p>}
           {(b.status === 'paid' || b.status === 'confirmed') && (

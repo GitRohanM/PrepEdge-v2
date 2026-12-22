@@ -105,11 +105,11 @@ All 16 Mongoose models are in `lib/models.js`. Interview answers and community r
 
 ### Plans and quotas
 
-`lib/plans.js` is the only source for prices, limits and feature flags. Plan expiry is evaluated on read by `getEffectivePlan`, with no cron job, so never check `user.plan` directly. `lib/usage.js` tracks monthly and daily counters in UTC. Gated routes return `upgradeRequired()` (HTTP 402, code `UPGRADE_REQUIRED`), which the client passes to `handleUpgradeRequired`. A flag in `PLAN_LIMITS` does nothing until a route checks it; `expertSessionsEnabled`, `expertSessionDiscountPct` and `advancedAnalyticsEnabled` are currently unenforced.
+`lib/plans.js` is the only source for prices, limits and feature flags. Plan expiry is evaluated on read by `getEffectivePlan`, with no cron job, so never check `user.plan` directly. `lib/usage.js` tracks monthly and daily counters in UTC. Gated routes return `upgradeRequired()` (HTTP 402, code `UPGRADE_REQUIRED`), which the client passes to `handleUpgradeRequired`. A flag in `PLAN_LIMITS` does nothing until a route checks it; `advancedAnalyticsEnabled` is currently unenforced. `sessionPrice` applies the Elite discount: the order route decides the charge, and the booking page only shows it.
 
 ### Payments
 
-Amounts are always derived on the server. Subscriptions create a `pending` row with the order, then activate through either `/api/subscriptions/verify` or the Razorpay webhook, whose activation logic is duplicated and must stay in step. Bookings differ: the `Booking` row is created only after checkout, as `paid`, and the interviewer then confirms or declines it. Simulated booking checkout works only in development with both Razorpay keys unset. Subscriptions have no simulated mode.
+Amounts are always derived on the server. Subscriptions create a `pending` row with the order, then `/api/subscriptions/verify` and the Razorpay webhook both activate it through `lib/subscriptions.js`. Paying again for the same plan adds time; a different plan starts at once and replaces the time left. Bookings hold the slot and create a `pending_payment` row with the order, then the browser and the webhook both settle it through `lib/booking-payments.js`, and the interviewer confirms or declines it. Simulated booking checkout works only in development with both Razorpay keys unset. Subscriptions have no simulated mode.
 
 ### AI
 

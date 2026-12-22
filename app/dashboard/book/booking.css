@@ -40,6 +40,7 @@
 .session-types label span { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; padding: 16px 18px; border: 1.5px solid var(--rule); border-radius: 6px; }
 .session-types label b { font-size: 18px; }
 .session-types label strong { font-size: 20px; font-weight: 800; }
+:is(.expert-action, .session-types) s { margin-right: 6px; font-size: .75em; font-weight: 500; }
 .session-types label small { grid-column: 1 / -1; font-size: 15px; }
 .session-times > div:not([role]) { padding-block: 14px; border-top: 1px solid var(--rule); }
 .session-times > div > p { margin-bottom: 10px; font-weight: 700; }

@@ -29,7 +29,7 @@ const plans = [
 const faqs = [
   {
     q: "Can I switch plans anytime?",
-    a: "Yes — you can upgrade at any time. The new plan starts immediately, and any remaining time on your current plan is added to your new expiry date.",
+    a: "Yes. The new plan starts immediately and replaces your current one, so time left on the old plan is not carried over. Paying again for the same plan adds to the time you have left.",
   },
   {
     q: "How does billing work?",
@@ -40,8 +40,8 @@ const faqs = [
     a: "We accept all major credit/debit cards, UPI, net banking, and wallets via Razorpay (India's leading payment gateway).",
   },
   {
-    q: "What happens if I cancel?",
-    a: "You'll keep full access to your paid features until the end of your current billing period. After that, your account moves back to the Free plan automatically.",
+    q: "Do I need to cancel?",
+    a: "No. Plans never renew by themselves. You keep your paid features until the end date, then your account moves back to Free.",
   },
   {
     q: "Is the resume analysis really unlimited on Pro?",
