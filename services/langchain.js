@@ -22,7 +22,8 @@ import { StructuredOutputParser,
          StringOutputParser }                 from '@langchain/core/output_parsers';
 import { RunnableSequence,
          RunnablePassthrough }                from '@langchain/core/runnables';
-import { HumanMessage, SystemMessage }        from '@langchain/core/messages';
+import { AIMessage, HumanMessage,
+         SystemMessage }                      from '@langchain/core/messages';
 import { z }                                  from 'zod';
 import { CoachMemory as CoachMemoryModel }    from '@/lib/models';
 import { logError }                           from '@/lib/logger';
@@ -38,12 +39,23 @@ let smartModel;
 let scoringModel;
 const chatModel = process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-120b';
 
+// Hidden reasoning uses the same token allowance as the reply. Too much of it cuts the reply off
+// halfway, or leaves nothing at all, and then a fallback is used although the AI is working.
+const shortReasoning = chatModel.startsWith('openai/gpt-oss') && { reasoningEffort: 'low' };
+
+// Vercel stops these routes after 30 seconds (vercel.json). A stopped route can neither give a
+// free turn back nor use a fallback, so the AI work of one request has to give up before that.
+const maxRetries = 2;
+const timeLimit = () => ({ signal: AbortSignal.timeout(22_000) });
+
 function getFastModel() {
   return (fastModel ??= new ChatGroq({
     apiKey:      process.env.GROQ_API_KEY,
     model:       chatModel,
     temperature: 0.7,
-    maxTokens:   1200,
+    maxTokens:   1800,
+    maxRetries,
+    ...shortReasoning,
   }));
 }
 
@@ -53,18 +65,20 @@ function getSmartModel() {
     model:       chatModel,
     temperature: 0.3,
     maxTokens:   3500,
+    maxRetries,
+    ...shortReasoning,
   }));
 }
 
-// Scoring needs steady marks and a complete reply. Reasoning uses the same token
-// allowance as the reply, so too much of it can cut the scores off halfway.
+// Scoring needs steady marks and a complete reply.
 function getScoringModel() {
   return (scoringModel ??= new ChatGroq({
     apiKey:      process.env.GROQ_API_KEY,
     model:       chatModel,
     temperature: 0.2,
     maxTokens:   2500,
-    ...(chatModel.startsWith('openai/gpt-oss') && { reasoningEffort: 'low' }),
+    maxRetries,
+    ...shortReasoning,
   }).withStructuredOutput(evaluationSchema, { name: 'evaluation' }));
 }
 
@@ -186,24 +200,25 @@ class ConversationMemory {
     this.messages.push({ role, content });
   }
 
-  async getContextMessages() {
-    if (this.messages.length <= this.maxWindow) {
-      return this._toLC(this.messages);
+  async getContextMessages(limit) {
+    const old = this.messages.slice(0, -this.maxWindow);
+    if (old.length) {
+      // Summarise older messages with a real LangChain LLM call. Until that works, they stay as they are.
+      try {
+        const summaryPrompt = ChatPromptTemplate.fromMessages([
+          ['system', 'Summarise the following conversation in 3-5 sentences. Return only the summary, no preamble.'],
+          ['human', 'Existing summary:\n{summary}\n\nNew messages:\n{messages}'],
+        ]);
+        const summaryChain = RunnableSequence.from([summaryPrompt, getFastModel(), new StringOutputParser()]);
+        this.summary = await summaryChain.invoke({
+          summary:  this.summary || 'None',
+          messages: old.map(m => `${m.role}: ${m.content}`).join('\n'),
+        }, limit);
+        this.messages = this.messages.slice(-this.maxWindow);
+      } catch (err) {
+        logError('langchain.coach_summary_failed', { message: err.message });
+      }
     }
-
-    // Summarise older messages with a real LangChain LLM call
-    const old     = this.messages.slice(0, -this.maxWindow);
-    this.messages = this.messages.slice(-this.maxWindow);
-
-    try {
-      const summaryPrompt = ChatPromptTemplate.fromMessages([
-        ['system', 'Summarise the following conversation in 3-5 sentences. Return only the summary, no preamble.'],
-        ['human', `Existing summary:\n${this.summary || 'None'}\n\nNew messages:\n${old.map(m=>`${m.role}: ${m.content}`).join('\n')}`],
-      ]);
-      const summaryChain = RunnableSequence.from([summaryPrompt, getFastModel(), new StringOutputParser()]);
-      this.summary = await summaryChain.invoke({});
-    } catch { /* keep old summary */ }
-
     return this._toLC(this.messages);
   }
 
@@ -211,7 +226,7 @@ class ConversationMemory {
     const result = [];
     if (this.summary) result.push(new SystemMessage(`Conversation summary so far:\n${this.summary}`));
     for (const m of msgs) {
-      result.push(m.role === 'user' ? new HumanMessage(m.content) : new SystemMessage(`Assistant: ${m.content}`));
+      result.push(m.role === 'user' ? new HumanMessage(m.content) : new AIMessage(m.content));
     }
     return result;
   }
@@ -277,10 +292,11 @@ Give every mark out of 100. Not every question tests every skill directly. In th
     concepts: keyConcepts.length ? keyConcepts.join(', ') : 'general technical accuracy',
   };
 
+  const limit = timeLimit();
   // LangChain repeats a busy or dropped request itself, but not a reply that was cut off or malformed.
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
-      const { attemptsQuestion, ...result } = await RunnableSequence.from([prompt, getScoringModel()]).invoke(input);
+      const { attemptsQuestion, ...result } = await RunnableSequence.from([prompt, getScoringModel()]).invoke(input, limit);
       return {
         ...result,
         strengths: result.strengths.map(withoutFullStop),
@@ -334,6 +350,7 @@ IMPORTANT RULES:
     ['human', `RESUME TEXT:\n---\n{resume}\n---\nTARGET ROLE: {role}\nSUGGESTED SKILLS TO CHECK: {skills}\n\nAnalyze this resume thoroughly. Base ALL scores and feedback on the actual content above.`],
   ]);
 
+  const limit = timeLimit();
   // Attempt 1: Primary AI analysis
   try {
     const chain = RunnableSequence.from([prompt, getSmartModel(), resumeParser]);
@@ -342,7 +359,7 @@ IMPORTANT RULES:
       resume:              resumeText.substring(0, 5000),
       skills:              requiredSkills.join(', '),
       format_instructions: formatInstructions,
-    });
+    }, limit);
   } catch (primaryErr) {
     logError('langchain.resume_primary_failed', { message: primaryErr.message });
   }
@@ -355,7 +372,7 @@ IMPORTANT RULES:
       resume:              resumeText.substring(0, 4000),
       skills:              requiredSkills.join(', '),
       format_instructions: formatInstructions,
-    });
+    }, limit);
     return { ...retryResult, _retried: true };
   } catch (retryErr) {
     logError('langchain.resume_retry_failed', { message: retryErr.message });
@@ -373,12 +390,11 @@ IMPORTANT RULES:
       resume:              resumeText.substring(0, 3000),
       skills:              requiredSkills.join(', '),
       format_instructions: formatInstructions,
-    });
+    }, limit);
     return { ...simpleResult, _retried: true };
   } catch (finalErr) {
     logError('langchain.resume_all_attempts_failed', { message: finalErr.message });
-    // Last resort: return a minimal structure indicating AI is unavailable
-    return analyzeResumeEmergencyFallback(resumeText, targetRole, requiredSkills);
+    return skillCheck(resumeText, requiredSkills);
   }
 }
 
@@ -413,7 +429,7 @@ Make questions practical. Mix conceptual and scenario-based.
       type:                typeMap[questionType] || 'mixed',
       existing:            existingQuestions.slice(0, 8).join(' | ') || 'none',
       format_instructions: formatInstructions,
-    });
+    }, timeLimit());
 
   } catch (err) {
     logError('langchain.questions_failed', { message: err.message });
@@ -425,41 +441,33 @@ Make questions practical. Mix conceptual and scenario-based.
 // 4. AI COACH
 //    Uses ConversationMemory (manual) + ChatGroq (real LangChain)
 // ─────────────────────────────────────────────────────────────────
-export async function coachResponse(userMessage, userId, userProfile = {}) {
-  const memory = await getCoachMemory(userId);
+/**
+ * Answers one message. Without `remember`, nothing is read or saved, so each message stands alone.
+ * Throws when the AI is unavailable. The message is then not counted and goes back to the student.
+ */
+export async function coachResponse(userMessage, userId, userProfile = {}, remember = false) {
+  const memory = remember ? await getCoachMemory(userId) : new ConversationMemory();
   memory.add('user', userMessage);
 
-  try {
-    const contextMessages = await memory.getContextMessages();
+  const profile = userProfile.role
+    ? `${userProfile.name || 'Student'}, targeting ${userProfile.role}${userProfile.experience ? `, ${userProfile.experience} experience` : ''}`
+    : 'software engineering student';
 
-    const profile = userProfile.role
-      ? `${userProfile.name || 'Student'}, targeting ${userProfile.role}${userProfile.experience ? `, ${userProfile.experience} experience` : ''}`
-      : 'software engineering student';
-
-    // Build messages array for ChatGroq
-    const messages = [
-      new SystemMessage(`You are PrepEdge Coach — an expert interview coach for Indian tech companies.
+  const limit = timeLimit();
+  const messages = [
+    new SystemMessage(`You are PrepEdge Coach — an expert interview coach for Indian tech companies.
 Student profile: ${profile}
 Give COMPLETE, detailed answers with code examples. When asked to explain a topic: full explanation + code + why it matters + common mistakes. Be encouraging, 200-400 words.`),
-      ...contextMessages,
-      new HumanMessage(userMessage),
-    ];
+    ...await memory.getContextMessages(limit),
+  ];
+  const reply = await RunnableSequence.from([getFastModel(), new StringOutputParser()]).invoke(messages, limit);
+  if (!reply.trim()) throw new Error('The model sent an empty reply');
 
-    // Real LangChain: direct ChatGroq.invoke() with message array
-    const response = await getFastModel().invoke(messages);
-    const reply    = response.content;
-
+  if (remember) {
     memory.add('assistant', reply);
     await persistCoachMemory(userId, memory);
-    return reply;
-
-  } catch (err) {
-    logError('langchain.coach_failed', { message: err.message });
-    const reply = coachFallback(userMessage);
-    memory.add('assistant', reply);
-    await persistCoachMemory(userId, memory);
-    return reply;
   }
+  return reply;
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -473,6 +481,7 @@ export async function generateStudyPlan(sessions, userRole) {
     `Session ${i+1}: ${s.role} | Score: ${s.summary?.avgScore||0}% | Weak: ${getWeakDims(s.summary)}`
   ).join('\n');
 
+  const limit = timeLimit();
   // ── Chain 1: weak area analysis ──────────────────────────────
   let weakAreas = ['Communication Clarity','Real-World Application','Problem-Solving'];
   let pattern   = 'Needs more structured answers with real-world examples';
@@ -488,7 +497,7 @@ export async function generateStudyPlan(sessions, userRole) {
       role: userRole, 
       sessions: sessionSummaries,
       format_instructions: weakAreasParser.getFormatInstructions()
-    });
+    }, limit);
     weakAreas = analysis.weakAreas || weakAreas;
     pattern   = analysis.pattern   || pattern;
   } catch (e) {
@@ -510,7 +519,7 @@ Pattern: {pattern}
       weakAreas: weakAreas.join(', '), 
       pattern,
       format_instructions: studyPlanParser.getFormatInstructions()
-    });
+    }, limit);
   } catch (e) {
     logError('langchain.studyplan_step2_failed', { message: e.message });
     return fallbackStudyPlan(weakAreas, userRole);
@@ -571,47 +580,13 @@ function evaluateAnswerFallback(question, answer, role, keyConcepts = []) {
   };
 }
 
-/**
- * Emergency fallback — only used when ALL three AI attempts fail (Groq is completely down).
- * Instead of returning hardcoded fake scores, this returns a clear "AI unavailable" state
- * with minimal text-based heuristics just to populate the UI structure.
- */
-function analyzeResumeEmergencyFallback(resumeText, targetRole, requiredSkills) {
-  const text    = resumeText.toLowerCase();
-  const words   = resumeText.split(/\s+/);
-  const matched = requiredSkills.filter(s => text.includes(s.toLowerCase()));
-  const missing = requiredSkills.filter(s => !text.includes(s.toLowerCase()));
-
+/** All that can be checked without the AI: which of the role's skills the resume names. It gives no scores. */
+function skillCheck(resumeText, requiredSkills) {
+  // Whole words only. Otherwise "digital" counts as Git, and any text at all counts as R.
+  const isNamed = skill => new RegExp(`(?<![a-z0-9])${skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9])`, 'i').test(resumeText);
   return {
-    extracted: {
-      name: '', email: '', phone: '',
-      skills:       matched,
-      experience:   [],
-      education:    [],
-      totalExperienceYears: 0,
-      wordCount:    words.length,
-      hasBulletPoints:           /[•\-\*]/.test(resumeText),
-      hasQuantifiedAchievements: /\d+%|\d+\+?\s*(users|projects|apps|clients|customers)/i.test(resumeText),
-      actionVerbsUsed:           [],
-    },
-    scores: { ats: 0, skills: 0, format: 0, content: 0, overall: 0 },
-    matchedSkills:  matched,
-    missingSkills:  missing.slice(0, 8),
-    recommendations: [
-      'AI analysis is temporarily unavailable. Please try again in a few minutes.',
-      'Ensure your resume is in a clean text-based PDF format for best results.',
-    ],
-    sectionFeedback: {
-      summary:    'AI analysis unavailable — could not evaluate this section.',
-      experience: 'AI analysis unavailable — could not evaluate this section.',
-      skills:     `Found ${matched.length} of ${requiredSkills.length} expected skills via text search. Full AI analysis is needed for accurate scoring.`,
-      education:  'AI analysis unavailable — could not evaluate this section.',
-      formatting: 'AI analysis unavailable — could not evaluate this section.',
-    },
-    aiSummary:            `AI analysis is temporarily unavailable. ${matched.length} of ${requiredSkills.length} target skills were detected via basic text matching. Please retry for a full AI-powered analysis.`,
-    hiringRecommendation: 'Maybe',
-    topStrengths:         ['Full analysis requires AI — please retry'],
-    criticalGaps:         ['Full analysis requires AI — please retry'],
+    matchedSkills: requiredSkills.filter(isNamed),
+    missingSkills: requiredSkills.filter(skill => !isNamed(skill)).slice(0, 8),
     _fallback: true,
   };
 }
@@ -654,20 +629,6 @@ function generateQuestionsFallback(role, difficulty, count, questionType) {
   const result = [];
   while (result.length < count) result.push(...pool.slice(0, count - result.length));
   return result.slice(0, count).map(q=>({...q, isAIGenerated:false, _fallback:true}));
-}
-
-function coachFallback(message) {
-  const msg = message.toLowerCase();
-  const topics = {
-    useeffect: `useEffect runs side effects in React. Dependency array controls when: [] = once on mount, [val] = when val changes.\n\`\`\`js\nuseEffect(() => {\n  fetchData();\n  return () => cleanup();\n}, [id]);\n\`\`\``,
-    closure:   `Closures — inner function remembers outer scope variables:\n\`\`\`js\nfunction counter() {\n  let n = 0;\n  return () => ++n;\n}\nconst inc = counter();\ninc(); // 1, inc(); // 2\n\`\`\``,
-    jwt:       `JWT = header.payload.signature. Login → server creates token with jwt.sign({userId}, SECRET) → stores in httpOnly cookie → every request browser sends cookie → server verifies with jwt.verify(). httpOnly prevents XSS.`,
-    system:    `System design: 1) Clarify (scale, ratio). 2) Estimate QPS. 3) Architecture: Client→LB→Servers→Cache→DB. 4) Deep dive (DB choice, caching, queues). 5) Trade-offs. Practice: URL shortener, Twitter feed, WhatsApp.`,
-    star:      `STAR = Situation→Task→Action→Result. Action is most important — say "I" not "we". Always end with a measurable result.`,
-    salary:    `Never accept first offer. Don't reveal number first. Counter 15-20% above target. Use competing offers. Negotiate joining bonus, WFH, ESOPs if base is fixed.`,
-  };
-  for (const [k,v] of Object.entries(topics)) if (msg.includes(k)) return v;
-  return `Ask me to explain any topic: useEffect, closures, JWT, system design, STAR method, salary negotiation, async/await, REST API, MongoDB, Docker, and more.`;
 }
 
 function fallbackStudyPlan(weakAreas, role = 'Software Developer') {

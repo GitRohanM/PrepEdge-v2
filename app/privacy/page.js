@@ -25,6 +25,7 @@ export default function PrivacyPage() {
             <li><strong>Profile data:</strong> Target role, experience level, skills, college, and profile photo (optional).</li>
             <li><strong>Interview data:</strong> Your answers, evaluation scores, and session history for feedback and analytics.</li>
             <li><strong>Resume data:</strong> We don&apos;t keep the file you upload. We save the text we read from it, with your results, so you can look back at them.</li>
+            <li><strong>AI coach messages:</strong> On Pro and Elite, we save your recent conversation so your coach can remember it, until you clear it. On Free, we don&apos;t save your messages.</li>
             <li><strong>Payment data:</strong> Processed through Razorpay. We do not store card details.</li>
           </ul>
         </Section>

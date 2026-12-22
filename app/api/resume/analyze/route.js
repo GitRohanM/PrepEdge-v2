@@ -131,6 +131,11 @@ export async function POST(request) {
     spent = true;
 
     let analysis = await analyzeResume(resumeText, targetRole, requiredSkills);
+    if (analysis._fallback) {
+      // The AI never read this resume, so it costs nothing and there is no result to keep.
+      await releaseUsage(auth.userId, 'resumeAnalyses');
+      return NextResponse.json({ success: true, analysis });
+    }
 
     // Calibrate scores to ensure complete mathematical and logical alignment
     analysis = calibrateResumeScores(analysis);

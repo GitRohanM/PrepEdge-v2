@@ -97,7 +97,7 @@ export default function CoachPage() {
       <header>
         <div>
           <h1>AI coach</h1>
-          <p>{memory ? 'Your coach remembers this conversation.' : <>On the Free plan, your coach treats each message on its own. <Link className="text-link" href="/dashboard/billing">Pro adds memory</Link></>}</p>
+          <p>{memory ? 'Your coach remembers this conversation until you clear it.' : <>On the Free plan, your coach treats each message on its own. <Link className="text-link" href="/dashboard/billing">Pro adds memory</Link></>}</p>
         </div>
         {messages.length > 0 && <button type="button" className="text-link" disabled={replying} onClick={() => setClearing(true)}>Clear conversation</button>}
       </header>

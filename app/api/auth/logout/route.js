@@ -1,27 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { verifyAccessToken, verifyRefreshToken } from '@/lib/auth';
-import { connectDB } from '@/lib/db';
-import { clearCoachMemory } from '@/services/langchain';
-import { logInfo } from '@/lib/logger';
 
 export async function POST() {
-  try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('accessToken')?.value;
-    const refreshToken = cookieStore.get('refreshToken')?.value;
-    const userId = (token && verifyAccessToken(token)?.id) ||
-      (refreshToken && verifyRefreshToken(refreshToken)?.id);
-
-    if (userId) {
-      await connectDB();
-      await clearCoachMemory(userId);
-      logInfo('auth.logout_cleared_coach_memory', { userId });
-    }
-  } catch (err) {
-    // Fail silently on memory clearance so that cookie deletion always succeeds
-  }
-
   const response = NextResponse.json({ success: true });
   const isProd = process.env.NODE_ENV === 'production';
   const base = `HttpOnly; SameSite=Lax; Priority=High${isProd ? '; Secure' : ''}`;
