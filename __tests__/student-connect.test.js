@@ -29,13 +29,13 @@ describe('jobs', () => {
     let fail = true;
     serve((url, method) => {
       if (url.pathname === '/api/jobs') return page('jobs', [job]);
-      if (method === 'GET') return { success: true, applications: [], mockScore: 72 };
+      if (method === 'GET') return { success: true, applications: [], mockScore: 72, scoredRounds: 3 };
       return fail ? { success: false, message: 'This job is no longer active' } : { success: true, application: { _id: 'a1', status: 'applied', mockScore: null, createdAt: new Date().toISOString() } };
     });
     render(<JobBoardPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Apply for Data analyst' }));
     type(/Cover note/, 'Hello');
-    expect(screen.getByRole('checkbox', { name: /practice average, 72%/ })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /practice average, 72%.*From 3 interviews scored by AI/ })).not.toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: 'Send application' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('no longer active');
     expect(screen.getByLabelText(/Cover note/)).toHaveValue('Hello');

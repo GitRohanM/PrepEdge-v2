@@ -1,4 +1,7 @@
+import { SKIPPED, isEstimate } from '@/lib/practice-answers';
 import { skills } from '@/lib/student-progress';
+
+export { isEstimate };
 
 export const MAX_ANSWER = 5000; // The answer route cuts anything longer.
 export const SUGGESTED_SECONDS = 120;
@@ -54,9 +57,9 @@ export function roundReducer(state, action) {
     case 'submitting':
       return state.phase === 'question' ? { ...state, phase: 'submitting', error: '' } : state;
     case 'evaluated': {
-      const { answer, evaluation } = action;
+      const { answer, evaluation, notice = '' } = action;
       return {
-        ...state, phase: state.retrying ? 'compare' : 'feedback', retrying: false, error: '',
+        ...state, phase: state.retrying ? 'compare' : 'feedback', retrying: false, error: notice,
         questions: state.questions.map((question, i) => i !== action.index ? question
           : state.retrying ? { ...question, retry: { answer, evaluation } } : { ...question, answer, evaluation }),
       };
@@ -86,8 +89,7 @@ export function roundReducer(state, action) {
   }
 }
 
-export const isEstimate = evaluation => evaluation?.modelUsed === 'rule-based-fallback';
-export const wasSkipped = question => question.answer === '(Skipped)' || question.evaluation?.modelUsed === 'skipped';
+export const wasSkipped = question => question.answer === SKIPPED || question.evaluation?.modelUsed === 'skipped';
 
 /** Average of each skill over the questions that were really answered. */
 export function skillAverages(questions) {

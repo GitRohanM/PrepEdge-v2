@@ -5,8 +5,13 @@ import { requireAuth } from '@/lib/middleware';
 import { evaluateAnswer } from '@/services/langchain';
 import { applyRouteRateLimit, clampNumber, safeJson } from '@/lib/api';
 import { logError } from '@/lib/logger';
+import { MIN_ANSWER, SKIPPED, TOO_SHORT } from '@/lib/practice-answers';
 
 const MAX_ANSWER_LEN = 5000;
+
+// The first answer decides the score, so sending the question again returns what is already saved.
+const savedAnswer = ({ userAnswer, evaluation }) => NextResponse.json({ success: true, evaluation, answer: userAnswer });
+const alreadyCompleted = () => NextResponse.json({ success: false, message: 'This session is already completed' }, { status: 400 });
 
 export async function POST(request) {
   const auth = await requireAuth(request, { requireActive: true, requireVerified: true });
@@ -41,7 +46,7 @@ export async function POST(request) {
     }
     const retry = body.retry === true;
     if (session.status === 'completed' && !retry) {
-      return NextResponse.json({ success: false, message: 'This session is already completed' }, { status: 400 });
+      return alreadyCompleted();
     }
 
     const answerDoc = session.answers[questionIndex];
@@ -52,10 +57,12 @@ export async function POST(request) {
       if (!answerDoc.userAnswer || answerDoc.skipped) {
         return NextResponse.json({ success: false, message: 'Answer this question once before you try it again.' }, { status: 409 });
       }
-      // Anything shorter is scored as a skip, which would make a meaningless comparison.
-      if (answer.length < 10 || answer === '(Skipped)') {
-        return NextResponse.json({ success: false, message: 'Write a little more before you submit.' }, { status: 400 });
-      }
+    } else if (answerDoc.userAnswer) {
+      return savedAnswer(answerDoc);
+    }
+    const skipping = !retry && (!answer || answer === SKIPPED);
+    if (!skipping && answer.length < MIN_ANSWER) {
+      return NextResponse.json({ success: false, message: TOO_SHORT }, { status: 400 });
     }
 
     // Fetch key concepts for richer evaluation
@@ -86,12 +93,20 @@ export async function POST(request) {
       return NextResponse.json({ success: true, evaluation });
     }
 
-    answerDoc.userAnswer = answer || '(Skipped)';
-    answerDoc.skipped    = !answer || answer === '(Skipped)';
-    answerDoc.timeSpent  = timeSpent || 0;
-    answerDoc.evaluation = evaluation;
-    session.markModified('answers');
-    await session.save();
+    // Scoring takes seconds, so another tab may have answered or finished meanwhile. Only an empty answer is filled in.
+    const { modifiedCount } = await Session.updateOne(
+      { _id: session._id, user: auth.userId, status: { $ne: 'completed' }, answers: { $elemMatch: { _id: answerDoc._id, userAnswer: { $in: ['', null] } } } },
+      { $set: {
+        'answers.$.userAnswer': answer || SKIPPED,
+        'answers.$.skipped': skipping,
+        'answers.$.timeSpent': timeSpent || 0,
+        'answers.$.evaluation': evaluation,
+      } },
+    );
+    if (!modifiedCount) {
+      const saved = (await Session.findById(session._id))?.answers.id(answerDoc._id);
+      return saved?.userAnswer ? savedAnswer(saved) : alreadyCompleted();
+    }
 
     return NextResponse.json({ success: true, evaluation });
   } catch (err) {

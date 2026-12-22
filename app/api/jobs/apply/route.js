@@ -28,7 +28,7 @@ export async function POST(request) {
   if (existing) return NextResponse.json({ success:false, message:'You have already applied for this job', code:'ALREADY_APPLIED' }, { status:400 });
 
   const application = await JobApplication.create({
-    mockScore: shareScore === true ? await applicationScore(auth.userId) : null,
+    mockScore: shareScore === true ? (await applicationScore(auth.userId)).score : null,
     job:      jobId,
     student:  auth.userId,
     name:     user?.name,
@@ -54,8 +54,8 @@ export async function GET(request) {
     .sort({ createdAt: -1 })
     .lean();
 
-  const mockScore = await applicationScore(auth.userId);
-  return NextResponse.json({ success: true, applications, mockScore });
+  const { score, rounds } = await applicationScore(auth.userId);
+  return NextResponse.json({ success: true, applications, mockScore: score, scoredRounds: rounds });
 }
 
 // Sharing is opt-in per application. A later practice session never changes a shared snapshot.
@@ -67,8 +67,8 @@ export async function PUT(request) {
     return jsonError('Invalid score sharing request');
   }
   await connectDB();
-  const mockScore = shareScore ? await applicationScore(auth.userId) : null;
-  if (shareScore && mockScore === null) return jsonError('No scored interviews available.');
+  const mockScore = shareScore ? (await applicationScore(auth.userId)).score : null;
+  if (shareScore && mockScore === null) return jsonError('You have no interviews scored by AI yet, so there is nothing to share.');
   const saved = await JobApplication.findOneAndUpdate(
     { _id: appId, student: auth.userId }, { $set: { mockScore } }, { new: true, runValidators: true }
   );

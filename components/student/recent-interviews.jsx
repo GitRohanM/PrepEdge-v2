@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/PrepCard';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
+import { isEstimate, wasAnswered } from '@/lib/practice-answers';
 import { PRACTICE_ZONE } from '@/lib/student-progress';
 import { usePracticeRound } from './interview-request';
 import { fetchWithSession } from '@/lib/fetch-with-session';
@@ -35,7 +36,7 @@ export function AnswerFeedback({ id }) {
   if (failed) return <ErrorCard compact message="We couldn’t load this feedback."
     onRetry={() => { setFailed(false); setAttempt(n => n + 1); }} />;
   if (!answers) return <SkeletonCard label="Loading feedback" />;
-  const feedback = answers.filter(a => !a.skipped && a.userAnswer && a.userAnswer !== '(Skipped)' && a.evaluation);
+  const feedback = answers.filter(a => a.evaluation && wasAnswered(a));
   if (!feedback.length) return <EmptyState compact title="No feedback available" description="This interview has no evaluated answers." />;
   return (
     <ol className="answer-feedback">
@@ -46,10 +47,11 @@ export function AnswerFeedback({ id }) {
             {Number.isFinite(evaluation.score) && <strong>{evaluation.score}%</strong>}
           </div>
           <details><summary>Your answer</summary><p>{userAnswer}</p></details>
+          {isEstimate(evaluation) && <p>This score is a basic estimate. AI scoring was unavailable.</p>}
           <p>{evaluation.feedback || 'No written feedback for this answer.'}</p>
           {evaluation.strengths?.length > 0 && <p><b>What worked</b> {evaluation.strengths.join('; ')}</p>}
           {evaluation.improvements?.length > 0 && <p><b>Try next</b> {evaluation.improvements.join('; ')}</p>}
-          {retry?.evaluation && <details><summary>Your second try, {retry.evaluation.score}%{retry.evaluation.modelUsed === 'rule-based-fallback' && ' (basic estimate)'}</summary><p>{retry.userAnswer}</p><p>{retry.evaluation.feedback}</p></details>}
+          {retry?.evaluation && <details><summary>Your second try, {retry.evaluation.score}%{isEstimate(retry.evaluation) && ' (basic estimate)'}</summary><p>{retry.userAnswer}</p><p>{retry.evaluation.feedback}</p></details>}
         </li>
       ))}
     </ol>
@@ -90,7 +92,7 @@ export function RecentInterviews({ sessions }) {
       {!sessions.length && <EmptyState compact icon={History} title="No interviews yet" description="Your completed interviews and scores will appear here." />}
       {sessions.slice(0, 3).map(item => {
         const date = item.completedAt && new Date(item.completedAt);
-        const description = [date && Number.isFinite(date.getTime()) && dateLabel.format(date), item.difficulty].filter(Boolean).join(' · ');
+        const description = [date && Number.isFinite(date.getTime()) && dateLabel.format(date), item.difficulty, item.estimated && 'includes basic estimates'].filter(Boolean).join(' · ');
         return (
           <article className="recent-session" key={item._id}>
             <div><h3>{item.role}</h3><small>{description}</small></div>

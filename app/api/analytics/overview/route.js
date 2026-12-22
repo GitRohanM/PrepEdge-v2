@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Session, Resume, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
+import { hasEstimate, wasAnswered } from '@/lib/practice-answers';
 import { retakeType, sessionScore, studentProgress } from '@/lib/student-progress';
 import { logError } from '@/lib/logger';
 
@@ -36,7 +37,7 @@ export async function GET(request) {
     }).sort((a, b) => b.avgScore - a.avgScore);
 
     // Dimension averages across all answered questions
-    const answered = sessions.flatMap(s => s.answers?.filter(a => !a.skipped) || []);
+    const answered = sessions.flatMap(s => s.answers?.filter(wasAnswered) || []);
     const dimAvg = key =>
       answered.length
         ? Math.round(answered.reduce((a, b) => a + (b.evaluation?.[key] || 0), 0) / answered.length)
@@ -51,6 +52,7 @@ export async function GET(request) {
         bestScore:       user?.stats?.bestScore || 0,
         passRate:        scored.length ? Math.round(scored.filter(s => s.passed).length / scored.length * 100) : null,
         totalResumes:    resumes.length,
+        estimatedSessions: sessions.filter(hasEstimate).length,
       },
       studentProgress: studentProgress(sessions),
       scoreTrend,
@@ -68,6 +70,7 @@ export async function GET(request) {
         role:           s.role,
         difficulty:     s.difficulty,
         avgScore:       sessionScore(s),
+        estimated:      hasEstimate(s),
         questionType:   retakeType(s),
         grade:          s.summary?.grade,
         totalQuestions: s.summary?.totalQuestions || s.answers?.length,

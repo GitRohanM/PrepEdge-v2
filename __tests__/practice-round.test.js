@@ -113,6 +113,32 @@ test('scores made without AI are labelled as estimates', async () => {
   expect(screen.queryByText('Scored by AI')).not.toBeInTheDocument();
 });
 
+test('a very short answer is not sent, and nothing typed is lost', async () => {
+  const calls = server();
+  render(<InterviewPage />);
+  await takeSeat();
+  type('  Yes  ');
+  press('Submit');
+  expect(await screen.findByRole('alert')).toHaveTextContent('at least 10 characters');
+  expect(screen.getByLabelText('Your answer')).toHaveValue('  Yes  ');
+  expect(calls('answer')).toHaveLength(0);
+  type('Ten chars.');
+  press('Submit');
+  await screen.findByText('Clear answer.');
+});
+
+test('a question already answered in another tab shows that first answer and says so', async () => {
+  server({ answer: { success: true, evaluation, answer: 'What I said first.' } });
+  render(<InterviewPage />);
+  await takeSeat();
+  type('What I typed later.');
+  press('Submit');
+  expect(await screen.findByRole('alert')).toHaveTextContent('your first answer is kept');
+  expect(screen.getByText('What I said first.')).toBeInTheDocument();
+  press('Next question');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
 test('skipped questions do not pull down the skill averages', () => {
   const skipped = { answer: '(Skipped)', evaluation: { modelUsed: 'skipped', communicationClarity: 0 } };
   expect(skillAverages([{ answer: 'Yes', evaluation }, skipped, {}])[0]).toMatchObject({ name: 'Communication', score: 60 });

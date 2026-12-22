@@ -7,6 +7,7 @@ import { Setup } from '@/components/practice/Setup';
 import { Question } from '@/components/practice/Question';
 import { Compare } from '@/components/practice/Compare';
 import { Results } from '@/components/practice/Results';
+import { MIN_ANSWER, SKIPPED, TOO_SHORT } from '@/lib/practice-answers';
 import { draftedRetry, initialRound, roundReducer, saveDraft } from '@/components/practice/round';
 import { handleUpgradeRequired } from '@/lib/handle-upgrade-required';
 import { fetchWithSession } from '@/lib/fetch-with-session';
@@ -84,13 +85,19 @@ export default function InterviewPage() {
 
   const submit = (answer, timeSpent) => once(async () => {
     const { sessionId, index, retrying } = round;
+    if (answer !== SKIPPED && answer.trim().length < MIN_ANSWER) return dispatch({ type: 'error', error: TOO_SHORT });
     dispatch({ type: 'submitting' });
     try {
       const response = await post('/api/interviews/answer', { sessionId, questionIndex: index, answer, timeSpent, ...(retrying && { retry: true }) });
       const data = await response.json();
       if (!data.success) throw new Error(data.message);
       saveDraft();
-      dispatch({ type: 'evaluated', index, answer: answer.trim(), evaluation: data.evaluation });
+      // Another tab may have answered this question first.
+      const kept = data.answer ?? answer.trim();
+      dispatch({
+        type: 'evaluated', index, answer: kept, evaluation: data.evaluation,
+        notice: kept === answer.trim() ? '' : 'You had already answered this question, so your first answer is kept.',
+      });
     } catch (error) {
       dispatch({ type: 'submit-failed', error: (error.message || 'Something went wrong.') + ' Your answer is still here.' });
     }

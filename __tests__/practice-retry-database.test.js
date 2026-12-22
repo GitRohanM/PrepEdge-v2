@@ -68,3 +68,54 @@ test('a finished round still refuses a normal answer', async () => {
   expect((await send(second)).status).toBe(400);
   expect((await stored()).answers[0].userAnswer).toBe(first);
 });
+
+describe('the first answer', () => {
+  test('stays when the same question is sent again, without scoring it twice', async () => {
+    scored(30); await send(first);
+    const again = await (await send(second)).json();
+    expect(again).toMatchObject({ success: true, answer: first, evaluation: { score: 30 } });
+    expect(evaluateAnswer).toHaveBeenCalledTimes(1);
+    expect((await stored()).answers[0]).toMatchObject({ userAnswer: first, evaluation: { score: 30 } });
+  });
+
+  test('is the same for two tabs that answer together', async () => {
+    let release;
+    const both = new Promise(resolve => { release = resolve; });
+    let waiting = 0;
+    evaluateAnswer.mockImplementation(async (question, text) => {
+      if (++waiting === 2) release();
+      await both;
+      return { score: text === first ? 30 : 90, feedback: 'Scored', modelUsed: 'groq/test' };
+    });
+    const replies = await Promise.all((await Promise.all([send(first), send(second)])).map(reply => reply.json()));
+    const { userAnswer, evaluation } = (await stored()).answers[0];
+    expect(evaluation.score).toBe(userAnswer === first ? 30 : 90);
+    expect(replies.map(reply => reply.evaluation.score)).toEqual([evaluation.score, evaluation.score]);
+  });
+
+  test('is refused when the round was finished while it was being scored', async () => {
+    evaluateAnswer.mockImplementationOnce(async () => {
+      await post(complete, { sessionId: session._id });
+      return { score: 90, modelUsed: 'groq/test' };
+    });
+    expect((await send(first)).status).toBe(400);
+    expect((await stored()).answers[0].userAnswer).toBe('');
+  });
+
+  test('needs ten characters, while a skip is still saved as a skip', async () => {
+    for (const text of ['Yes', 'Nine char']) expect((await send(text)).status).toBe(400);
+    expect(evaluateAnswer).not.toHaveBeenCalled();
+    scored(0); await send('(Skipped)');
+    scored(50); await send('Ten chars.', { questionIndex: 1 });
+    expect((await stored()).answers).toMatchObject([{ skipped: true, userAnswer: '(Skipped)' }, { skipped: false, evaluation: { score: 50 } }]);
+    expect((await (await post(complete, { sessionId: session._id })).json()).summary).toMatchObject({ answeredQuestions: 1, avgScore: 50 });
+  });
+
+  test('scored as a skip by an older release does not count in the summary', async () => {
+    await Session.updateOne({ _id: session._id }, { $set: { answers: [
+      { questionText: 'One', userAnswer: first, evaluation: { score: 30, communicationClarity: 35, modelUsed: 'rule-based-fallback' } },
+      { questionText: 'Two', userAnswer: 'Yes', evaluation: { score: 0, communicationClarity: 0, modelUsed: 'skipped' } },
+    ] } });
+    expect((await (await post(complete, { sessionId: session._id })).json()).summary).toMatchObject({ answeredQuestions: 1, avgScore: 30, avgCommunicationClarity: 35 });
+  });
+});
