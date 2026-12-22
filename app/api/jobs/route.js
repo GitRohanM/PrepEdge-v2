@@ -2,6 +2,7 @@ import { jobTypes, listingWindow } from '@/lib/hiring';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { JobListing } from '@/lib/models';
+import { searchFilter } from '@/lib/admin/server';
 import { logError } from '@/lib/logger';
 
 const PAGE_SIZE = 20;
@@ -15,23 +16,14 @@ export async function GET(request) {
 
     const url    = new URL(request.url);
     const page   = Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1);
-    const search = url.searchParams.get('q')?.trim().slice(0, 100) || '';
     const type   = url.searchParams.get('type') || '';
     const skip   = (page - 1) * PAGE_SIZE;
 
     const filter = {
       isActive: true, isDraft: { $ne: true },
       $expr: { $gt: [{ $ifNull: ['$publishedAt', '$createdAt'] }, new Date(Date.now() - listingWindow)] },
+      ...searchFilter(url.searchParams, ['title', 'companyName', 'skills', 'location']),
     };
-
-    if (search) {
-      filter.$or = [
-        { title:       { $regex: search, $options: 'i' } },
-        { companyName: { $regex: search, $options: 'i' } },
-        { skills:      { $regex: search, $options: 'i' } },
-        { location:    { $regex: search, $options: 'i' } },
-      ];
-    }
 
     if (type && jobTypes.includes(type)) filter.type = type;
 

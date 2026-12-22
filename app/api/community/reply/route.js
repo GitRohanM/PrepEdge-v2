@@ -3,6 +3,8 @@ import { connectDB } from '@/lib/db';
 import { CommunityPost } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { safeJson, stripHtml } from '@/lib/api';
+import { objectId } from '@/lib/admin/server';
+import { postFor, withAuthors } from '@/lib/community';
 import { logError } from '@/lib/logger';
 
 const MAX_REPLY_LEN = 2000;
@@ -21,7 +23,7 @@ export async function POST(request) {
     const replyBody = stripHtml(body.body || '').slice(0, MAX_REPLY_LEN);
     const { postId } = body;
 
-    if (!postId)            return NextResponse.json({ success: false, message: 'postId is required' }, { status: 400 });
+    if (!objectId(postId))  return NextResponse.json({ success: false, message: 'Choose a post first' }, { status: 400 });
     if (!replyBody.trim())  return NextResponse.json({ success: false, message: 'Reply cannot be empty' }, { status: 400 });
     if (replyBody.length < 3) return NextResponse.json({ success: false, message: 'Reply is too short' }, { status: 400 });
 
@@ -30,12 +32,11 @@ export async function POST(request) {
       { $push: { replies: { author: auth.userId, body: replyBody } } },
       { new: true }
     )
-      .populate('author', 'name')
-      .populate('replies.author', 'name accountType');
+      .populate(withAuthors);
 
     if (!post) return NextResponse.json({ success: false, message: 'Post not found' }, { status: 404 });
 
-    return NextResponse.json({ success: true, post });
+    return NextResponse.json({ success: true, post: postFor(post, auth.userId) });
   } catch (err) {
     logError('community.reply_create_failed', { message: err.message });
     return NextResponse.json({ success: false, message: 'Failed to post reply' }, { status: 500 });
@@ -52,22 +53,19 @@ export async function PUT(request) {
 
     const body = await safeJson(request);
     const { postId } = body || {};
-    if (!postId) return NextResponse.json({ success: false, message: 'postId is required' }, { status: 400 });
+    if (!objectId(postId)) return NextResponse.json({ success: false, message: 'Choose a post first' }, { status: 400 });
 
-    const post = await CommunityPost.findById(postId);
+    // Each change checks and updates in one step, so quick clicks can't count a vote twice.
+    const user = auth.userId;
+    const added = await CommunityPost.findOneAndUpdate(
+      { _id: postId, upvotedBy: { $ne: user } }, { $push: { upvotedBy: user }, $inc: { upvotes: 1 } }, { new: true }
+    );
+    const post = added || await CommunityPost.findOneAndUpdate(
+      { _id: postId, upvotedBy: user }, { $pull: { upvotedBy: user }, $inc: { upvotes: -1 } }, { new: true }
+    );
     if (!post) return NextResponse.json({ success: false, message: 'Post not found' }, { status: 404 });
 
-    const alreadyVoted = post.upvotedBy.some(id => id.toString() === auth.userId.toString());
-    if (alreadyVoted) {
-      post.upvotedBy.pull(auth.userId);
-      post.upvotes = Math.max(0, post.upvotes - 1);
-    } else {
-      post.upvotedBy.push(auth.userId);
-      post.upvotes += 1;
-    }
-
-    await post.save();
-    return NextResponse.json({ success: true, upvotes: post.upvotes, voted: !alreadyVoted });
+    return NextResponse.json({ success: true, upvotes: Math.max(0, post.upvotes), voted: !!added });
   } catch (err) {
     logError('community.upvote_failed', { message: err.message });
     return NextResponse.json({ success: false, message: 'Failed to update vote' }, { status: 500 });

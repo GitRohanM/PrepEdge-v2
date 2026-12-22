@@ -3,19 +3,16 @@ import { connectDB } from '@/lib/db';
 import { CommunityPost } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { safeJson, stripHtml } from '@/lib/api';
+import { postFor, postTopics, withAuthors } from '@/lib/community';
 import { logError } from '@/lib/logger';
-
-const VALID_CATEGORIES = [
-  'General', 'Interview Experiences', 'Tips & Tricks', 'Questions',
-  'Job Opportunities', 'Success Stories', 'Resources', 'Off Topic',
-  'Behavioural', 'Frontend', 'Backend', 'System Design',
-];
 
 const MAX_TITLE_LEN = 200;
 const MAX_BODY_LEN  = 5000;
 const PAGE_SIZE     = 15;
 
 export async function GET(request) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
   try {
     await connectDB();
     const url      = new URL(request.url);
@@ -23,14 +20,14 @@ export async function GET(request) {
     const page     = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10));
     const skip     = (page - 1) * PAGE_SIZE;
 
-    const filter = category && category !== 'All' && VALID_CATEGORIES.includes(category)
+    const filter = category && category !== 'All' && postTopics.includes(category)
       ? { category }
       : {};
 
     const [posts, total] = await Promise.all([
       CommunityPost.find(filter)
-        .populate('author', 'name accountType role currentCompany')
-        .sort({ isPinned: -1, createdAt: -1 })
+        .populate(withAuthors)
+        .sort({ isPinned: -1, createdAt: -1, _id: -1 })
         .skip(skip)
         .limit(PAGE_SIZE)
         .lean(),
@@ -39,7 +36,7 @@ export async function GET(request) {
 
     return NextResponse.json({
       success: true,
-      posts,
+      posts: posts.map(post => postFor(post, auth.userId)),
       pagination: {
         page,
         pageSize: PAGE_SIZE,
@@ -66,7 +63,7 @@ export async function POST(request) {
 
     const title    = stripHtml(body.title || '').slice(0, MAX_TITLE_LEN);
     const postBody = stripHtml(body.body  || '').slice(0, MAX_BODY_LEN);
-    const category = VALID_CATEGORIES.includes(body.category) ? body.category : 'General';
+    const category = postTopics.includes(body.category) ? body.category : 'General';
     const tags     = Array.isArray(body.tags)
       ? body.tags.slice(0, 5).map(t => stripHtml(String(t)).slice(0, 30))
       : [];
@@ -77,9 +74,9 @@ export async function POST(request) {
     if (postBody.length < 10) return NextResponse.json({ success: false, message: 'Post body is too short' }, { status: 400 });
 
     const post = await CommunityPost.create({ author: auth.userId, title, body: postBody, category, tags });
-    await post.populate('author', 'name accountType role currentCompany');
+    await post.populate(withAuthors);
 
-    return NextResponse.json({ success: true, post }, { status: 201 });
+    return NextResponse.json({ success: true, post: postFor(post, auth.userId) }, { status: 201 });
   } catch (err) {
     logError('community.posts_create_failed', { message: err.message });
     return NextResponse.json({ success: false, message: 'Failed to create post' }, { status: 500 });

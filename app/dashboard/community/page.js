@@ -1,542 +1,134 @@
 'use client';
+
+import { useRef, useState } from 'react';
+import { ArrowBigUp, MessageSquare } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
-import { SkeletonCard } from '@/components/ui/skeleton-card';
-import { CountUp } from '@/components/ui/count-up';
-import { useState, useEffect, useCallback } from 'react';
 import { ErrorCard } from '@/components/ui/error-card';
-import { Card } from '@/components/ui/PrepCard';
-import { GradientButton } from '@/components/ui/GradientButton';
-import { Pill } from '@/components/ui/Pill';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { cn } from '@/lib/utils';
-import { motion, AnimatePresence } from 'framer-motion';
-import { MessageSquare, ArrowUp, Pin, X, MessageCircle, Send, Award, TrendingUp, Users } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { FormDialog } from '@/components/ui/form-dialog';
+import { SkeletonCard } from '@/components/ui/skeleton-card';
+import { LoadMore, usePagedList } from '@/components/ui/use-paged-list';
+import { postTopics } from '@/lib/community';
+import { sendJson } from '@/lib/send-json';
+import '../connect.css';
 
-const CATEGORIES = ['All', 'General', 'System Design', 'Frontend', 'Backend', 'Behavioural', 'Interview Experiences', 'Tips & Tricks', 'Questions', 'Job Opportunities', 'Success Stories', 'Resources', 'Off Topic'];
+const blank = { title: '', body: '', category: 'General' };
+const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+const units = [['year', 31536000], ['month', 2592000], ['day', 86400], ['hour', 3600], ['minute', 60]];
 
-const timeAgo = (d) => {
-  const s = Math.floor((Date.now() - new Date(d)) / 1000);
-  if (s < 60) return `${s}s ago`;
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86400)}d ago`;
-};
+function ago(date) {
+  const seconds = (Date.now() - new Date(date)) / 1000;
+  const [unit, size] = units.find(([, length]) => seconds >= length) || [];
+  return unit ? relative.format(-Math.floor(seconds / size), unit) : 'just now';
+}
 
-const sortPosts = (list) => {
-  return [...list].sort((a, b) => {
-    if (a.isPinned && !b.isPinned) return -1;
-    if (!a.isPinned && b.isPinned) return 1;
-    return new Date(b.createdAt) - new Date(a.createdAt);
-  });
-};
+function Byline({ author, date }) {
+  const role = author?.currentCompany || (author?.accountType === 'interviewer' && 'Expert');
+  return <p className="connect-facts"><b>{author?.name || 'Former member'}</b>{role && <span>{role}</span>}{date && <span>{ago(date)}</span>}</p>;
+}
 
-const leaderboard = [
-  { name: 'Karthik Nair', points: 2840, rank: 1 },
-  { name: 'Ananya Desai', points: 2650, rank: 2 },
-  { name: 'Siddharth Rao', points: 2420, rank: 3 },
-  { name: 'Rohan Manav', points: 1890, rank: 4 },
-  { name: 'Meera Joshi', points: 1720, rank: 5 }
-];
+function WritePost({ onPosted }) {
+  const [form, setForm] = useState(blank);
+  const field = name => ({ value: form[name], onChange: event => setForm({ ...form, [name]: event.target.value }) });
+  async function publish() {
+    const data = await sendJson('/api/community/posts', 'POST', form);
+    setForm(blank);
+    onPosted(data.post);
+  }
+  return (
+    <FormDialog trigger="Write a post" title="Write a post" description="Everyone on PrepEdge can see your name with it." action="Publish post" busyAction="Publishing…" onSubmit={publish}>
+      <label className="tool-field">Title<input required minLength={5} maxLength={200} {...field('title')} /></label>
+      <label className="tool-field">Topic<select {...field('category')}>{postTopics.map(topic => <option key={topic}>{topic}</option>)}</select></label>
+      <label className="tool-field">Your post<textarea required minLength={10} maxLength={5000} rows={6} {...field('body')} /></label>
+    </FormDialog>
+  );
+}
 
-export default function CommunityPage() {
-  const [posts, setPosts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [category, setCategory] = useState('All');
-  const [composing, setComposing] = useState(false);
-  const [openPost, setOpenPost] = useState(null);
-  const [replyText, setReplyText] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [newPost, setNewPost] = useState({ title: '', body: '', category: 'General' });
-  const [pagination, setPagination] = useState(null);
-  const [page, setPage] = useState(1);
+function Post({ post, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [reply, setReply] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const voting = useRef(false);
+  const count = post.replies?.length || 0;
 
-  const load = useCallback((cat = 'All', pg = 1) => {
-    setLoading(true);
-    const params = cat !== 'All' ? `?category=${encodeURIComponent(cat)}&page=${pg}` : `?page=${pg}`;
-    fetch(`/api/community/posts${params}`, { credentials: 'include' })
-      .then(r => r.json())
-      .then(d => {
-        if (d.success) {
-          if (pg === 1) {
-            setPosts(sortPosts(d.posts || []));
-          } else {
-            setPosts(p => sortPosts([...p, ...(d.posts || [])]));
-          }
-          setPagination(d.pagination);
-        } else setError('Failed to load posts.');
-        setLoading(false);
-      })
-      .catch(() => { setLoading(false); setError('Failed to load posts.'); });
-  }, []);
-
-  useEffect(() => {
-    setPage(1);
-    load(category, 1);
-  }, [category, load]);
-
-  const submitPost = async () => {
-    if (!newPost.title.trim() || !newPost.body.trim()) {
-      toast.error('Title and content are required');
-      return;
-    }
-    setSubmitting(true);
+  async function vote() {
+    if (voting.current) return;
+    voting.current = true;
+    setError('');
     try {
-      const res = await fetch('/api/community/posts', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newPost)
-      });
-      const data = await res.json();
-      if (data.success) {
-        setPosts(p => sortPosts([data.post, ...p]));
-        setComposing(false);
-        setNewPost({ title: '', body: '', category: 'General' });
-        toast.success('Post published successfully!');
-      } else {
-        toast.error(data.message || 'Failed to publish post');
-      }
-    } catch (err) {
-      toast.error('An error occurred. Please try again.');
-    } finally {
-      setSubmitting(false);
+      const { upvotes, voted } = await sendJson('/api/community/reply', 'PUT', { postId: post._id });
+      onChange({ ...post, upvotes, voted });
+    } catch (problem) {
+      setError(problem.message);
     }
-  };
+    voting.current = false;
+  }
 
-  const submitReply = async (postId) => {
-    if (!replyText.trim()) return;
+  async function send(event) {
+    event.preventDefault();
+    if (sending) return;
+    setSending(true);
+    setError('');
     try {
-      const res = await fetch('/api/community/reply', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ postId, body: replyText })
-      });
-      const data = await res.json();
-      if (data.success) {
-        setPosts(p => sortPosts(p.map(x => x._id === postId ? data.post : x)));
-        setReplyText('');
-        if (openPost?._id === postId) setOpenPost(data.post);
-        toast.success('Reply posted successfully!');
-      } else {
-        toast.error(data.message || 'Failed to post reply');
-      }
-    } catch (err) {
-      toast.error('An error occurred while posting reply.');
+      const data = await sendJson('/api/community/reply', 'POST', { postId: post._id, body: reply });
+      setReply('');
+      onChange(data.post);
+    } catch (problem) {
+      setError(problem.message);
     }
-  };
-
-  const upvote = async (postId) => {
-    try {
-      const res = await fetch('/api/community/reply', {
-        method: 'PUT',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ postId })
-      });
-      const data = await res.json();
-      if (data.success) {
-        setPosts(p => sortPosts(p.map(x => x._id === postId ? { ...x, upvotes: data.upvotes } : x)));
-        toast.success(data.voted ? 'Upvoted post!' : 'Removed upvote');
-      } else {
-        toast.error(data.message || 'Failed to update vote');
-      }
-    } catch (err) {
-      toast.error('An error occurred while voting.');
-    }
-  };
-
-  const getAuthorInitials = (name) => {
-    return (name || 'U').split(' ').map(n => n.charAt(0)).join('').toUpperCase().slice(0, 2);
-  };
-
-  const getAuthorColor = (name) => {
-    const colors = ['var(--avatar-warm)', 'var(--avatar-fill)', 'var(--avatar-cool)'];
-    let sum = 0;
-    for (let i = 0; i < (name || '').length; i++) {
-      sum += name.charCodeAt(i);
-    }
-    return colors[sum % colors.length];
-  };
-
-  const detailPost = posts.find(p => p._id === openPost?._id) || openPost;
+    setSending(false);
+  }
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.3 }}
-      className="space-y-6"
-    >
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-extrabold tracking-[-0.03em] text-[#0f172a] dark:text-white leading-tight">
-            PrepEdge <span className="gradient-text">Community</span>
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            Connect with fellow students, share experiences, and help each other prepare.
-          </p>
+    <li>
+      <article aria-label={post.title}>
+        <Byline author={post.author} date={post.createdAt} />
+        <h2>{post.title}</h2>
+        <p className={open ? 'post-body' : 'post-body is-short'}>{post.body}</p>
+        <div className="post-actions">
+          <button type="button" aria-pressed={!!post.voted} aria-label={`Helpful, ${post.upvotes || 0}`} onClick={vote}><ArrowBigUp size={22} aria-hidden="true" /> Helpful <b>{post.upvotes || 0}</b></button>
+          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}><MessageSquare size={18} aria-hidden="true" /> {open ? 'Close' : count ? `Read and see ${count} ${count === 1 ? 'reply' : 'replies'}` : 'Read and reply'}</button>
+          <span>{post.isPinned && 'Pinned, '}{post.category}</span>
         </div>
-
-        <GradientButton
-          onClick={() => {
-            setComposing(!composing);
-            setOpenPost(null);
-          }}
-          size="sm"
-          className="shadow-md shadow-blue-500/10"
-        >
-          {composing ? 'Close Composer' : '+ New Post'}
-        </GradientButton>
-      </div>
-
-      <AnimatePresence>
-        {composing && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            className="overflow-hidden"
-          >
-            <Card className="border-l-4" style={{ borderLeftColor: '#0b4cc4' }}>
-              <div className="space-y-4">
-                <h3 className="font-extrabold text-slate-900 dark:text-white text-base">Create a Post</h3>
-                <div className="space-y-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="title" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Title</Label>
-                    <Input id="title"
-                      value={newPost.title}
-                      onChange={e => setNewPost({ ...newPost, title: e.target.value })}
-                      placeholder="Title — what's this about?"
-                      className="font-semibold rounded-xl"
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="category" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Category</Label>
-                      <select id="category"
-                        className="w-full px-4 py-2.5 rounded-xl border text-sm font-semibold text-[#0f172a] bg-white dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-200"
-                        style={{ borderColor: 'rgba(0,0,0,0.07)' }}
-                        value={newPost.category}
-                        onChange={e => setNewPost({ ...newPost, category: e.target.value })}
-                      >
-                        {CATEGORIES.filter(c => c !== 'All').map(c => (
-                          <option key={c}>{c}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="content" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Content</Label>
-                    <Textarea id="content"
-                      value={newPost.body}
-                      onChange={e => setNewPost({ ...newPost, body: e.target.value })}
-                      placeholder="Share your thoughts, question, or experience..."
-                      className="min-h-[100px] rounded-xl text-sm"
-                    />
-                  </div>
-                </div>
-                <div className="flex gap-2.5 pt-2">
-                  <button
-                    onClick={() => setComposing(false)}
-                    className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all border border-transparent shadow-sm"
-                  >
-                    Cancel
-                  </button>
-                  <GradientButton
-                    onClick={submitPost}
-                    disabled={submitting}
-                    className="flex-[2] py-2.5 text-xs font-bold"
-                  >
-                    {submitting ? 'Posting...' : 'Post to Community'}
-                  </GradientButton>
-                </div>
-              </div>
-            </Card>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Post Detail Dialog Overlay */}
-      <AnimatePresence>
-        {openPost && detailPost && (
-          <div
-            className="fixed inset-0 bg-slate-950/40 dark:bg-slate-950/60 backdrop-blur-sm z-[1000] flex items-center justify-center p-4"
-            onClick={() => setOpenPost(null)}
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              onClick={e => e.stopPropagation()}
-              className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-3xl max-w-xl w-full max-h-[85vh] overflow-y-auto shadow-2xl relative"
-            >
-              <button
-                onClick={() => setOpenPost(null)}
-                className="absolute top-4 right-4 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-muted-foreground"
-              >
-                <X size={16} />
-              </button>
-              
-              <div className="p-6 md:p-8 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex justify-between items-center mb-3">
-                  <Pill variant="purple">{detailPost.category}</Pill>
-                </div>
-                <h2 className="font-extrabold text-xl text-slate-900 dark:text-white mb-2 leading-snug">{detailPost.title}</h2>
-                <p className="text-xs text-muted-foreground mb-4 font-semibold">
-                  <strong className="text-slate-800 dark:text-slate-200">{detailPost.author?.name}</strong> · {detailPost.author?.currentCompany || detailPost.author?.role} · {timeAgo(detailPost.createdAt)}
-                </p>
-                <p className="text-sm text-slate-700 dark:text-slate-355 leading-relaxed whitespace-pre-wrap font-semibold">
-                  {detailPost.body}
-                </p>
-              </div>
-              
-              <div className="p-6 md:p-8 space-y-4">
-                <p className="font-extrabold text-sm text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  <MessageCircle size={16} />
-                  <span>{detailPost.replies?.length || 0} Replies</span>
-                </p>
-                
-                <div className="space-y-3">
-                  {detailPost.replies?.map((r, i) => (
-                    <div
-                      key={i}
-                      className="bg-slate-50 dark:bg-slate-955/40 rounded-2xl p-4 border border-slate-100 dark:border-slate-800/80"
-                    >
-                      <p className="text-[10px] text-muted-foreground mb-1.5 font-bold">
-                        <strong className="text-slate-800 dark:text-slate-200">{r.author?.name || 'User'}</strong> · {timeAgo(r.createdAt)}
-                      </p>
-                      <p className="text-xs text-slate-700 dark:text-muted-foreground leading-relaxed font-semibold">
-                        {r.body}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-                
-                <div className="flex gap-2 pt-2 items-end">
-                  <Textarea
-                    value={replyText}
-                    onChange={e => setReplyText(e.target.value)}
-                    placeholder="Write a reply..."
-                    className="flex-1 min-h-[60px] max-h-24 resize-none text-sm bg-white/50 dark:bg-slate-950/50 border-slate-200 dark:border-slate-800 rounded-xl"
-                  />
-                  <GradientButton
-                    onClick={() => submitReply(detailPost._id)}
-                    disabled={!replyText.trim()}
-                    className="px-4 py-2.5 shadow-md shadow-blue-500/5 text-xs font-bold shrink-0 self-end"
-                  >
-                    <Send size={12} />
-                  </GradientButton>
-                </div>
-              </div>
-            </motion.div>
+        {open && (
+          <div className="post-replies">
+            {count > 0 && <ul aria-label="Replies">{post.replies.map(item => <li key={item._id}><Byline author={item.author} date={item.createdAt} /><p>{item.body}</p></li>)}</ul>}
+            <form onSubmit={send}>
+              <label className="tool-field">Your reply<textarea required minLength={3} maxLength={2000} rows={3} value={reply} disabled={sending} onChange={event => setReply(event.target.value)} /></label>
+              <button type="submit" className="ink-button small" disabled={sending || !reply.trim()}>{sending ? 'Sending…' : 'Send reply'}</button>
+            </form>
           </div>
         )}
-      </AnimatePresence>
+        {error && <p className="form-error" role="alert">{error}</p>}
+      </article>
+    </li>
+  );
+}
 
-      <div className="grid grid-cols-12 gap-6">
-        {/* Left Column: Feed */}
-        <div className="col-span-12 lg:col-span-8 space-y-5">
-          {/* Category Chips */}
-          <div className="flex gap-1.5 flex-wrap overflow-x-auto pb-1">
-            {CATEGORIES.map(c => (
-              <button
-                key={c}
-                aria-pressed={category === c} onClick={() => setCategory(c)}
-                className={cn(
-                  "px-3.5 py-1.5 rounded-full text-xs font-bold border-2 transition-all shadow-sm shrink-0",
-                  category === c
-                    ? "bg-[var(--button-fill)] text-white border-transparent"
-                    : "bg-white dark:bg-slate-900 text-muted-foreground border-slate-150 dark:border-slate-800 hover:border-[#3b82f6]/40 hover:text-[#3b82f6] dark:text-muted-foreground"
-                )}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
+export default function CommunityPage() {
+  const [topic, setTopic] = useState('');
+  const list = usePagedList('/api/community/posts' + (topic ? '?category=' + encodeURIComponent(topic) : ''), 'posts');
+  const change = post => list.setItems(all => all.map(item => item._id === post._id ? post : item));
 
-          {error ? (
-            <ErrorCard message={error} onRetry={() => { setError(null); load(category); }} />
-          ) : loading ? (
-            <SkeletonCard label="Loading posts" />
-          ) : posts.length === 0 ? (
-            <EmptyState icon={MessageSquare} title="No posts yet" description="Start a conversation by sharing an interview tip or asking a question." />
-          ) : (
-            <div className="space-y-4">
-              {posts.map(p => {
-                const initials = getAuthorInitials(p.author?.name);
-                const authorColor = getAuthorColor(p.author?.name);
-                return (
-                  <Card
-                    key={p._id}
-                    hover
-                    className="group cursor-pointer !p-5 relative"
-                  >
-                    {/* Header: User initials / Name */}
-                    <div className="flex items-start gap-3 mb-3">
-                      <div
-                        className="w-10 h-10 rounded-full flex items-center justify-center text-white text-[11px] font-bold flex-shrink-0 shadow-sm"
-                        style={{ background: authorColor }}
-                      >
-                        {initials}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[14px] font-bold text-[#0f172a] dark:text-slate-200 truncate">
-                            {p.author?.name}
-                          </span>
-                          <span className="text-[12px] text-muted-foreground font-semibold">
-                            · {timeAgo(p.createdAt)}
-                          </span>
-                        </div>
-                        <span className="text-[12px] text-muted-foreground font-semibold block truncate">
-                          {p.author?.currentCompany || p.author?.role || 'Student'}
-                        </span>
-                      </div>
-                    </div>
+  function posted(post) {
+    // A post on another topic would be hidden by the filter, so go back to every topic.
+    if (topic && topic !== post.category) setTopic('');
+    else list.setItems(all => [post, ...all]);
+  }
 
-                    {/* Content */}
-                    <h3 className="text-[15px] font-bold text-[#0f172a] dark:text-white mb-1.5 group-hover:text-[#3b82f6] transition-colors line-clamp-1 leading-snug">
-                      <button type="button" className="row-trigger" onClick={() => setOpenPost(p)}>{p.title}</button>
-                    </h3>
-                    <p className="text-[13px] text-muted-foreground leading-relaxed mb-3 line-clamp-3 font-semibold">
-                      {p.body}
-                    </p>
-
-                    <div className="flex flex-wrap gap-1.5 mb-3">
-                      {p.isPinned && (
-                        <span className="flex items-center gap-1 text-[10px] font-black uppercase text-caution bg-amber-50 dark:bg-amber-950/20 px-2 py-0.5 rounded-md border border-amber-100 dark:border-amber-900/30">
-                          <Pin size={10} /> Pinned
-                        </span>
-                      )}
-                      <Pill variant={p.category === 'Questions' ? 'warning' : 'blue'}>
-                        {p.category}
-                      </Pill>
-                    </div>
-
-                    {/* Actions footer */}
-                    <div className="flex items-center gap-5 pt-3 border-t border-slate-100 dark:border-slate-800/80 mt-3 text-[13px] font-bold text-muted-foreground">
-                      <button
-                        onClick={e => {
-                          e.stopPropagation();
-                          upvote(p._id);
-                        }}
-                        aria-label="Upvote post" className="relative flex items-center gap-1.5 hover:text-blue-500 transition-colors"
-                      >
-                        <ArrowUp size={15} />
-                        <span>{p.upvotes || 0}</span>
-                      </button>
-                      <button onClick={() => setOpenPost(p)} aria-label="View replies" className="relative flex items-center gap-1.5 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
-                        <MessageSquare size={15} />
-                        <span>{p.replies?.length || 0}</span>
-                      </button>
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Load more */}
-          {pagination?.hasMore && !loading && (
-            <div className="flex justify-center pt-6">
-              <GradientButton
-                onClick={() => {
-                  const next = page + 1;
-                  setPage(next);
-                  load(category, next);
-                }}
-                size="md"
-                className="shadow-md shadow-blue-500/10 font-bold"
-              >
-                Load More Posts ({pagination.total - posts.length} remaining)
-              </GradientButton>
-            </div>
-          )}
-        </div>
-
-        {/* Right Column: Widgets */}
-        <div className="col-span-12 lg:col-span-4 space-y-5">
-          {/* Leaderboard */}
-          <Card>
-            <div className="flex items-center gap-2 mb-4">
-              <Award size={18} className="text-caution animate-badge-float" />
-              <h3 className="text-base font-bold text-[#0f172a] dark:text-white">
-                Sample leaderboard
-              </h3>
-            </div>
-            <div className="space-y-3.5">
-              {leaderboard.map((user) => (
-                <div key={user.rank} className="flex items-center gap-3">
-                  <span
-                    className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${user.rank <= 3 ? 'text-slate-950' : 'text-muted-foreground bg-slate-100 dark:bg-slate-800'}`}
-                    style={user.rank <= 3 ? {
-                      background: user.rank === 1 ? '#f59e0b' : user.rank === 2 ? '#94a3b8' : '#e1a266'
-                    } : {}}
-                  >
-                    {user.rank}
-                  </span>
-                  <span className="text-[13px] font-semibold text-[#0f172a] dark:text-slate-200 flex-1 truncate">
-                    {user.name}
-                  </span>
-                  <span className="text-[13px] font-black text-info-strong">
-                    {user.points.toLocaleString()}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          {/* Trending Topics */}
-          <Card>
-            <div className="flex items-center gap-2 mb-3">
-              <TrendingUp size={16} className="text-indigo-500" />
-              <h3 className="text-sm font-bold text-[#0f172a] dark:text-white">
-                Topics to explore
-              </h3>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {['System Design', 'Google Interview', 'STAR Method', 'LeetCode Patterns', 'Resume Tips', 'Salary Negotiation', 'Remote Jobs'].map((t) => (
-                <Pill key={t} variant="info">
-                  {t}
-                </Pill>
-              ))}
-            </div>
-          </Card>
-
-          {/* Community Stats */}
-          <Card>
-            <div className="flex items-center gap-2 mb-3">
-              <Users size={16} className="text-indigo-500" />
-              <h3 className="text-sm font-bold text-[#0f172a] dark:text-white">
-                Sample community stats
-              </h3>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {[
-                { label: 'Members', value: '12.4K' },
-                { label: 'Posts Today', value: '89' },
-                { label: 'Active Now', value: '342' },
-                { label: 'Mentors', value: '156' }
-              ].map((s) => (
-                <div key={s.label} className="text-center py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
-                  <div className="text-lg font-bold text-[#0f172a] dark:text-white">
-                    <CountUp value={s.value} />
-                  </div>
-                  <div className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wide mt-0.5">
-                    {s.label}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
+  return (
+    <div className="tool-page connect-page">
+      <header><div><h1>Community</h1><p>Ask a question, or share what happened in your interview.</p></div><WritePost onPosted={posted} /></header>
+      <div className="connect-filters">
+        <label className="tool-field">Topic<select value={topic} onChange={event => setTopic(event.target.value)}><option value="">All topics</option>{postTopics.map(name => <option key={name}>{name}</option>)}</select></label>
       </div>
-    </motion.div>
+      {list.status === 'failed' ? <ErrorCard message="We couldn’t load the posts." onRetry={list.retry} />
+        : list.status === 'loading' ? <SkeletonCard label="Loading posts" />
+        : !list.items.length ? <EmptyState icon={MessageSquare} title={topic ? 'No posts on this topic' : 'No posts yet'} description="Write the first one. A question is a good way to start." />
+        : <>
+          <ul className="connect-list">{list.items.map(post => <Post key={post._id} post={post} onChange={change} />)}</ul>
+          <LoadMore list={list} label="Show more posts" />
+        </>}
+    </div>
   );
 }

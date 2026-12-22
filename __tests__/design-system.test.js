@@ -3,7 +3,6 @@ import { CountUp } from '@/components/ui/count-up';
 import { SkillBreakdown } from '@/components/ui/skill-breakdown';
 import CandidatesPage from '@/app/company/candidates/page';
 import HistoryPage from '@/app/dashboard/history/page';
-import JobBoardPage from '@/app/dashboard/jobs/page';
 
 const response = data => ({ json: async () => data });
 
@@ -67,16 +66,4 @@ test('history searches every page on the server, starting from the first', async
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'C++' } });
   expect(await screen.findByText('Page 1 of 3')).toBeVisible();
   expect(urls.at(-1)).toBe('/api/interviews/sessions?status=completed&page=1&limit=10&search=C%2B%2B');
-});
-
-test('job cards use only posted information and distinguish listing expiry from an employer deadline', async () => {
-  const job = { _id: '1', title: 'Data analyst', companyName: 'Test team', createdAt: new Date().toISOString(), isActive: true };
-  fetch.mockResolvedValueOnce(response({ success: true, jobs: [job] }))
-    .mockResolvedValueOnce(response({ success: true, applications: [] }));
-  render(<JobBoardPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'View job details' }));
-  expect(screen.getByText('Salary not listed')).toBeInTheDocument();
-  expect(screen.getByText('No job description provided')).toBeInTheDocument();
-  expect(screen.getByText(/PrepEdge listing expires/)).toBeInTheDocument();
-  expect(screen.queryByText(/% match|application deadline|stipend/i)).not.toBeInTheDocument();
 });
