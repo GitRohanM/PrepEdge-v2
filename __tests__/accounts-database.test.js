@@ -3,8 +3,11 @@ import { POST as login } from '@/app/api/auth/login/route';
 import { POST as refresh } from '@/app/api/auth/refresh/route';
 import { POST as resetPassword } from '@/app/api/auth/reset-password/route';
 import { POST as logout } from '@/app/api/auth/logout/route';
+import { POST as socialLogin } from '@/app/api/auth/oauth-session/route';
+import { auth, authOptions } from '@/lib/auth-options';
 import { applyRouteRateLimit } from '@/lib/api';
-import { generateRefreshToken, verifyAccessToken } from '@/lib/auth';
+import { generateAccessToken, generateRefreshToken, verifyAccessToken } from '@/lib/auth';
+import { requireAuth } from '@/lib/middleware';
 import { RateLimitCounter, User } from '@/lib/models';
 import { findOrCreateSocialUser } from '@/lib/social-login';
 import { consumeUsage, releaseUsage } from '@/lib/usage';
@@ -17,6 +20,9 @@ jest.mock('@/lib/auth', () => {
   Object.assign(process.env, { JWT_ACCESS_SECRET: 'test-only', JWT_REFRESH_SECRET: 'test-only' });
   return jest.requireActual('@/lib/auth');
 });
+jest.mock('next-auth', () => ({ __esModule: true, default: () => ({ auth: jest.fn(), handlers: {} }) }));
+jest.mock('next-auth/providers/google', () => ({ __esModule: true, default: () => ({}) }));
+jest.mock('next-auth/providers/github', () => ({ __esModule: true, default: () => ({}) }));
 jest.mock('@/services/langchain', () => ({ clearCoachMemory: jest.fn() }));
 jest.mock('next/headers', () => ({
   cookies: async () => ({ get: name => mockCookies.find(c => c.name === name), getAll: () => mockCookies }),
@@ -200,5 +206,41 @@ describe('renewing a login', () => {
     expect((await resetPassword(request({ token: 'reset', password: 'Second!Pass2' }))).status).toBe(200);
     expect((await renew(old)).status).toBe(401);
     expect((await renew(generateRefreshToken(user._id))).status).toBe(200);
+  });
+
+  test('a password reset ends every other login at once, including Google and GitHub ones', async () => {
+    const open = token => {
+      mockCookies = [{ name: 'accessToken', value: token }];
+      return requireAuth(request());
+    };
+    // The provider's own cookie, first made at sign-in and then renewed on later visits.
+    const { jwt, session } = authOptions.callbacks;
+    const provider = async () => {
+      const token = await jwt({ token: await jwt({ token: {}, user: { mongoId: user.id, email: user.email } }) });
+      return session({ session: { user: { email: user.email } }, token });
+    };
+    const oldAccess = generateAccessToken(user._id);
+    const oldRefresh = generateRefreshToken(user._id);
+    const oldProvider = await provider();
+    auth.mockResolvedValue(oldProvider);
+    expect((await open(oldAccess)).userId).toBe(user.id);
+    expect((await socialLogin()).status).toBe(200);
+
+    // All of this can happen within one second.
+    await new Promise(resolve => setTimeout(resolve, 5));
+    await User.updateOne({ _id: user._id }, { resetPasswordToken: 'reset', resetPasswordExpires: new Date(Date.now() + 60000) });
+    expect((await resetPassword(request({ token: 'reset', password: 'Second!Pass2' }))).status).toBe(200);
+
+    expect((await open(oldAccess)).error.status).toBe(401);
+    expect((await renew(oldRefresh)).status).toBe(401);
+    const refused = await socialLogin();
+    expect(refused.status).toBe(401);
+    expect(refused.headers.getSetCookie()).toEqual([]);
+
+    const fresh = await login(request({ email: user.email, password: 'Second!Pass2' }));
+    const access = fresh.headers.getSetCookie().find(cookie => cookie.startsWith('accessToken='));
+    expect((await open(access.split(/[=;]/)[1])).userId).toBe(user.id);
+    auth.mockResolvedValue(await provider());
+    expect((await socialLogin()).status).toBe(200);
   });
 });

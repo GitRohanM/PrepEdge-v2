@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth-options';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
-import { setAuthCookies } from '@/lib/auth';
+import { loginStillValid, setAuthCookies } from '@/lib/auth';
 import { logError, logWarn } from '@/lib/logger';
 
 export async function POST() {
@@ -34,6 +34,11 @@ export async function POST() {
         { success: false, message: 'Account has been disabled. Contact support.' },
         { status: 403 }
       );
+    }
+
+    // The provider's cookie lasts longer than ours. One from before a password reset must not open the account again.
+    if (!loginStillValid({ at: session.user.loggedInAt }, user)) {
+      return NextResponse.json({ success: false, message: 'Please log in again.' }, { status: 401 });
     }
 
     // OAuth providers verify email ownership; mark verified if not already
