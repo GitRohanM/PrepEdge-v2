@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PLANS, PLAN_LIMITS, PLAN_FEATURES } from '@/lib/plans';
@@ -53,115 +53,19 @@ const faqs = [
   },
 ];
 
-function loadRazorpayScript() {
-  return new Promise((resolve, reject) => {
-    if (typeof window === "undefined") return reject(new Error("SSR"));
-    if (window.Razorpay) return resolve();
-    const existing = document.querySelector("script[data-prepedge-razorpay]");
-    if (existing) {
-      existing.addEventListener("load", () => resolve());
-      existing.addEventListener("error", () => reject(new Error("Failed to load Razorpay")));
-      return;
-    }
-    const s = document.createElement("script");
-    s.src = "https://checkout.razorpay.com/v1/checkout.js";
-    s.async = true;
-    s.dataset.prepedgeRazorpay = "1";
-    s.onload = () => resolve();
-    s.onerror = () => reject(new Error("Failed to load Razorpay"));
-    document.head.appendChild(s);
-  });
-}
 export default function PricingPage() {
   const router = useRouter();
   const [annual, setAnnual] = useState(false);
-  const [busyPlan, setBusyPlan] = useState(null);
   const me = useVisitor();
 
-  const handleCheckout = useCallback(
-    async (planId) => {
-      if (planId === "free") {
-        router.push(me ? "/dashboard/billing" : "/signup");
-        return;
-      }
-
-      if (!me) {
-        router.push(`/login?next=${encodeURIComponent("/pricing")}`);
-        return;
-      }
-      if (me.accountType && me.accountType !== "student") {
-        toast.error("Subscription plans are available for student accounts only.");
-        return;
-      }
-
-      const billingCycle = annual ? "annual" : "monthly";
-      setBusyPlan(planId);
-
-      try {
-        await loadRazorpayScript();
-
-        const res = await fetch("/api/subscriptions/order", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ plan: planId, billingCycle }),
-        });
-        const data = await res.json();
-        if (!res.ok || !data.success) throw new Error(data.message || "Could not start checkout");
-
-        const rzp = new window.Razorpay({
-          key: data.keyId,
-          order_id: data.order.id,
-          amount: data.order.amount,
-          currency: data.order.currency,
-          name: "PrepEdge",
-          description: `${data.planName} plan — ${billingCycle}`,
-          prefill: {
-            name: me.name || "",
-            email: me.email || "",
-            contact: me.phone || "",
-          },
-          theme: { color: "#0b4cc4" },
-          modal: {
-            ondismiss: () => setBusyPlan(null),
-          },
-          handler: async (response) => {
-            try {
-              const verifyRes = await fetch("/api/subscriptions/verify", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                credentials: "include",
-                body: JSON.stringify({
-                  razorpay_order_id: response.razorpay_order_id,
-                  razorpay_payment_id: response.razorpay_payment_id,
-                  razorpay_signature: response.razorpay_signature,
-                }),
-              });
-              const verifyData = await verifyRes.json();
-              if (!verifyRes.ok || !verifyData.success) {
-                throw new Error(verifyData.message || "Verification failed");
-              }
-              toast.success(`${verifyData.name} plan activated. Welcome aboard!`);
-              router.push("/dashboard/billing");
-            } catch (err) {
-              toast.error(err.message || "Could not verify payment.");
-            } finally {
-              setBusyPlan(null);
-            }
-          },
-        });
-        rzp.on("payment.failed", (resp) => {
-          toast.error(resp?.error?.description || "Payment failed. Please try again.");
-          setBusyPlan(null);
-        });
-        rzp.open();
-      } catch (err) {
-        toast.error(err.message || "Could not start checkout.");
-        setBusyPlan(null);
-      }
-    },
-    [annual, me, router]
-  );
+  // Paying happens on the Billing page. It warns before a switch loses paid time, and it can find a payment again.
+  const choose = planId => {
+    const billing = '/dashboard/billing' + (annual ? '?cycle=annual' : '');
+    if (planId === 'free') return router.push(me ? '/dashboard/billing' : '/signup');
+    if (!me) return router.push('/login?next=' + encodeURIComponent(billing));
+    if (me.accountType && me.accountType !== 'student') return toast.error('Subscription plans are available for student accounts only.');
+    router.push(billing);
+  };
 
   const isCurrent = (planId) => {
     if (!me) return false;
@@ -192,8 +96,8 @@ export default function PricingPage() {
                 <div className="price"><b>₹{annual ? Math.round(price.annual / 12) : price.monthly}</b> a month</div>
                 <p>{id === 'free' ? 'No card needed' : annual ? '₹' + price.annual.toLocaleString('en-IN') + ' paid once per year' : 'One payment for 30 days'}</p>
                 <button type="button" className={'ink-button' + (id !== 'pro' ? ' outline-button' : '')}
-                  onClick={() => handleCheckout(id)} disabled={isCurrent(id) || !!busyPlan}>
-                  {isCurrent(id) ? 'Current plan' : busyPlan === id ? 'Opening checkout…' : id === 'free' && me ? 'Manage plan' : cta}
+                  onClick={() => choose(id)} disabled={isCurrent(id)}>
+                  {isCurrent(id) ? 'Current plan' : id === 'free' && me ? 'Manage plan' : cta}
                 </button>
                 <ul>{features.map(feature => <li key={feature}>{feature}</li>)}</ul>
               </article>
