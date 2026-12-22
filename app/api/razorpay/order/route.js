@@ -50,6 +50,11 @@ export async function POST(request) {
   if (!slot || !(startOfSession(slot) > Date.now())) return unavailable();
   // A longer session would run into the next open time, which someone else can book.
   if (!sessionFits(slot, service.duration)) return jsonError('This time is too short for that session. Please choose another time.', 409);
+  // Older data can hold two copies of one time. Once a copy is booked, the other must not be sold.
+  if (await TimeSlot.exists({
+    _id: { $ne: slot._id }, interviewer: slot.interviewer, date: slot.date, isBooked: true,
+    startTime: { $lt: slot.endTime }, endTime: { $gt: slot.startTime },
+  })) return unavailable();
   const held = await holdSlot({ slotId, interviewerId: service.interviewer, studentId: auth.userId });
   if (!held) return unavailable();
 

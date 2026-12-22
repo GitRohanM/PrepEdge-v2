@@ -138,6 +138,16 @@ describe('booking payments', () => {
     expect(orders).toHaveLength(1);
   });
 
+  test('an overlapping copy of a booked time cannot be sold', async () => {
+    const copy = await TimeSlot.create({ interviewer: coach._id, date: '2035-05-01', startTime: '09:30', endTime: '10:30' });
+    const next = await TimeSlot.create({ interviewer: coach._id, date: '2035-05-01', startTime: '11:00', endTime: '12:00' });
+    const { order } = await checkout(asha);
+    await as(asha, confirm, payment(order.id));
+    expect((await checkout(ravi, { slotId: copy.id })).status).toBe(409);
+    expect(orders).toHaveLength(1);
+    expect((await checkout(ravi, { slotId: next.id })).status).toBe(200);
+  });
+
   test('a payment after the hold expired never takes the slot from the next student', async () => {
     const first = await checkout(asha);
     await TimeSlot.updateOne({ _id: slot._id }, { holdUntil: new Date(Date.now() - 1000) });
