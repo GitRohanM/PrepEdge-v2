@@ -12,7 +12,6 @@ import { FAQ } from '@/components/landing/FAQ';
 import { CTA } from '@/components/landing/CTA';
 import { Footer } from '@/components/landing/Footer';
 import { dashboardPath } from '@/lib/dashboard-path';
-import '@fontsource-variable/archivo/wdth.css';
 import './landing.css';
 
 export default function HomePage() {
@@ -26,7 +25,7 @@ export default function HomePage() {
   }
 
   return (
-    <div className="room-home">
+    <div className="room-theme room-home">
       <Navbar user={user} />
       <main>
         <InterviewRoom user={user} ctaHref={ctaHref} seated={seated} onSeat={() => setSeated(true)} onLeave={() => setSeated(false)} />

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useSearchParams } from 'next/navigation';
 import HomePage from '@/app/page';
 import SignupPage from '@/app/signup/page';
+import PricingPage from '@/app/pricing/page';
 import { Progress } from '@/components/landing/Progress';
 import { rounds } from '@/components/landing/sampleRounds';
 import { PLANS, PLAN_LIMITS } from '@/lib/plans';
@@ -9,6 +10,7 @@ import { PLANS, PLAN_LIMITS } from '@/lib/plans';
 jest.mock('next/navigation', () => ({
   usePathname: () => '/',
   useSearchParams: jest.fn(),
+  useRouter: () => ({ push: jest.fn() }),
 }));
 jest.mock('next-auth/react', () => ({ signIn: jest.fn() }));
 beforeEach(() => { window.scrollTo = jest.fn(); });
@@ -73,6 +75,16 @@ test('the skill blocks switch between the first and second answer', () => {
   fireEvent.click(screen.getByRole('button', { name: 'First answer' }));
   expect(screen.getByText('44')).toBeVisible();
   expect(screen.queryByText('88')).not.toBeInTheDocument();
+});
+
+test('the pricing page switches every plan between monthly and yearly prices', () => {
+  fetch.mockResolvedValueOnce({ ok: false });
+  render(<PricingPage />);
+  const plans = within(screen.getByRole('region', { name: 'Plans' }));
+  for (const { price } of Object.values(PLANS)) expect(plans.getByText('₹' + price.monthly)).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /Annual/ }));
+  for (const { price } of Object.values(PLANS)) expect(plans.getByText('₹' + Math.round(price.annual / 12))).toBeVisible();
+  expect(plans.getByText('₹4,788 paid once per year')).toBeVisible();
 });
 
 test.each(['student', 'interviewer', 'company'])('the %s signup link selects an editable role', type => {

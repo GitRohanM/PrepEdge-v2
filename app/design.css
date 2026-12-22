@@ -132,10 +132,10 @@ section[id], div[id] { scroll-margin-top: calc(var(--nav-height) + 12px); }
   .nav-actions .ink-button { font-size: 12px; padding-inline: 6px; }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  :is(.tool-grid article, .plan-grid article, .overview-actions a, .metric, .stat-v2, .admin-metric, .workspace-content .card-hover) {
+  :is(.overview-actions a, .metric, .stat-v2, .admin-metric, .workspace-content .card-hover) {
     transition: translate .18s ease-out, border-color .18s;
   }
-  :is(.tool-grid article, .plan-grid article, .overview-actions a, .metric, .stat-v2, .admin-metric, .workspace-content .card-hover):hover {
+  :is(.overview-actions a, .metric, .stat-v2, .admin-metric, .workspace-content .card-hover):hover {
     translate: 0 -3px;
   }
 }

@@ -1,55 +1,7 @@
-/*
- * The homepage. Blue is always the room and yellow is always the candidate's voice.
- * Shared parts such as the navigation, buttons and footer pick up these values here only.
- */
-.room-home {
-  --display-font: 'Archivo Variable', Arial, sans-serif;
-  --body-font: 'Archivo Variable', Arial, sans-serif;
-  --room: #0a3fb0;
-  --room-deep: #062a78;
-  --voice: #ffbe0a;
-  --night-ink: #07183f;
-  --paper: #fff;
-  --panel: #fff;
-  --ink: #07183f;
-  --copy: #46557c;
-  --rule: #cbd5ea;
-  --grape: #0b4cc4;
-  --lavender: #e6eeff;
-  --button-fill: #0b4cc4;
-  --focus-color: #0b4cc4;
-  position: relative; background: var(--paper); color: var(--ink);
-  font-family: var(--body-font); font-size: 17px; line-height: 1.55; overflow-x: clip;
-}
-.dark .room-home {
-  --paper: #06122f;
-  --panel: #0a1b45;
-  --ink: #f3f6ff;
-  --copy: #b6c3e6;
-  --rule: #2a3f78;
-  --grape: #9bbcff;
-  --lavender: #12285c;
-  --button-fill: #1f5fe0;
-  --focus-color: #9bbcff;
-}
-.room-home h1, .room-home h2, .room-home .wordmark, .room-home :is(.price, .room-feedback, .blocks li) b { font-stretch: 112%; font-weight: 800; letter-spacing: -.028em; }
-.room-home h2 { font-size: clamp(33px, 4vw, 58px); line-height: 1.03; text-wrap: balance; }
-.room-home .ink-button { border: 0; border-radius: 6px; box-shadow: none; font-weight: 700; }
-.room-home .ink-button:not(:disabled):hover { box-shadow: none; transform: none; background: var(--room-deep); }
-.room-home .light-button, .room-home .light-button:not(:disabled):hover { background: #fff; color: var(--night-ink); }
-.room-home .light-button { padding-inline: 30px; font-size: 18px; }
-.room-home .light-button:not(:disabled):hover { background: #dfe9ff; }
-.room-home .wrap { width: min(1360px, 100% - 80px); }
-.home-block { padding-block: clamp(60px, 7vw, 104px); }
+/* The homepage. Shared colours, type, navigation and prices are in room.css. */
 
 /* The navigation sits on the wall of the room. */
-.room-home .site-header { position: absolute; inset: 0 0 auto; background: none; border: 0; --ink: #fff; --grape: #fff; --rule: #3a62b8; --lavender: #ffffff26; --focus-color: var(--voice); color: #fff; }
-.room-home .site-header .wordmark img, .room-home .footer-grid .wordmark img { display: none; }
-.room-home .site-header .ink-button { background: #fff; color: var(--night-ink); }
-.room-home .site-header .ink-button:hover { background: #dfe9ff; }
-.room-home .site-links a:hover, .room-home .login-link:hover { text-decoration: underline; text-underline-offset: 5px; }
-.room-home .site-header .main-nav { width: auto; margin-inline: 40px; }
-.room-home .mobile-nav { padding-inline: 40px; background: var(--room-deep); border: 0; }
+.room-home .site-header { position: absolute; inset: 0 0 auto; background: none; }
 
 /* The room */
 .room { position: relative; isolation: isolate; overflow: hidden; display: grid; min-height: max(600px, min(56.25vw, 100svh)); background: var(--room); color: #fff; --focus-color: var(--voice); }
@@ -108,37 +60,26 @@
 .tools dl { margin-top: 40px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 56px; }
 .tools dl div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 20px; padding-block: 20px; border-top: 1px solid var(--rule); }
 .tools dt { font-size: 19px; line-height: 1.3; font-weight: 700; }
-.tools dd, .prices > p, .price-columns p, .team-grid p, .room-home .faq-layout p { color: var(--copy); }
+.tools dd, .prices > p, .team-grid p { color: var(--copy); }
 .prices { padding-top: 0; }
 .prices > p { margin-top: 16px; }
-.price-columns { margin-top: 40px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
-.price-columns article { display: flex; flex-direction: column; align-items: flex-start; border-top: 4px solid var(--grape); padding-top: 20px; }
-.price-columns h3 { font-size: 22px; }
-.price { margin: 6px 0 14px; }
-.price b { font-size: clamp(42px, 4.4vw, 60px); line-height: 1.1; }
-.price-columns ul { width: 100%; margin: 12px 0 24px; flex: 1; }
-.price-columns li { padding-block: 9px; border-top: 1px solid var(--rule); font-size: 16px; }
-.price-link, .team-grid a { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; font-weight: 700; color: var(--grape); }
-.price-link:hover, .team-grid a:hover { text-decoration: underline; text-underline-offset: 5px; }
 .team-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px; }
 .team-grid section { border-top: 1px solid var(--rule); padding-top: 28px; }
 .team-grid h2 { font-size: clamp(26px, 2.5vw, 34px); }
 .team-grid p { margin: 12px 0; max-width: 50ch; }
+.team-grid a { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; font-weight: 700; color: var(--grape); }
+.team-grid a:hover { text-decoration: underline; text-underline-offset: 5px; }
 .empty-chair { background: var(--room-deep); color: #fff; padding-block: 72px; --focus-color: var(--voice); }
 .empty-chair .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 40px; }
 
 @media (max-width: 960px) {
-  .room-split, .voice, .tools dl, .price-columns { grid-template-columns: minmax(0, 1fr); }
+  .room-split, .voice, .tools dl { grid-template-columns: minmax(0, 1fr); }
   .room-copy { padding: 48px 20px; }
   .blocks { height: auto; aspect-ratio: 1.42; }
   .blocks li { font-size: clamp(11px, 2.2vw, 15px); width: 16%; }
   .blocks li b { font-size: clamp(22px, 4.4vw, 34px); }
-  .price-columns { gap: 44px; }
 }
 @media (max-width: 700px) {
-  .room-home .wrap { width: calc(100% - 40px); }
-  .room-home .site-header .main-nav { margin-inline: 20px; }
-  .room-home .mobile-nav { padding-inline: 20px; }
   .tools dl div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .team-grid { grid-template-columns: minmax(0, 1fr); gap: 36px; }
 }
