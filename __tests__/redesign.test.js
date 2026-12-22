@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import SignupPage from '@/app/signup/page';
 import FileUpload from '@/components/ui/file-upload';
-import { GradientButton } from '@/components/ui/GradientButton';
 import { dashboardPath } from '@/lib/dashboard-path';
 
 jest.mock('next-auth/react', () => ({ signIn: jest.fn() }));
@@ -33,13 +32,6 @@ test('removing a chosen resume clears the selection for the parent form', () => 
   fireEvent.click(screen.getByRole('button', { name: 'Remove resume.pdf' }));
   expect(onFileSelect).toHaveBeenLastCalledWith(null);
   expect(screen.queryByText('resume.pdf')).not.toBeInTheDocument();
-});
-
-test('disabled actions cannot be clicked while a request is pending', () => {
-  const submit = jest.fn();
-  render(<GradientButton disabled onClick={submit}>Confirm booking</GradientButton>);
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
-  expect(submit).not.toHaveBeenCalled();
 });
 
 test.each([

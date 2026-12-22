@@ -65,8 +65,8 @@ npm test -- __tests__/plans.test.js                     # one file
 npm test -- __tests__/plans.test.js -t "part of name"   # one test
 ```
 
-- `npm run seed` and `npm run seed:demo` are broken: `lib/seed.js` and `lib/seed-demo.js` do not exist. No seed is needed, because interview questions are generated when the question bank is empty.
-- Scripts in `scratch/` load `.env` and can write to whichever database it points at. Do not run them as part of normal work.
+- There is no seed script, and none is needed, because interview questions are generated when the question bank is empty.
+- `scratch/interview-room/` renders the room pictures in `public/landing/room/`. The app does not import it.
 - Copy `.env.example` to `.env.local` for setup. `GET /api/health` checks MongoDB only.
 - CI also runs `npm audit`, and any finding of any severity fails that job. Vercel deploys every push to `main` without waiting for CI.
 
@@ -129,7 +129,7 @@ The practice round (`app/dashboard/interview`) fills the screen without the side
 
 The look is a blue room: blue is the room, and yellow is only for the candidate's voice and scores. Its colours, type and buttons are CSS variables in `app/design.css`, and every page uses them. Public pages and the practice round also wrap themselves in `room-theme` (`app/room.css`) for larger type and full-width sections. Tailwind's `violet`, `indigo`, `purple` and `blue` classes all map to the room's blue in `tailwind.config.js`.
 
-Styling combines Tailwind with CSS variables from `app/globals.css` and `app/design.css`. `app/workspace.css` and `app/public.css` cover the dashboard and public pages, and some routes add their own CSS file. Many files in `components/ui` are unused, so check for imports before extending one.
+Styling combines Tailwind with CSS variables from `app/globals.css` and `app/design.css`. `app/workspace.css` and `app/public.css` cover the dashboard and public pages, and some routes add their own CSS file.
 
 ## Tests
 

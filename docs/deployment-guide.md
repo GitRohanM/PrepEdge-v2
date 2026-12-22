@@ -52,13 +52,7 @@ NEXT_PUBLIC_BASE_URL=https://yourdomain.com
 ```
 
 ### 3. Database Setup
-```bash
-# Seed demo data
-npm run seed:demo
-
-# Or seed production data
-npm run seed
-```
+No seed step is needed. Interview questions are generated when the question bank is empty.
 
 ## Production Deployment
 

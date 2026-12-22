@@ -41,29 +41,6 @@ Register a new user account.
 
 ## Interview Endpoints
 
-### GET /api/questions
-Fetch interview questions based on role and difficulty.
-
-**Query Parameters:**
-- `role`: Job role (e.g., "Full Stack Developer")
-- `difficulty`: "Easy", "Medium", or "Hard"
-- `limit`: Number of questions to return
-
-**Response:**
-```json
-{
-  "success": true,
-  "questions": [
-    {
-      "id": "...",
-      "text": "Explain the concept of closures in JavaScript",
-      "category": "JavaScript",
-      "difficulty": "Medium"
-    }
-  ]
-}
-```
-
 ### POST /api/interviews/start
 Start a new mock interview session.
 

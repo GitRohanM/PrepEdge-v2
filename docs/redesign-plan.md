@@ -156,12 +156,12 @@ This is the heart of the product and of your demo.
 ### Step 3 · Build the 3D homepage
 
 1. Read the lazy-loading guide in `node_modules/next/dist/docs/`, then build a small trial: one outlined microphone on a test page. Measure download size and phone performance **before** building the full scene.
-2. Build the desk from simple shapes in `components/studio/`. Do not reuse the glass shape in `scratch/`. It says nothing about interviews.
+2. Build the desk from simple shapes in `components/studio/`.
 3. Render the still image from the finished scene and use it as the first thing visitors see.
 4. Rebuild the [hero](../components/landing/InterviewRoom.jsx) around the desk. Keep the headline and both buttons as HTML, above the scene on phones.
 5. Connect the four scroll beats to the existing [sample questions](../components/landing/sampleRounds.js). Picking the stronger answer visibly changes the scene.
 6. Replace the placeholder testimonials with something true, such as a sample comparison or a short "how it was built" section.
-7. Let public pages be pre-built by removing the site-wide `force-dynamic` setting from the [root layout](../app/layout.js). Pages such as signup that read the address bar will need a `Suspense` wrapper. Delete the unused 2.9 MB `hero-interview.png`.
+7. Let public pages be pre-built by removing the site-wide `force-dynamic` setting from the [root layout](../app/layout.js). Pages such as signup that read the address bar will need a `Suspense` wrapper.
 
 **Done when**
 
