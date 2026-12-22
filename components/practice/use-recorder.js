@@ -100,6 +100,7 @@ export function useRecorder({ onText, live = false }) {
       active.current = { stream, recorder };
       if (typeof AudioContext !== 'undefined') {
         const context = new AudioContext();
+        context.resume?.().catch(() => {}); // some browsers start it paused, which leaves the meter flat
         const analyser = context.createAnalyser();
         analyser.fftSize = 512;
         context.createMediaStreamSource(stream).connect(analyser);
