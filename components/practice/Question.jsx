@@ -91,9 +91,11 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish }) {
               {listening ? <Square size={26} fill="currentColor" aria-hidden="true" /> : <Mic size={30} aria-hidden="true" />}
             </button>
             <div><p role={listening ? undefined : 'status'}>{status}</p><VoiceMeter live={listening} level={recorder.level} />
-              {recorder.words ? <div className="live-words"><p ref={words}>{recorder.words}</p></div> : canShowWords && !recording && (
+              {recorder.words ? <div className="live-words"><p ref={words}>{recorder.words}</p></div>
+                : listening && recorder.wordsProblem ? <p className="live-problem" role="status">{recorder.wordsProblem}</p>
+                : canShowWords && !recording && (
                 <label className="live-choice"><input type="checkbox" checked={showWords} onChange={event => { setShowWords(event.target.checked); saveLiveWordsWanted(event.target.checked); }} />
-                  <span>Show my words while I speak <small>Your browser may send the sound to its own speech service.</small></span></label>
+                  <span>Show my words while I speak <small>Sends the sound to Deepgram, or your browser’s speech service.</small></span></label>
               )}
             </div>
           </div>

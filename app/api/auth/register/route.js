@@ -119,6 +119,6 @@ export async function POST(request) {
     }, { status: 201 });
   } catch (err) {
     logError('auth.register_error', { ...getRequestMeta(request), message: err.message });
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: 'We couldn’t create your account right now. Please try again in a few minutes.' }, { status: 500 });
   }
 }

@@ -56,6 +56,7 @@ Replace sample values and clear unused provider keys. Keep real credentials out 
 | `NEXTAUTH_URL`, `NEXT_PUBLIC_BASE_URL` | `http://localhost:3000` for both |
 | `GROQ_API_KEY` | Your Groq key for AI features and audio transcription |
 | `GROQ_MODEL` | Optional chat model ID, defaulting to `openai/gpt-oss-120b`. Transcription uses Whisper independently. |
+| `DEEPGRAM_API_KEY` | Optional. A Deepgram key with Member permission, which shows words live while a student speaks |
 
 Run this command once per secret and copy each result into its own variable.
 

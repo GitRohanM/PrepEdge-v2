@@ -11,6 +11,7 @@ export const GET = adminRoute(async () => {
       { name: 'MongoDB', state: 'Connected' },
       ...[
         ['AI interviews', present('GROQ_API_KEY')],
+        ['Live words', present('DEEPGRAM_API_KEY')],
         ['Account email', mailConfigured()],
         ['Google sign-in', google && present('NEXTAUTH_SECRET')],
         ['GitHub sign-in', present('GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET', 'NEXTAUTH_SECRET')],

@@ -4,14 +4,24 @@ import { useEffect, useRef } from 'react';
 
 const BARS = 48;
 
-/** Yellow bars that follow the student's real voice. They stay flat for people who prefer less motion. */
+/**
+ * Yellow bars that follow the student's real voice. People who prefer less motion get a
+ * volume bar that fills in place, because everyone needs to see that the microphone hears them.
+ */
 export function VoiceMeter({ live, level }) {
   const meter = useRef(null);
 
   useEffect(() => {
     const bars = [...meter.current.children];
-    const flat = () => bars.forEach(bar => { bar.style.transform = ''; });
-    if (!live || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return flat();
+    bars.forEach(bar => { bar.style.transform = ''; });
+    if (!live) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      const clock = setInterval(() => {
+        const filled = Math.round(level() * BARS);
+        bars.forEach((bar, i) => { bar.style.transform = i < filled ? 'scaleY(.5)' : ''; });
+      }, 250);
+      return () => clearInterval(clock);
+    }
     const heights = Array(BARS).fill(0);
     const clock = setInterval(() => {
       heights.shift();

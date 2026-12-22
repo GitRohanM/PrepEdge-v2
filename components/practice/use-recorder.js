@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { listenForWords } from './live-words';
+import { startLiveWords } from './live-words';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 
 const MAX_SECONDS = 300;
@@ -12,6 +12,7 @@ const FORMATS = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
  * Records one spoken answer and turns it into text.
  * status: idle → asking → recording → transcribing → idle
  * `words` is a rough live preview, when `live` is on. The transcript replaces it.
+ * `wordsProblem` explains why there are none.
  */
 export function useRecorder({ onText, live = false }) {
   const [status, setStatus] = useState('idle');
@@ -19,15 +20,16 @@ export function useRecorder({ onText, live = false }) {
   const [error, setError] = useState('');
   const [failedAudio, setFailedAudio] = useState(null);
   const [words, setWords] = useState('');
-  const active = useRef(null); // { stream, recorder, context, analyser, hush }
+  const [wordsProblem, setWordsProblem] = useState('');
+  const active = useRef(null); // { stream, recorder, context, analyser, preview }
   const alive = useRef(true);
   const upload = useRef(null);
   const latest = useRef(onText);
   useEffect(() => { latest.current = onText; });
 
   const release = useCallback(() => {
-    const { stream, context, hush } = active.current || {};
-    hush?.();
+    const { stream, context, preview } = active.current || {};
+    preview?.stop();
     stream?.getTracks().forEach(track => track.stop());
     context?.close().catch(() => {});
     active.current = null;
@@ -63,6 +65,7 @@ export function useRecorder({ onText, live = false }) {
     setError('');
     setFailedAudio(null);
     setWords('');
+    setWordsProblem('');
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setError('This browser can’t record sound. Type your answer instead.');
       return;
@@ -85,7 +88,11 @@ export function useRecorder({ onText, live = false }) {
       const mimeType = FORMATS.find(format => MediaRecorder.isTypeSupported(format));
       const recorder = new MediaRecorder(stream, { ...(mimeType && { mimeType }), audioBitsPerSecond: 32000 });
       const chunks = [];
-      recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      recorder.ondataavailable = event => {
+        if (!event.data.size) return;
+        chunks.push(event.data);
+        active.current?.preview?.send(event.data);
+      };
       recorder.onstop = () => {
         release();
         if (alive.current) transcribe(new Blob(chunks, { type: recorder.mimeType || mimeType || 'audio/webm' }));
@@ -93,6 +100,7 @@ export function useRecorder({ onText, live = false }) {
       active.current = { stream, recorder };
       if (typeof AudioContext !== 'undefined') {
         const context = new AudioContext();
+        context.resume?.().catch(() => {}); // some browsers start it paused, which leaves the meter flat
         const analyser = context.createAnalyser();
         analyser.fftSize = 512;
         context.createMediaStreamSource(stream).connect(analyser);
@@ -101,7 +109,10 @@ export function useRecorder({ onText, live = false }) {
       recorder.start(250);
       setSeconds(0);
       setStatus('recording');
-      if (live) active.current.hush = listenForWords(stream.getAudioTracks()[0], setWords);
+      if (live) active.current.preview = startLiveWords({
+        type: recorder.mimeType || mimeType || '', track: stream.getAudioTracks()[0],
+        onWords: heard => { setWords(heard); setWordsProblem(''); }, onProblem: setWordsProblem,
+      });
     } catch {
       stream.getTracks().forEach(track => track.stop());
       active.current = null;
@@ -148,5 +159,5 @@ export function useRecorder({ onText, live = false }) {
     };
   }, [release]);
 
-  return { status, seconds, error, words, keepWords: failedAudio && words ? keepWords : null, start, stop, level, retry: failedAudio && (() => transcribe(failedAudio)) };
+  return { status, seconds, error, words, wordsProblem, keepWords: failedAudio && words ? keepWords : null, start, stop, level, retry: failedAudio && (() => transcribe(failedAudio)) };
 }

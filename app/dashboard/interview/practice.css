@@ -58,6 +58,7 @@
 .practice-voice > div { min-width: 0; }
 .live-words { width: fit-content; max-width: 34em; margin-top: 10px; padding: 12px 18px; border-radius: 6px; background: #06122fe0; color: var(--voice); font-size: 21px; line-height: 1.4; }
 .live-words p { max-height: 4.2em; overflow-y: auto; scrollbar-width: none; overflow-wrap: anywhere; } /* the last three lines */
+.live-problem { margin-top: 10px; font-size: 16px; font-weight: 500; }
 .live-choice { display: flex; align-items: flex-start; gap: 10px; margin-top: 10px; font-size: 16px; font-weight: 600; cursor: pointer; }
 .live-choice input { flex: none; width: 20px; height: 20px; margin-top: 2px; accent-color: var(--voice); }
 .live-choice small { display: block; font-size: 15px; font-weight: 450; }
@@ -129,6 +130,7 @@
   .practice-voice { gap: 14px; margin-top: auto; padding-inline: 20px; font-size: 17px; }
   .practice-voice button { width: 68px; height: 68px; }
   .practice-voice > div { min-width: 0; overflow: hidden; }
+  :is(.live-choice, .live-problem) { padding: 10px 14px; border-radius: 6px; background: #06122fe0; }
   .practice-sheet { margin-top: 0; min-height: 43dvh; padding: 16px 20px 10px; border-radius: 6px 6px 0 0; box-shadow: none; }
   .practice-question + .practice-sheet { margin-top: auto; }
   .practice-sheet textarea { min-height: 104px; font-size: 17px; }

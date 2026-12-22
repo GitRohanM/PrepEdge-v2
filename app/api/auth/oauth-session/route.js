@@ -60,6 +60,6 @@ export async function POST() {
     return response;
   } catch (err) {
     logError('auth.oauth_session_error', { message: err.message });
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: 'We couldn’t log you in right now. Please try again in a few minutes.' }, { status: 500 });
   }
 }

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import InterviewPage from '@/app/dashboard/interview/page';
 import { DRAFT_KEY, initialRound, roundReducer, skillAverages } from '@/components/practice/round';
 
@@ -205,7 +205,103 @@ describe('voice answers', () => {
     expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
   });
 
-  describe('live words', () => {
+  describe('live words from Deepgram', () => {
+    let sockets, recorder;
+    const RealWebSocket = global.WebSocket;
+    const say = (text, isFinal = false) => act(() => sockets.at(-1).onmessage({ data: JSON.stringify({ type: 'Results', is_final: isFinal, channel: { alternatives: [{ transcript: text }] } }) }));
+    const connected = async () => {
+      await waitFor(() => expect(sockets).toHaveLength(1));
+      act(() => { sockets[0].readyState = 1; sockets[0].onopen(); });
+    };
+    beforeEach(() => {
+      sockets = [];
+      global.WebSocket = class {
+        static OPEN = 1;
+        constructor(url, protocols) { Object.assign(this, { url: new URL(url), protocols, readyState: 0, sent: [], close: jest.fn() }); sockets.push(this); }
+        send(data) { this.sent.push(data); }
+      };
+      const Recorder = global.MediaRecorder;
+      global.MediaRecorder = class extends Recorder {
+        static isTypeSupported(type) { return type.startsWith('audio/webm'); }
+        constructor(...options) { super(...options); recorder = this; }
+      };
+    });
+    afterEach(() => { cleanup(); global.WebSocket = RealWebSocket; delete window.SpeechRecognition; jest.useRealTimers(); });
+
+    test('get every piece of the recording, and show words before the transcript', async () => {
+      server({ 'live-token': { success: true, token: 'pass' }, transcribe: { success: true, text: 'I used a REST API.' } });
+      render(<InterviewPage />);
+      await record();
+      const [first, second] = [new Blob(['a']), new Blob(['b'])];
+      recorder.ondataavailable({ data: first }); // before the connection is open
+      await connected();
+      recorder.ondataavailable({ data: second });
+      const { url, protocols, sent } = sockets[0];
+      expect(sent).toEqual([first, second]);
+      expect(url.host).toBe('api.deepgram.com');
+      expect(protocols).toEqual(['bearer', 'pass']);
+      expect(url.searchParams.get('mip_opt_out')).toBe('true');
+      say('I used');
+      expect(screen.getByText('I used')).toBeVisible();
+      say('I used arrest', true);
+      say('API');
+      expect(screen.getByText('I used arrest API')).toBeVisible();
+      press('Stop recording');
+      expect(sent.at(-1)).toBe(JSON.stringify({ type: 'CloseStream' }));
+      await waitFor(() => expect(screen.getByLabelText('Your answer')).toHaveValue('I used a REST API.'));
+      expect(screen.queryByText('I used arrest API')).not.toBeInTheDocument();
+    });
+
+    test('hand over to the browser when the connection drops, keeping the words so far', async () => {
+      let speech;
+      window.SpeechRecognition = class { static available() {} constructor() { speech = this; this.start = jest.fn(); this.abort = jest.fn(); } };
+      server({ 'live-token': { success: true, token: 'pass' } });
+      render(<InterviewPage />);
+      await record();
+      await connected();
+      say('First part', true);
+      act(() => sockets[0].onclose());
+      expect(speech.start).toHaveBeenCalledWith(track);
+      act(() => speech.onresult({ results: [[{ transcript: 'second part' }]] }));
+      expect(screen.getByText('First part second part')).toBeVisible();
+    });
+
+    test('say so when no service works, while the recording carries on', async () => {
+      server({ 'live-token': { success: false, message: 'Live words are not set up.' }, transcribe: { success: true, text: 'still recorded' } });
+      render(<InterviewPage />);
+      await record();
+      expect(await screen.findByText(/Live words aren’t available right now/)).toBeVisible();
+      press('Stop recording');
+      await waitFor(() => expect(screen.getByLabelText('Your answer')).toHaveValue('still recorded'));
+      expect(sockets).toHaveLength(0);
+    });
+
+    test('explain a silence, then replace that message once words arrive', async () => {
+      server({ 'live-token': { success: true, token: 'pass' } });
+      render(<InterviewPage />);
+      await takeSeat();
+      press('Use my voice');
+      jest.useFakeTimers();
+      await act(async () => { press('Start recording'); await jest.advanceTimersByTimeAsync(10); });
+      act(() => { sockets[0].readyState = 1; sockets[0].onopen(); });
+      act(() => jest.advanceTimersByTime(8000));
+      expect(screen.getByText(/No live words yet/)).toBeVisible();
+      say('Hello');
+      expect(screen.queryByText(/No live words yet/)).not.toBeInTheDocument();
+      expect(screen.getByText('Hello')).toBeVisible();
+    });
+
+    test('stop at once when the student leaves', async () => {
+      server({ 'live-token': { success: true, token: 'pass' } });
+      const page = render(<InterviewPage />);
+      await record();
+      await connected();
+      page.unmount();
+      expect(sockets[0].close).toHaveBeenCalled();
+    });
+  });
+
+  describe('live words from the browser', () => {
     let speech;
     const hear = (...phrases) => act(() => speech.onresult({ results: phrases.map(transcript => [{ transcript }]) }));
     beforeEach(() => {
@@ -267,7 +363,7 @@ describe('voice answers', () => {
       press('Use my voice');
       const choice = screen.getByRole('checkbox', { name: /Show my words while I speak/ });
       expect(choice).toBeChecked();
-      expect(screen.getByText(/may send the sound to its own speech service/)).toBeVisible();
+      expect(screen.getByText(/Sends the sound to Deepgram/)).toBeVisible();
       fireEvent.click(choice);
       press('Start recording');
       await screen.findByRole('button', { name: 'Stop recording' });
