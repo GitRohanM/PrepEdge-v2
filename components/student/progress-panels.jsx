@@ -90,13 +90,14 @@ function ScoreTip({ active, payload }) {
   );
 }
 
-export function ScoreChart({ scores }) {
+/** `children` sits beside the title, for controls such as a period picker. */
+export function ScoreChart({ scores, height = 164, children }) {
   const data = scores.map(point => ({ ...point, label: dayLabel.format(new Date(point.date)) }));
   return (
     <Card className="score-chart">
       <div className="panel-title">
         <h2>Score over time</h2>
-        {data.length > 1 && <small>Last {data.length} interviews</small>}
+        {children || (data.length > 1 && <small>Last {data.length} interviews</small>)}
       </div>
       {data.length < 2 ? (
         <EmptyState compact icon={ChartLine} title={data.length ? 'One more score to see a trend' : 'No scores to plot yet'}
@@ -107,7 +108,7 @@ export function ScoreChart({ scores }) {
           <ol className="sr-only">
             {data.map(({ label, role, score }, i) => <li key={i}>{label}, {role}, {score}%</li>)}
           </ol>
-          <ResponsiveContainer width="100%" height={164} initialDimension={{ width: 320, height: 164 }} minWidth={0}>
+          <ResponsiveContainer width="100%" height={height} initialDimension={{ width: 320, height }} minWidth={0}>
             <AreaChart data={data} margin={{ top: 10, right: 21, left: 0, bottom: 0 }} title="Interview scores">
               <defs>
                 <linearGradient id="student-score-fill" x1="0" x2="0" y1="0" y2="1">

@@ -13,7 +13,7 @@ import { usePracticeRound } from './interview-request';
 
 const dateLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: PRACTICE_ZONE });
 
-function AnswerFeedback({ id }) {
+export function AnswerFeedback({ id }) {
   const [answers, setAnswers] = useState(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -46,8 +46,8 @@ function AnswerFeedback({ id }) {
           </div>
           <details><summary>Your answer</summary><p>{userAnswer}</p></details>
           <p>{evaluation.feedback || 'No written feedback for this answer.'}</p>
-          {evaluation.strengths?.length > 0 && <p><b>What worked</b> {evaluation.strengths.join(' ')}</p>}
-          {evaluation.improvements?.length > 0 && <p><b>Try next</b> {evaluation.improvements.join(' ')}</p>}
+          {evaluation.strengths?.length > 0 && <p><b>What worked</b> {evaluation.strengths.join('; ')}</p>}
+          {evaluation.improvements?.length > 0 && <p><b>Try next</b> {evaluation.improvements.join('; ')}</p>}
         </li>
       ))}
     </ol>

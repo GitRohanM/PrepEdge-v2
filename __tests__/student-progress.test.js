@@ -95,3 +95,10 @@ test('the next paid or confirmed expert slot is chosen by IST start time regardl
   expect(nextBooking(bookings, ago(-10 * 60)).startTime).toBe('10:30');
   expect(nextBooking(bookings, ago(-11 * 60))).toBeUndefined();
 });
+
+test('weekly practice covers the latest eight weeks in order, including quiet ones', () => {
+  const day = 1440;
+  const { weeks } = studentProgress([round(0, 70), round(1, 60), round(8 * day, 50), round(49 * day, 40), round(80 * day, 90)], monday);
+  expect(weeks.map(week => week.count)).toEqual([1, 0, 0, 0, 0, 1, 1, 1]);
+  expect(weeks.at(-1).start).toEqual(monday);
+});
