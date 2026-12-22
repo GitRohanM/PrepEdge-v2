@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Calendar, Star, Video } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
+import { useNow } from '@/components/ui/use-now';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
 import { formatBooking, startOfSession } from '@/lib/booking-time';
 import { meetingUrl } from '@/lib/interviewer-agenda';
@@ -113,11 +114,7 @@ function Booking({ booking, ended, onRated }) {
 
 export default function BookingsPage() {
   const { items, setItems, loading, failed, retry } = useWorkspaceList('/api/bookings/mine', 'bookings');
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), MINUTE);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useNow();
 
   const rows = items.map(booking => ({ booking, ended: hasEnded(booking, now) }));
   const isNext = ({ booking, ended }) => !ended && ['paid', 'confirmed'].includes(booking.status);

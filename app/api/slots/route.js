@@ -1,5 +1,5 @@
 import { publicInterviewer } from '@/lib/interviewer-visibility';
-import { dateKey, startOfSession } from '@/lib/booking-time';
+import { dateKey, formatDay, formatTime, startOfSession } from '@/lib/booking-time';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { TimeSlot, User } from '@/lib/models';
@@ -7,6 +7,7 @@ import { requireAuth } from '@/lib/middleware';
 import { getAuthUser } from '@/lib/auth';
 import { openSlotFilter } from '@/lib/booking-payments';
 import { jsonError, safeJson } from '@/lib/api';
+import { objectId } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,39 +47,27 @@ export async function POST(request) {
   if (auth.error) return auth.error;
   await connectDB();
   const body = await safeJson(request);
-  const slots = body?.slots;
-  if (!slots?.length) return NextResponse.json({ success: false, message: 'No slots provided' }, { status: 400 });
+  if (!Array.isArray(body?.slots) || !body.slots.length || body.slots.length > 50) return jsonError('Choose at least one time.');
 
-  const normalizedSlots = slots
-    .map((slot) => ({
-      date: String(slot?.date || '').trim(),
-      startTime: String(slot?.startTime || '').trim(),
-      endTime: String(slot?.endTime || '').trim(),
-      interviewer: auth.userId,
-    }))
-    .filter((slot) => slot.date && slot.startTime && slot.endTime && slot.endTime > slot.startTime);
-
-  if (!normalizedSlots.length) {
-    return NextResponse.json({ success: false, message: 'Each slot must include a valid date, start time and end time' }, { status: 400 });
-  }
-
-  const existing = await TimeSlot.find({
+  const slots = body.slots.map(slot => ({
+    date: String(slot?.date || '').trim(),
+    startTime: String(slot?.startTime || '').trim(),
+    endTime: String(slot?.endTime || '').trim(),
     interviewer: auth.userId,
-    $or: normalizedSlots.map((slot) => ({
-      date: slot.date,
-      startTime: slot.startTime,
-      endTime: slot.endTime,
-    })),
-  }).lean();
+  }));
+  const now = Date.now();
+  const valid = slot => startOfSession(slot) > now && startOfSession({ ...slot, startTime: slot.endTime }) > startOfSession(slot);
+  if (!slots.every(valid)) return jsonError('Choose a future date, and an end time after the start time.');
 
-  const existingKeys = new Set(existing.map((slot) => `${slot.date}|${slot.startTime}|${slot.endTime}`));
-  const uniqueSlots = normalizedSlots.filter((slot) => !existingKeys.has(`${slot.date}|${slot.startTime}|${slot.endTime}`));
-
-  if (!uniqueSlots.length) {
-    return NextResponse.json({ success: false, message: 'These slots already exist' }, { status: 409 });
+  // Two overlapping times could be booked by two students for the same hour.
+  const taken = await TimeSlot.find({ interviewer: auth.userId, date: { $in: slots.map(slot => slot.date) } }).select('date startTime endTime').lean();
+  for (const slot of slots) {
+    const clash = taken.find(other => other.date === slot.date && other.startTime < slot.endTime && slot.startTime < other.endTime);
+    if (clash) return jsonError(`This overlaps your ${formatTime(clash.startTime)} to ${formatTime(clash.endTime)} time on ${formatDay(clash.date)}.`, 409);
+    taken.push(slot);
   }
 
-  const created = await TimeSlot.insertMany(uniqueSlots);
+  const created = await TimeSlot.insertMany(slots);
   return NextResponse.json({ success: true, slots: created }, { status: 201 });
 }
 
@@ -88,7 +77,7 @@ export async function DELETE(request) {
   await connectDB();
   const body = await safeJson(request);
   const id = body?.id;
-  const removed = await TimeSlot.findOneAndDelete({ _id: id, interviewer: auth.userId, ...openSlotFilter() });
+  const removed = objectId(id) && await TimeSlot.findOneAndDelete({ _id: id, interviewer: auth.userId, ...openSlotFilter() });
   if (!removed) return jsonError('This slot is booked or a student is paying for it.', 409);
   return NextResponse.json({ success: true });
 }

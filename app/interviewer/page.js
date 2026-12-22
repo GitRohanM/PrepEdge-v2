@@ -1,109 +1,81 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, Calendar, CheckCircle2, Clock, IndianRupee, Plus, Star } from 'lucide-react';
+import { useState } from 'react';
+import { CalendarCheck2 } from 'lucide-react';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
-import { CountUp } from '@/components/ui/count-up';
-import { ErrorCard } from '@/components/ui/error-card';
-import { SkeletonCard, Skeleton } from '@/components/ui/skeleton-card';
-import { useWorkspaceList } from '@/components/ui/use-workspace-list';
+import { NextSession, SetupProgress, WeekSchedule } from '@/components/interviewer/agenda-panels';
+import { BookingCard } from '@/components/interviewer/booking-card';
 import { useBookings } from '@/components/interviewer/use-bookings';
-import { BookingQueue } from '@/components/interviewer/booking-queue';
-import { NextSession, ServicesPanel, SetupProgress, SlotsPanel, WeekSchedule } from '@/components/interviewer/agenda-panels';
-import { interviewerAgenda, setupSteps } from '@/lib/interviewer-agenda';
-
-function Stats({ bookings, services, open }) {
-  const earnings = bookings.filter(b => ['confirmed', 'completed'].includes(b.status))
-    .reduce((sum, b) => sum + (b.amount || 0), 0);
-  const stats = [
-    [Star, 'Services', services.length],
-    [Calendar, 'Open slots', open.length],
-    [Clock, 'Pending', bookings.filter(b => b.status === 'paid').length],
-    [IndianRupee, 'Earnings', `₹${earnings.toLocaleString('en-IN')}`],
-  ];
-  return (
-    <div className="iv-stats">
-      {stats.map(([Icon, label, value]) => (
-        <div key={label} className="card-base stat-v2">
-          <div className="stat-v2-icon"><Icon size={22} strokeWidth={1.8} /></div>
-          <div>
-            <div className="stat-v2-value"><CountUp value={value} /></div>
-            <div className="stat-v2-label">{label}</div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorCard } from '@/components/ui/error-card';
+import { SkeletonCard } from '@/components/ui/skeleton-card';
+import { useNow } from '@/components/ui/use-now';
+import { useWorkspaceList } from '@/components/ui/use-workspace-list';
+import { bookingGroups, interviewerAgenda, ratingOf, setupSteps } from '@/lib/interviewer-agenda';
 
 export default function InterviewerDashboard() {
   const user = useWorkspaceUser();
+  const now = useNow();
   const bookings = useBookings();
-  const services = useWorkspaceList(`/api/services?interviewer=${encodeURIComponent(user._id)}`, 'services');
+  const services = useWorkspaceList('/api/services?interviewer=' + encodeURIComponent(user._id), 'services');
   const slots = useWorkspaceList('/api/slots', 'slots');
-  const [now, setNow] = useState(Date.now);
-
-  useEffect(() => {
-    const tick = () => setNow(Date.now());
-    const timer = setInterval(tick, 30000);
-    document.addEventListener('visibilitychange', tick);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', tick);
-    };
-  }, []);
+  const [notice, setNotice] = useState('');
 
   const lists = [bookings, services, slots];
-  if (lists.some(l => l.failed)) {
-    return <ErrorCard message="We couldn’t load your interviewer dashboard." onRetry={() => lists.forEach(l => l.retry())} />;
-  }
-  if (lists.some(l => l.loading)) return (
-    <div className="iv-stack">
-      <Skeleton className="h-8 w-64" />
-      <div className="iv-stats">{[1, 2, 3, 4].map(i => <SkeletonCard key={i} className="h-28" />)}</div>
-      <SkeletonCard className="h-64" label="Loading interviewer dashboard" />
-    </div>
-  );
+  if (lists.some(list => list.failed)) return <ErrorCard message="We couldn’t load your dashboard." onRetry={() => lists.forEach(list => list.retry())} />;
+  if (lists.some(list => list.loading)) return <SkeletonCard label="Loading your dashboard" />;
 
   const { next, open, week } = interviewerAgenda(bookings.items, slots.items, now);
+  const { requests, toFinish } = bookingGroups(bookings.items, now);
   const steps = setupSteps(user, services.items, slots.items);
-  const complete = steps.every(s => s.done);
+  const ready = steps.every(step => step.done);
+  const rating = ratingOf(bookings.items);
+  const paid = bookings.items.filter(item => ['confirmed', 'completed'].includes(item.status)).reduce((sum, item) => sum + (item.amount || 0), 0);
 
-  async function update(id, payload) {
-    const booking = await bookings.update(id, payload);
+  async function update(id, changes) {
+    const booking = await bookings.update(id, changes);
+    // Declining opens the time again.
     if (booking.status === 'cancelled' && booking.slot?.isBooked === false) {
-      slots.setItems(items => items.map(s => s._id === booking.slot._id ? { ...s, isBooked: false } : s));
+      slots.setItems(items => items.map(slot => slot._id === booking.slot._id ? { ...slot, isBooked: false } : slot));
     }
     return booking;
   }
 
   return (
-    <div className="iv-stack interviewer-home">
-      <header className="iv-header">
-        <div>
-          <div className="iv-greeting">
-            <h1>Welcome, <span className="gradient-text">{user.name?.split(' ')[0] || 'Interviewer'}</span></h1>
-            {complete && <span className="setup-chip"><CheckCircle2 size={15} /> Setup complete</span>}
-          </div>
-          <p>Manage your sessions and availability. All times are in IST.</p>
-        </div>
-        <Link href="/interviewer/slots" className="ink-button small"><Plus size={16} /> Add availability</Link>
+    <div className="tool-page connect-page expert-home">
+      <header>
+        <div><h1>Welcome, {user.name?.split(' ')[0] || 'there'}</h1>{ready && !next && <p>You’re set up, and students can book you.</p>}</div>
+        <Link className="ink-button" href="/interviewer/slots">Add times</Link>
       </header>
-      {!user.isApprovedInterviewer && (
-        <p className="iv-approval"><AlertTriangle size={18} /> Approval pending. Your profile will be visible to students after admin approval.</p>
-      )}
-      <Stats bookings={bookings.items} services={services.items} open={open} />
-      <div className="iv-columns">
-        <div className="iv-stack">
-          <NextSession booking={next} now={now} />
-          <BookingQueue bookings={bookings.items} update={update} />
-          <ServicesPanel services={services.items} />
+      {next && <NextSession booking={next} now={now} />}
+      {!ready && <SetupProgress steps={steps} />}
+      <p className="connect-notice" role="status">{notice}</p>
+      <div className="tool-columns">
+        <div>
+          <section aria-labelledby="requests-title">
+            <h2 id="requests-title">Requests</h2>
+            {requests.length ? <ul className="bookings">{requests.map(row => <BookingCard key={row.booking._id} row={row} update={update} onChanged={setNotice} />)}</ul>
+              : <EmptyState compact icon={CalendarCheck2} title="No requests waiting" description="New bookings appear here for you to accept or decline." />}
+          </section>
+          {toFinish.length > 0 && (
+            <section aria-labelledby="finish-title">
+              <h2 id="finish-title">Needs closing</h2>
+              <ul className="bookings">{toFinish.map(row => <BookingCard key={row.booking._id} row={row} update={update} onChanged={setNotice} />)}</ul>
+            </section>
+          )}
         </div>
-        <div className="iv-stack">
-          {complete ? <WeekSchedule week={week} /> : <SetupProgress steps={steps} />}
-          <SlotsPanel slots={open} />
-        </div>
+        <aside>
+          <WeekSchedule week={week} />
+          <section aria-labelledby="numbers-title">
+            <h2 id="numbers-title">So far</h2>
+            <dl className="expert-numbers">
+              <div><dt>Open times</dt><dd>{open.length}</dd></div>
+              <div><dt>Rating</dt><dd>{rating.count ? `${rating.average.toFixed(1)} from ${rating.count}` : 'No reviews yet'}</dd></div>
+              <div><dt>Paid by students</dt><dd>₹{paid.toLocaleString('en-IN')}</dd></div>
+            </dl>
+          </section>
+        </aside>
       </div>
     </div>
   );

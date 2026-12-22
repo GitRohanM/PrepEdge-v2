@@ -116,6 +116,15 @@ describe('booking payments', () => {
     expect((await as(asha, confirm, payment('order_2'))).booking).toMatchObject({ amount: 500, discount: 0 });
   });
 
+  test('a session longer than the open time is refused before anything is held or charged', async () => {
+    const long = await InterviewerService.create({ interviewer: coach._id, type: 'Long', duration: 90, price: 900 });
+    expect((await checkout(asha, { serviceId: long.id })).status).toBe(409);
+    expect(orders).toHaveLength(0);
+    expect(await Booking.countDocuments()).toBe(0);
+    expect((await TimeSlot.findById(slot._id).lean()).holdUntil).toBeUndefined();
+    expect((await checkout(ravi)).status).toBe(200); // exactly 60 minutes still fits
+  });
+
   test('two students racing for one slot cannot both reach payment', async () => {
     const results = [];
     // Each request resolves its user before the first database call, so start them in turn.

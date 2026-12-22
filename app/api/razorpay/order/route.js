@@ -9,7 +9,7 @@ import { Booking, InterviewerService, TimeSlot, User } from '@/lib/models';
 import { HOLD_MS, holdSlot, releaseHold } from '@/lib/booking-payments';
 import { createRazorpayOrder, mockPaymentsAllowed, razorpayKeys } from '@/lib/razorpay';
 import { getPlanLimits, sessionPrice } from '@/lib/plans';
-import { startOfSession } from '@/lib/booking-time';
+import { sessionFits, startOfSession } from '@/lib/booking-time';
 import { logError } from '@/lib/logger';
 
 const unavailable = () => jsonError('Selected slot is no longer available', 409);
@@ -48,6 +48,8 @@ export async function POST(request) {
 
   const slot = await TimeSlot.findOne({ _id: slotId, interviewer: service.interviewer }).lean();
   if (!slot || !(startOfSession(slot) > Date.now())) return unavailable();
+  // A longer session would run into the next open time, which someone else can book.
+  if (!sessionFits(slot, service.duration)) return jsonError('This time is too short for that session. Please choose another time.', 409);
   const held = await holdSlot({ slotId, interviewerId: service.interviewer, studentId: auth.userId });
   if (!held) return unavailable();
 
