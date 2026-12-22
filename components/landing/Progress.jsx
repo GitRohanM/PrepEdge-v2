@@ -1,0 +1,44 @@
+'use client';
+
+import Image from 'next/image';
+import { useState } from 'react';
+
+// left/top place each label above its blocks in the pictures, as a percentage of the 16:9 frame.
+// The scores also set the block heights in scratch/interview-room/room.py, so change both together.
+const skills = [
+  { name: 'Communication', scores: [60, 80], left: 27.2, top: [49.3, 42.6] },
+  { name: 'Technical', scores: [56, 84], left: 42.9, top: [49.3, 40.2] },
+  { name: 'Problem solving', scores: [44, 88], left: 57.7, top: [51.9, 38] },
+  { name: 'Application', scores: [56, 76], left: 71.6, top: [46.9, 40.8] },
+];
+const attempts = ['First answer', 'Second answer'];
+
+export function Progress() {
+  const [attempt, setAttempt] = useState(1);
+  return (
+    <section id="how-it-works" className="room-split" aria-labelledby="progress-title">
+      <div className="room-copy">
+        <h2 id="progress-title">Find what was missing. Then fix it.</h2>
+        <p>Every answer gets a score and one specific tip. Here, each stack is a skill, and the block on top is what a second answer added.</p>
+        <div className="attempts" role="group" aria-label="Attempt">
+          {attempts.map((name, i) => (
+            <button type="button" key={name} aria-pressed={attempt === i} onClick={() => setAttempt(i)}>{name}</button>
+          ))}
+        </div>
+        <small>Example scores for one question.</small>
+      </div>
+      <div className="blocks">
+        <div className="blocks-frame">
+          <Image src="/landing/room/results-second.webp" width={1600} height={900} unoptimized
+            alt="Four stacks of yellow blocks on the blue table, one for each skill" />
+          <Image src="/landing/room/results-first.webp" width={1600} height={900} unoptimized alt="" className={attempt ? 'is-hidden' : undefined} />
+          <ul aria-live="polite">
+            {skills.map(({ name, scores, left, top }) => (
+              <li key={name} style={{ left: left + '%', top: top[attempt] + '%' }}><b>{scores[attempt]}</b> {name}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
