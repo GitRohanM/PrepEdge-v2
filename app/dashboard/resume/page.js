@@ -299,7 +299,7 @@ export default function ResumePage() {
                 className="absolute top-0 left-1/2 -translate-x-1/2 w-40 h-40 rounded-full blur-3xl opacity-20"
                 style={{
                   background: (result.scores?.overall || 0) >= 70
-                    ? 'radial-gradient(circle, #3b82f6, #a855f7)'
+                    ? 'radial-gradient(circle, #3b82f6, #0b4cc4)'
                     : (result.scores?.overall || 0) >= 45
                       ? 'radial-gradient(circle, #f59e0b, #f97316)'
                       : 'radial-gradient(circle, #ef4444, #f97316)'

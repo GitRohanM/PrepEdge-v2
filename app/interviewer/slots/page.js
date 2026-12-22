@@ -86,7 +86,7 @@ export default function SlotsPage() {
       <div className="grid grid-cols-12 gap-6 items-start">
         {/* Left Column: Persistent Form Card */}
         <div className="col-span-12 lg:col-span-4 space-y-4">
-          <Card className="border-2 border-brand bg-[#3b82f6]/[0.01] dark:bg-[#8b5cf6]/[0.01] p-5 md:p-6 space-y-5 shadow-glow">
+          <Card className="border-2 border-brand bg-[#3b82f6]/[0.01] dark:bg-[#2f6df0]/[0.01] p-5 md:p-6 space-y-5 shadow-glow">
             <div className="pb-3 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
               <h3 className="font-extrabold text-[#0f172a] dark:text-white text-base">New Time Slot</h3>
               <span className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">

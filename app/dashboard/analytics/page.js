@@ -78,10 +78,10 @@ export default function AnalyticsPage() {
 
   const statCards = [
     { label: 'Total Sessions',  value: s.totalSessions || 0,    icon: Clock,       color: '#3b82f6' },
-    { label: 'Total Questions', value: s.totalQuestions ?? '—',   icon: BookOpen,    color: '#a855f7' },
+    { label: 'Total Questions', value: s.totalQuestions ?? '—',   icon: BookOpen,    color: '#0b4cc4' },
     { label: 'Avg Score',       value: s.avgScore == null ? '—' : s.avgScore + '%',   icon: Target,      color: '#10b981' },
     { label: 'Best Score',      value: s.bestScore == null ? '—' : s.bestScore + '%',  icon: Award,       color: '#f59e0b' },
-    { label: 'Pass Rate',       value: s.passRate == null ? '—' : s.passRate + '%',   icon: Zap,         color: '#6366f1' },
+    { label: 'Pass Rate',       value: s.passRate == null ? '—' : s.passRate + '%',   icon: Zap,         color: '#2f6df0' },
   ];
 
   /* Build filtered score trend data */
@@ -199,7 +199,7 @@ export default function AnalyticsPage() {
                   <defs>
                     <linearGradient id="scoreGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.2} />
-                      <stop offset="100%" stopColor="#a855f7" stopOpacity={0.02} />
+                      <stop offset="100%" stopColor="#0b4cc4" stopOpacity={0.02} />
                     </linearGradient>
                   </defs>
                   <XAxis

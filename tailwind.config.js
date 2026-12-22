@@ -2,6 +2,12 @@ const {
   default: flattenColorPalette,
 } = require("tailwindcss/lib/util/flattenColorPalette");
 
+// The old violet, purple and indigo classes, and Tailwind's own blue, all point at the room's blue.
+const roomBlue = {
+  50: '#eef4ff', 100: '#dfe9ff', 200: '#c2d5ff', 300: '#9bbcff', 400: '#6f9bff', 500: '#2f6df0',
+  600: '#0b4cc4', 700: '#093d9f', 800: '#062a78', 900: '#061f58', 950: '#06122f',
+};
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   darkMode: ["class"],
@@ -12,6 +18,7 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        blue: roomBlue, indigo: roomBlue, violet: roomBlue, purple: roomBlue,
         // shadcn tokens — used by Card, Button, Badge etc.
         positive: 'var(--meter-green)',
         caution: 'var(--meter-amber)',
@@ -60,9 +67,9 @@ module.exports = {
         sm: "calc(var(--radius) - 4px)",
       },
       fontFamily: {
-        sans: ['DM Sans Variable', 'sans-serif'],
+        sans: ['Archivo Variable', 'Arial', 'sans-serif'],
         mono: ['JetBrains Mono', 'monospace'],
-        display: ['Bricolage Grotesque Variable', 'system-ui', 'sans-serif'],
+        display: ['Archivo Variable', 'Arial', 'sans-serif'],
       },
       backgroundImage: {
         "brand-gradient": "var(--gradient-brand)",

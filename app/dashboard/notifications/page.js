@@ -13,7 +13,7 @@ const TYPE_CONFIG = {
   booking_confirmed: { icon: Calendar, color: '#10b981', label: 'Booking' },
   booking_cancelled: { icon: AlertTriangle, color: '#ef4444', label: 'Cancelled' },
   application_status: { icon: Mail, color: '#3b82f6', label: 'Job' },
-  session_completed: { icon: Bell, color: '#a855f7', label: 'Session' },
+  session_completed: { icon: Bell, color: '#0b4cc4', label: 'Session' },
   new_message: { icon: Bell, color: '#0ea5e9', label: 'Message' },
   system: { icon: Bell, color: 'var(--copy)', label: 'System' },
 };

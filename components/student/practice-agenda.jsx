@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, BookOpen, CalendarDays, Crosshair, Mic } from 'lucide-react';
+import { ArrowRight, BookOpen, CalendarDays, Mic } from 'lucide-react';
 import { Card } from '@/components/ui/PrepCard';
 import { ErrorCard } from '@/components/ui/error-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
@@ -12,20 +12,17 @@ import { usePracticeRound } from './interview-request';
 export function FocusNext({ skill, role }) {
   const start = usePracticeRound();
   return (
-    <Card className="focus-next">
-      <div className="panel-title">
-        <h2><Crosshair size={18} aria-hidden="true" /> Focus next</h2>
-        {skill && <span>Lowest score · {skill.score}%</span>}
-      </div>
-      <h3>{skill?.name || 'Get your first skill scores'}</h3>
-      <p>{skill ? skill.tip : 'Answer a few questions in a mock interview to get a personalised practice tip here.'}</p>
+    <section className={'focus-next' + (skill ? ' has-score' : '')} aria-label="Focus next">
+      {skill && <p className="focus-score"><b>{skill.score}</b> Your lowest skill</p>}
+      <h2>{skill?.name || 'Get your first skill scores'}</h2>
+      <p>{skill ? skill.tip : 'Answer a few questions in a mock interview to get a personal practice tip here.'}</p>
       {skill && (
         <button type="button" className="ink-button small"
           onClick={() => start({ role, questionType: skill.questionType, difficulty: 'Medium', totalQuestions: 3 }, skill)}>
-          <Mic size={16} aria-hidden="true" /> Start {skill.questionType.toLowerCase()} mock <ArrowRight size={16} />
+          <Mic size={16} aria-hidden="true" /> Start {skill.questionType.toLowerCase()} mock
         </button>
       )}
-    </Card>
+    </section>
   );
 }
 

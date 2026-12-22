@@ -15,9 +15,9 @@ import {
 const PRESET_ROLES = [
   { id: 'frontend', name: 'Frontend Engineer', desc: 'Focuses on UI, React/Next.js, browser API, state, layout & styling.', Icon: Layers, color: '#3b82f6' },
   { id: 'backend', name: 'Backend Engineer', desc: 'Focuses on server architecture, database modeling, REST APIs & scalability.', Icon: Database, color: '#10b981' },
-  { id: 'fullstack', name: 'Full Stack Developer', desc: 'Comprehensive track covering both client application and server layers.', Icon: Cpu, color: '#6366f1' },
+  { id: 'fullstack', name: 'Full Stack Developer', desc: 'Comprehensive track covering both client application and server layers.', Icon: Cpu, color: '#2f6df0' },
   { id: 'devops', name: 'DevOps Engineer', desc: 'Focuses on CI/CD pipelines, Docker, Kubernetes, cloud systems & infrastructure.', Icon: Terminal, color: '#f59e0b' },
-  { id: 'datascientist', name: 'Data Scientist', desc: 'Focuses on data engineering, analytical models, statistics & Python frameworks.', Icon: BarChart2, color: '#a855f7' },
+  { id: 'datascientist', name: 'Data Scientist', desc: 'Focuses on data engineering, analytical models, statistics & Python frameworks.', Icon: BarChart2, color: '#0b4cc4' },
   { id: 'aiml', name: 'AI/ML Engineer', desc: 'Focuses on neural networks, LLM integrations, model tuning & optimization.', Icon: Brain, color: '#ec4899' },
 ];
 
@@ -136,7 +136,7 @@ export default function StudyPlanPage() {
     'bg-blue-500/5 dark:bg-[rgba(59,130,246,0.04)] border-blue-200/40 dark:border-blue-900/20',
     'bg-teal-500/5 dark:bg-[rgba(20,184,166,0.04)] border-teal-200/40 dark:border-teal-900/20',
     'bg-amber-500/5 dark:bg-[rgba(245,158,11,0.04)] border-amber-200/40 dark:border-amber-900/20',
-    'bg-purple-500/5 dark:bg-[rgba(168,85,247,0.04)] border-purple-200/40 dark:border-purple-900/20'
+    'bg-purple-500/5 dark:bg-[rgba(11,76,196,0.04)] border-purple-200/40 dark:border-purple-900/20'
   ];
   const dayText = ['text-info-strong', 'text-positive', 'text-caution', 'text-brand'];
 
@@ -301,8 +301,8 @@ export default function StudyPlanPage() {
             <div
               onClick={() => setSelectedRoleType('custom')}
               style={{
-                borderColor: selectedRoleType === 'custom' ? '#6366f1' : 'transparent',
-                boxShadow: selectedRoleType === 'custom' ? '0 0 20px rgba(99,102,241,0.15)' : 'none'
+                borderColor: selectedRoleType === 'custom' ? '#2f6df0' : 'transparent',
+                boxShadow: selectedRoleType === 'custom' ? '0 0 20px rgba(11,76,196,0.15)' : 'none'
               }}
               className={`group relative rounded-2xl p-5 border cursor-pointer transition-all duration-300 flex items-start gap-4 col-span-1 md:col-span-2 lg:col-span-3 ${
                 selectedRoleType === 'custom'
@@ -312,8 +312,8 @@ export default function StudyPlanPage() {
             >
               <div
                 style={{
-                  background: selectedRoleType === 'custom' ? 'rgba(99,102,241,0.15)' : 'rgba(148,163,184,0.1)',
-                  color: selectedRoleType === 'custom' ? '#6366f1' : '#64748b'
+                  background: selectedRoleType === 'custom' ? 'rgba(11,76,196,0.15)' : 'rgba(148,163,184,0.1)',
+                  color: selectedRoleType === 'custom' ? '#2f6df0' : '#64748b'
                 }}
                 className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
               >
@@ -438,7 +438,7 @@ export default function StudyPlanPage() {
                       {day.tasks?.map((task, j) => (
                         <div key={j} className="flex items-start gap-2.5">
                           <span className="w-5 h-5 rounded-full bg-white dark:bg-slate-900 border-2 flex items-center justify-center text-[10px] font-black flex-shrink-0 mt-0.5 shadow-sm"
-                            style={{ borderColor: i%4===0?'#3b82f6':i%4===1?'#14b8a6':i%4===2?'#f59e0b':'#a855f7', color: i%4===0?'#3b82f6':i%4===1?'#14b8a6':i%4===2?'#f59e0b':'#a855f7' }}>
+                            style={{ borderColor: i%4===0?'#3b82f6':i%4===1?'#14b8a6':i%4===2?'#f59e0b':'#0b4cc4', color: i%4===0?'#3b82f6':i%4===1?'#14b8a6':i%4===2?'#f59e0b':'#0b4cc4' }}>
                             {j + 1}
                           </span>
                           <span className="text-sm text-slate-700 dark:text-slate-300 font-semibold">{task}</span>

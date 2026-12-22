@@ -127,7 +127,7 @@ Nearly every page is a client component that fetches its own data. All workspace
 
 The practice round (`app/dashboard/interview`) fills the screen without the sidebar, through `fullScreenPaths` on `DashboardShell`. Its steps all go through `roundReducer` in `components/practice/round.js`, and the unfinished answer is kept in `localStorage` until it is submitted.
 
-Public pages and the practice round use the blue room look: wrap the page in `room-theme` (`app/room.css`). The other dashboards still use `app/design.css`.
+The look is a blue room: blue is the room, and yellow is only for the candidate's voice and scores. Its colours, type and buttons are CSS variables in `app/design.css`, and every page uses them. Public pages and the practice round also wrap themselves in `room-theme` (`app/room.css`) for larger type and full-width sections. Tailwind's `violet`, `indigo`, `purple` and `blue` classes all map to the room's blue in `tailwind.config.js`.
 
 Styling combines Tailwind with CSS variables from `app/globals.css` and `app/design.css`. `app/workspace.css` and `app/public.css` cover the dashboard and public pages, and some routes add their own CSS file. Many files in `components/ui` are unused, so check for imports before extending one.
 

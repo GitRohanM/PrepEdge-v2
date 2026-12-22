@@ -386,7 +386,7 @@ export default function CoachPage() {
                 <div key={i} className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
                   <div
                     className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${msg.role === 'assistant' ? 'bg-indigo-50 dark:bg-slate-800' : ''}`}
-                    style={msg.role === 'user' ? { background: 'linear-gradient(135deg, #3b82f6, #a855f7)' } : {}}
+                    style={msg.role === 'user' ? { background: 'linear-gradient(135deg, #3b82f6, #0b4cc4)' } : {}}
                   >
                     {msg.role === 'assistant' ? (
                       <Bot size={15} className="text-indigo-500 dark:text-indigo-400" />
