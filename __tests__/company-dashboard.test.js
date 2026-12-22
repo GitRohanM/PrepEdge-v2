@@ -33,9 +33,9 @@ test('only blank profile fields are requested, and a failed logo falls back to i
   render(<Dashboard />);
   fireEvent.error(await screen.findByAltText('Orbit Studio logo'));
   expect(screen.getByText('OS')).toBeInTheDocument();
-  expect(screen.getByText(/Complete your profile/)).toHaveTextContent('adding your company description.');
+  expect(screen.getByText(/to finish your profile/)).toHaveTextContent('Add your company description to finish');
   expect(screen.queryByText(/company name/i)).not.toBeInTheDocument();
-  expect(screen.getByText('Edit profile')).toHaveAttribute('href', '/company/profile?edit=1');
+  expect(screen.getByText('Edit profile')).toHaveAttribute('href', '/company/profile');
 });
 
 test('the dashboard shows shared scores and shortlisting updates the funnel after a successful response', async () => {
@@ -45,11 +45,14 @@ test('the dashboard shows shared scores and shortlisting updates the funnel afte
   expect(await screen.findByText('92%')).toBeInTheDocument();
   expect(screen.getByText('0%')).toBeInTheDocument();
   expect(screen.getByText('Not shared')).toBeVisible();
-  expect(screen.queryByText(/Complete your profile/)).toBeNull();
+  expect(screen.queryByText(/to finish your profile/)).toBeNull();
+  const reached = stage => within(screen.getByRole('region', { name: 'How far applicants got' })).getByText(stage).parentElement;
+  expect(reached('Shortlisted')).toHaveTextContent('0');
   respond({ status: 'shortlisted' });
   fireEvent.click(screen.getByRole('button', { name: /Shortlist High/ }));
-  expect(await screen.findByText('Shortlisted')).toBeVisible();
-  expect(within(screen.getByText('shortlisted').parentElement).getByText('1', { selector: '.sr-only' })).toBeInTheDocument();
+  expect(await screen.findByText('High score is now marked shortlisted.')).toBeVisible();
+  expect(reached('Shortlisted')).toHaveTextContent('1');
+  expect(screen.queryByRole('article', { name: /High score/ })).toBeNull(); // no longer waiting for review
   expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toEqual({ appId: '3', status: 'shortlisted', previousStatus: 'applied' });
 });
 
@@ -70,29 +73,32 @@ test('candidates support high and low sorts, thresholds, stages and reset, with 
   expect(names()).toEqual(['High score', 'Zero score', 'No score']);
   fireEvent.change(sort, { target: { value: 'low' } });
   expect(names()).toEqual(['Zero score', 'High score', 'No score']);
-  fireEvent.change(screen.getByLabelText('Mock interview'), { target: { value: '80' } });
+  fireEvent.change(screen.getByLabelText('Practice average'), { target: { value: '80' } });
   expect(names()).toEqual(['High score']);
   fireEvent.change(screen.getByLabelText('Stage'), { target: { value: 'hired' } });
   expect(screen.getByText('No matching applications')).toBeVisible();
-  fireEvent.click(screen.getByText('Reset filters'));
+  fireEvent.click(screen.getByText('Clear filters'));
   expect(names()).toHaveLength(3);
   expect(visibleApplicants(applications, { score: '0' })).toHaveLength(2);
 });
 
-test('a cancelled rejection sends nothing and a failed change preserves the application stage', async () => {
+test.each([['rejected', 'Reject applicant'], ['hired', 'Mark as hired']])('marking someone as %s asks first, and a failure keeps the stage', async (stage, action) => {
   respond({ applications: [applications[0]] });
   render(<Candidates />);
-  const reject = await screen.findByRole('button', { name: /Reject No score/ });
-  jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
-  fireEvent.click(reject);
+  const select = await screen.findByLabelText('Stage for No score');
+  const answer = name => {
+    fireEvent.change(select, { target: { value: stage } });
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name }));
+  };
+  answer('Cancel');
   expect(fetch).toHaveBeenCalledTimes(1);
+  expect(select).toHaveValue('applied');
   respond({ success: false, message: 'Stage changed' });
-  fireEvent.click(reject);
+  answer(action);
   expect(await screen.findByRole('alert')).toHaveTextContent('Stage changed');
-  const select = screen.getByLabelText('Application status for No score');
   expect(select).toHaveValue('applied');
   respond({ status: 'interviewed' });
-  fireEvent.change(select, { target: { value: 'interviewed' } });
+  fireEvent.change(select, { target: { value: 'interviewed' } }); // other stages move straight away
   await waitFor(() => expect(select).toHaveValue('interviewed'));
 });
 
@@ -109,17 +115,55 @@ test('listing age and visibility use publication time, falling back to legacy cr
 });
 
 test('a draft can be edited and published without creating a second listing', async () => {
-  jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
   respond({ jobs: [{ ...job, isDraft: true, isActive: false }] });
   render(<Jobs />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit draft' }));
-  expect(screen.getByLabelText(/Job Title/)).toHaveValue(job.title);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit draft Developer' }));
+  expect(screen.getByLabelText('Job title')).toHaveValue(job.title);
+  respond({ success: false, message: 'Try later.' });
+  fireEvent.click(screen.getByRole('button', { name: 'Publish job' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Try later.');
+  expect(screen.getByLabelText('Job title')).toHaveValue(job.title);
   respond({ job });
   fireEvent.click(screen.getByRole('button', { name: 'Publish job' }));
-  expect(await screen.findByText('Job published.')).toBeInTheDocument();
-  expect(fetch.mock.calls[1][1].method).toBe('PUT');
-  expect(JSON.parse(fetch.mock.calls[1][1].body)).toMatchObject({ id: job._id, isDraft: false });
+  expect(await screen.findByText('Developer is published for 15 days.')).toBeInTheDocument();
+  expect(fetch.mock.calls.at(-1)[1].method).toBe('PUT');
+  expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toMatchObject({ id: job._id, isDraft: false });
+  expect(screen.getAllByRole('heading', { name: 'Developer' })).toHaveLength(1);
   expect(screen.getByText('Active')).toBeInTheDocument();
+});
+
+test('an ended job can be posted again as a new listing, or saved as a draft', async () => {
+  const ended = { ...job, isActive: false, salary: '₹10 LPA', applicants: 3 };
+  respond({ jobs: [ended] });
+  render(<Jobs />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Post again Developer' }));
+  expect(screen.getByLabelText(/Salary/)).toHaveValue('₹10 LPA');
+  respond({ job: { ...job, _id: 'new', isDraft: true, isActive: false } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+  expect(await screen.findByText('Draft saved. Only you can see it.')).toBeVisible();
+  const [, { method, body }] = fetch.mock.calls.at(-1);
+  expect(method).toBe('POST');
+  expect(JSON.parse(body)).toEqual({ title: 'Developer', location: '', type: 'Full-time', skills: '', description: '', salary: '₹10 LPA', isDraft: true });
+  expect(screen.getByRole('link', { name: '3 applicants' })).toHaveAttribute('href', '/company/candidates?job=job');
+});
+
+test('closing and deleting ask first, and leaving a changed form warns', async () => {
+  respond({ jobs: [job] });
+  render(<Jobs />);
+  const dialog = () => within(screen.getByRole('alertdialog'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete Developer' }));
+  fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }));
+  expect(fetch).toHaveBeenCalledTimes(1);
+  respond({ job: { ...job, isActive: false } });
+  fireEvent.click(screen.getByRole('button', { name: 'Close Developer' }));
+  fireEvent.click(dialog().getByRole('button', { name: 'Close job' }));
+  expect(await screen.findByText('Closed')).toBeVisible();
+  expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toEqual({ id: 'job', close: true });
+  fireEvent.click(screen.getByRole('button', { name: 'Post a job' }));
+  fireEvent.change(screen.getByLabelText('Job title'), { target: { value: 'Tester' } });
+  fireEvent.click(screen.getByRole('button', { name: 'All jobs' }));
+  fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }));
+  expect(screen.getByLabelText('Job title')).toHaveValue('Tester');
 });
 
 test('Escape closes the application form, restores focus and clears unsubmitted consent', async () => {
