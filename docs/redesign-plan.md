@@ -126,7 +126,13 @@ The site is live and the repository is public, so this comes before any visual w
 
 ### Step 2 · Perfect the interview
 
-**Started on 22 December 2026.** The page is split into small files with one state machine (item 1). Estimates are labelled in the round and its results (part of item 4), drafts and resuming are dependable (item 5), and recording handles Safari, a blocked microphone, failed transcripts and leaving early (item 6). Trying a question again and comparing attempts (items 2 and 3) come next.
+**Started on 22 December 2026.** The page is split into small files with one state machine (item 1). Estimates are labelled in the round and its results (part of item 4), drafts and resuming are dependable (item 5), and recording handles Safari, a blocked microphone, failed transcripts and leaving early (item 6). The rest waits until the dashboards are redesigned.
+
+**Build after the redesign, in this order**
+
+1. **Keep the last answer after a refresh.** Built in the new practice page: the text is saved in the browser and comes back with **Resume interview**. Confirm it on the live site after release. It does not follow the student to another device.
+2. **Show words live while speaking.** Today the words appear only after recording stops. Use the browser's free speech recognition for a live preview, then replace it with the accurate transcript. Keep today's behaviour in browsers without it, and say that some browsers send the sound to their own speech service.
+3. **Try a question again and compare both answers** (items 2 and 3 below), with the 3D score blocks.
 
 This is the heart of the product and of your demo.
 
