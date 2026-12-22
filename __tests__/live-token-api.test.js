@@ -36,7 +36,12 @@ test('a missing key or a refusal is reported without details', async () => {
   fetch.mockResolvedValueOnce(Response.json({ err_msg: 'Insufficient permissions.' }, { status: 403 }));
   const refused = await call();
   expect(refused.status).toBe(502);
-  expect(await refused.text()).not.toMatch(/Insufficient|secret-key/);
+  const body = await refused.text();
+  expect(JSON.parse(body).code).toBe('KEY_NEEDS_MEMBER_PERMISSION');
+  expect(body).not.toMatch(/Insufficient|secret-key/);
+  fetch.mockResolvedValueOnce(Response.json({}, { status: 401 })).mockRejectedValueOnce(new Error('timeout'));
+  expect((await (await call()).json()).code).toBe('KEY_NOT_RECOGNISED');
+  expect((await (await call()).json()).code).toBe('NO_ANSWER');
   expect(JSON.stringify(console.error.mock.calls)).not.toContain('secret-key');
   delete process.env.DEEPGRAM_API_KEY;
   expect((await call()).status).toBe(503);

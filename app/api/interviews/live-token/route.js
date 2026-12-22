@@ -17,17 +17,21 @@ export async function POST(request) {
   if (limited) return limited;
 
   const key = process.env.DEEPGRAM_API_KEY?.trim();
-  if (!key) return jsonError('Live words are not set up.', 503);
+  if (!key) return jsonError('Live words are not set up.', 503, { code: 'KEY_MISSING' });
+  let code = 'NO_ANSWER'; // helps the site owner fix the setup, and reveals nothing about the key
   try {
     const response = await fetch('https://api.deepgram.com/v1/auth/grant', {
       method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(5000),
       headers: { Authorization: 'Token ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl_seconds: 30 }),
     });
+    if (response.status === 401) code = 'KEY_NOT_RECOGNISED';
+    else if (response.status === 403) code = 'KEY_NEEDS_MEMBER_PERMISSION';
+    else if (!response.ok) code = 'DEEPGRAM_' + response.status;
     const { access_token: token } = await response.json();
     if (!response.ok || !token) throw new Error('Deepgram answered ' + response.status);
     return NextResponse.json({ success: true, token });
   } catch (error) {
-    logError('live_words.token_failed', { message: error.message });
-    return jsonError('Live words are not available right now.', 502);
+    logError('live_words.token_failed', { code, message: error.message });
+    return jsonError('Live words are not available right now.', 502, { code });
   }
 }
