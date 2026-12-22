@@ -23,7 +23,7 @@ const checks = [
 const sections = [['summary', 'Summary'], ['experience', 'Experience'], ['skills', 'Skills'], ['education', 'Education'], ['formatting', 'Formatting']];
 const dateLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: PRACTICE_ZONE });
 
-// When every AI attempt fails, the server returns zeros instead of a real score. Older ones are saved without a flag.
+// When the AI is unavailable, the server returns only a skill check, which is free and not saved. Older ones were saved with zeros.
 const unscored = analysis => analysis._fallback || (!analysis.scores?.overall && /AI analysis is temporarily unavailable/.test(analysis.aiSummary));
 
 function List({ title, items }) {
@@ -41,7 +41,7 @@ function Result({ analysis, onBack }) {
       <section className="score-band">
         <div>
           <h1>{missed ? 'We couldn’t score this resume.' : <>Your resume scores {scores.overall ?? 0} out of 100.</>}</h1>
-          <p>{missed ? 'AI analysis was unavailable, so only the skill check below is complete. Please try again in a few minutes.' : analysis.aiSummary}</p>
+          <p>{!missed ? analysis.aiSummary : <>AI analysis was unavailable, so this is only a quick skill check.{analysis._fallback && ' It didn’t use up an analysis, so please try again in a few minutes.'}</>}</p>
           {!missed && analysis.hiringRecommendation && <p>Would it get an interview? <b>{analysis.hiringRecommendation}.</b></p>}
         </div>
         {!missed && <ScoreBars label="Score for each part of your resume" scores={[
@@ -146,7 +146,7 @@ export default function ResumePage() {
           <FileUpload label="Choose your resume or drop it here" sublabel="PDF or TXT, up to 2 MB" disabled={loading} onFileSelect={choose} />
           {error && <p className="form-error" role="alert">{error}</p>}
           <button type="submit" className="ink-button" disabled={!file || loading}>{loading ? 'Reading your resume…' : 'Analyze resume'}</button>
-          {loading && <p role="status">This can take up to a minute.</p>}
+          {loading && <p role="status">This can take up to 30 seconds.</p>}
         </form>
         <section className="resume-checks" aria-labelledby="checks-title">
           <h2 id="checks-title">What we check</h2>

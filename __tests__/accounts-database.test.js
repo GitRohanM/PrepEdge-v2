@@ -8,7 +8,7 @@ import { auth, authOptions } from '@/lib/auth-options';
 import { applyRouteRateLimit } from '@/lib/api';
 import { generateAccessToken, generateRefreshToken, verifyAccessToken } from '@/lib/auth';
 import { requireAuth } from '@/lib/middleware';
-import { RateLimitCounter, User } from '@/lib/models';
+import { CoachMemory, RateLimitCounter, User } from '@/lib/models';
 import { findOrCreateSocialUser } from '@/lib/social-login';
 import { consumeUsage, releaseUsage } from '@/lib/usage';
 import { withTemporaryDatabase } from '../test-utils/database';
@@ -23,7 +23,6 @@ jest.mock('@/lib/auth', () => {
 jest.mock('next-auth', () => ({ __esModule: true, default: () => ({ auth: jest.fn(), handlers: {} }) }));
 jest.mock('next-auth/providers/google', () => ({ __esModule: true, default: () => ({}) }));
 jest.mock('next-auth/providers/github', () => ({ __esModule: true, default: () => ({}) }));
-jest.mock('@/services/langchain', () => ({ clearCoachMemory: jest.fn() }));
 jest.mock('next/headers', () => ({
   cookies: async () => ({ get: name => mockCookies.find(c => c.name === name), getAll: () => mockCookies }),
 }));
@@ -107,6 +106,14 @@ describe('Google and GitHub accounts', () => {
     expect(expired).toContainEqual(expect.stringMatching(/^authjs\.session-token=;/));
     expect(expired.some(c => c.startsWith('theme'))).toBe(false);
   });
+});
+
+test('signing out keeps the conversation the coach remembers', async () => {
+  const user = await User.create({ name: 'Asha', email: 'asha@example.com', plan: 'pro' });
+  await CoachMemory.create({ user: user._id, messages: [{ role: 'user', content: 'Explain closures' }] });
+  mockCookies = [{ name: 'accessToken', value: generateAccessToken(user._id) }];
+  expect((await logout()).status).toBe(200);
+  expect(await CoachMemory.countDocuments({ user: user._id })).toBe(1);
 });
 
 describe('usage limits', () => {

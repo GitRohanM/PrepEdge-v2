@@ -29,13 +29,23 @@ describe('resume check', () => {
   });
 
   test('an unavailable AI is explained instead of shown as a zero', async () => {
-    reply(url => json(url.includes('history') ? { success: true, resumes: [] } : { success: true, analysis: { ...analysis, scores: { overall: 0 }, _fallback: true } }));
+    reply(url => json(url.includes('history') ? { success: true, resumes: [] } : { success: true, analysis: { matchedSkills: ['React'], missingSkills: ['Docker'], _fallback: true } }));
     const { container } = render(<ResumePage />);
     pick(container);
     fireEvent.click(screen.getByRole('button', { name: 'Analyze resume' }));
     expect(await screen.findByRole('heading', { name: 'We couldn’t score this resume.' })).toBeVisible();
-    expect(screen.queryByText(/scores 0/)).not.toBeInTheDocument();
-    expect(screen.queryByText('Add numbers to your results')).not.toBeInTheDocument();
+    expect(screen.getByText(/didn’t use up an analysis/)).toBeVisible();
+    expect(screen.getByText('Docker')).toBeVisible();
+    expect(screen.queryByText(/scores 0|Would it get an interview/)).not.toBeInTheDocument();
+  });
+
+  test('an unscored result saved by an older release is not shown as a zero, or as free', async () => {
+    const saved = { ...analysis, scores: { overall: 0 }, aiSummary: 'AI analysis is temporarily unavailable.', _id: '1', createdAt: '2026-06-01' };
+    reply(() => json({ success: true, resumes: [saved] }));
+    render(<ResumePage />);
+    fireEvent.click(await screen.findByRole('button', { name: /Not scored/ }));
+    expect(screen.getByRole('heading', { name: 'We couldn’t score this resume.' })).toBeVisible();
+    expect(screen.queryByText(/didn’t use up/)).not.toBeInTheDocument();
   });
 
   test('a past analysis opens from the list', async () => {

@@ -10,7 +10,9 @@ export async function GET(request) {
   if (auth.error) return auth.error;
 
   await connectDB();
-  const existing = await CoachMemory.findOne({ user: auth.userId }).lean();
+  // A conversation from a paid plan that has ended stays saved, but is only used and shown on a paid plan.
+  const user = await User.findById(auth.userId).select('plan planStatus planExpiresAt').lean();
+  const existing = planAllows(user, 'coachMemoryEnabled') && await CoachMemory.findOne({ user: auth.userId }).lean();
 
   return NextResponse.json({
     success: true,
@@ -52,7 +54,7 @@ export async function POST(request) {
   await connectDB();
   const user = await User.findById(auth.userId).lean();
 
-  // Plan gate: Free = 10 messages/day, no persistent memory.
+  // Plan gate: Free = 10 messages/day, and each message stands alone.
   // Pro/Elite = unlimited messages + persistent memory across sessions.
   const memoryEnabled = planAllows(user || {}, 'coachMemoryEnabled');
   const usage         = await consumeUsage(user, 'coachMessages');
@@ -65,24 +67,20 @@ export async function POST(request) {
     });
   }
 
-  // For Free users, route through coach memory but immediately clear it
-  // afterwards so we don't persist across days.
   let reply;
   try {
     reply = await coachResponse(message, auth.userId, {
       name:       user?.name,
       role:       user?.role,
       experience: user?.experience,
-    });
+    }, memoryEnabled);
   } catch (err) {
     await releaseUsage(auth.userId, 'coachMessages').catch(() => {});
     logError('coach.reply_failed', { message: err.message, userId: auth.userId });
-    return NextResponse.json({ success: false, message: 'The coach could not reply. Please try again.' }, { status: 500 });
-  }
-
-  if (!memoryEnabled) {
-    // Free tier: each message stands alone.
-    try { await clearCoachMemory(auth.userId); } catch { /* best-effort */ }
+    return NextResponse.json({
+      success: false,
+      message: 'The coach isn’t available right now, so this message wasn’t counted. Please try again in a few minutes.',
+    }, { status: 503 });
   }
 
   return NextResponse.json({ success: true, reply, memoryEnabled });
