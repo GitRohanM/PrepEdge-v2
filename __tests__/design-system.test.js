@@ -4,7 +4,6 @@ import { SkillBreakdown } from '@/components/ui/skill-breakdown';
 import CandidatesPage from '@/app/company/candidates/page';
 import HistoryPage from '@/app/dashboard/history/page';
 import JobBoardPage from '@/app/dashboard/jobs/page';
-import BookSessionPage from '@/app/dashboard/book/page';
 
 const response = data => ({ json: async () => data });
 
@@ -45,31 +44,29 @@ test('a failed applicant request offers retry before showing an empty result', a
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
-test('a completed history entry without dimensions does not invent a zero score', async () => {
-  const session = { _id: '1', role: 'Data analyst', createdAt: '2026-06-01', difficulty: 'Easy' };
-  fetch.mockResolvedValueOnce(response({ success: true, sessions: [session], total: 1 }));
+test('history shows each interview with its feedback and never invents a score', async () => {
+  const sessions = [{ _id: '1', role: 'Data analyst', createdAt: '2026-06-01', difficulty: 'Easy', summary: { avgScore: 0, answeredQuestions: 0 } }];
+  fetch.mockImplementation(async url => response(url.startsWith('/api/report')
+    ? { success: true, session: { answers: [{ questionText: 'What is SQL?', userAnswer: 'A language.', evaluation: { score: 70, feedback: 'Good start.' } }] } }
+    : { success: true, sessions, total: 11 }));
   render(<HistoryPage />);
-  const entry = await screen.findByRole('button', { name: session.role });
+  const entry = await screen.findByRole('button', { name: /Data analyst/ });
+  expect(entry).toHaveTextContent('Not scored');
   fireEvent.click(entry);
   expect(entry).toHaveAttribute('aria-expanded', 'true');
-  expect(screen.getByText('No detailed feedback for this session')).toBeInTheDocument();
-  expect(screen.queryByText('/100')).not.toBeInTheDocument();
+  expect(await screen.findByText('Good start.')).toBeVisible();
+  expect(screen.queryByRole('list', { name: /Average score/ })).not.toBeInTheDocument();
 });
 
-test('a schedule retry preserves the selected service', async () => {
-  const service = { _id: 's', type: 'Technical review', duration: 30, price: 300 };
-  const interviewer = { _id: 'i', name: 'Demo coach', services: [service] };
-  fetch.mockResolvedValueOnce(response({ success: true, user: {} }))
-    .mockResolvedValueOnce(response({ success: true, interviewers: [interviewer] }))
-    .mockResolvedValueOnce(response({ success: false }))
-    .mockResolvedValueOnce(response({ success: true, slots: [] }));
-  render(<BookSessionPage />);
-  fireEvent.click(await screen.findByRole('button', { name: /Book a session with Demo coach/ }));
-  const option = await screen.findByRole('button', { name: /Technical review/ });
-  fireEvent.click(option);
-  fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
-  expect(await screen.findByText('No available slots')).toBeInTheDocument();
-  expect(option).toHaveAttribute('aria-pressed', 'true');
+test('history searches every page on the server, starting from the first', async () => {
+  const urls = [];
+  fetch.mockImplementation(async url => { urls.push(url); return response({ success: true, sessions: [{ _id: '1', role: 'Data analyst' }], total: 25 }); });
+  render(<HistoryPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Older' }));
+  await screen.findByText('Page 2 of 3');
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'C++' } });
+  expect(await screen.findByText('Page 1 of 3')).toBeVisible();
+  expect(urls.at(-1)).toBe('/api/interviews/sessions?status=completed&page=1&limit=10&search=C%2B%2B');
 });
 
 test('job cards use only posted information and distinguish listing expiry from an employer deadline', async () => {

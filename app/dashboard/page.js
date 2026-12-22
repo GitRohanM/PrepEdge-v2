@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, FileSearch, Lightbulb, MessagesSquare, Mic, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, FileSearch, Lightbulb, MessagesSquare } from 'lucide-react';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { ErrorCard } from '@/components/ui/error-card';
 import { Card } from '@/components/ui/PrepCard';
@@ -16,9 +16,9 @@ import { focusSkill } from '@/lib/student-progress';
 import './overview.css';
 
 const shortcuts = [
-  ['/dashboard/resume', FileSearch, 'Analyze a resume', 'var(--sun)'],
-  ['/dashboard/coach', MessagesSquare, 'Ask your AI coach', 'var(--mint)'],
-  ['/dashboard/study-plan', Lightbulb, 'View study plan', 'var(--lilac)'],
+  ['/dashboard/resume', FileSearch, 'Analyze a resume'],
+  ['/dashboard/coach', MessagesSquare, 'Ask your AI coach'],
+  ['/dashboard/study-plan', Lightbulb, 'View study plan'],
 ];
 
 export default function DashboardPage() {
@@ -47,18 +47,12 @@ export default function DashboardPage() {
 
   return (
     <div className="overview student-overview">
-      <div className="practice-pair">
+      <div className="overview-hero">
         <section className="welcome-panel">
-          <div>
-            <span className="kicker">Your practice space</span>
-            <h1>Welcome{!!stats?.totalSessions && ' back'}{firstName && <>, <em>{firstName}</em></>}!</h1>
-            <p>{focus && role ? 'Target role · ' + role : 'Choose a role and set up a mock interview.'}</p>
-            <Link className={focus ? 'outline-button' : 'ink-button small'} href="/dashboard/interview">
-              {focus ? <><SlidersHorizontal size={16} /> Customise interview</> : <><Mic size={17} /> Start mock interview</>}
-              <ArrowRight size={16} />
-            </Link>
-          </div>
-          <Image src="/landing/interview-coach.webp" alt="" width={260} height={208} unoptimized />
+          <Image src="/landing/room/seat.webp" alt="" width={1920} height={1080} unoptimized loading="eager" />
+          <h1>Welcome{!!stats?.totalSessions && ' back'}{firstName && ', ' + firstName}.</h1>
+          <p>{role ? 'Practicing for ' + role + ' roles.' : 'Choose a role and practice your first interview.'}</p>
+          <Link className="ink-button light-button" href="/dashboard/interview">Take a seat</Link>
         </section>
         {progress ? <FocusNext skill={focus} role={role} /> : !failed && <SkeletonCard label="Loading practice suggestion" />}
       </div>
@@ -85,8 +79,8 @@ export default function DashboardPage() {
         </>
       )}
       <nav className="overview-actions" aria-label="Practice tools">
-        {shortcuts.map(([href, Icon, label, color]) => (
-          <Link key={href} href={href}><span style={{ background: color }}><Icon size={18}/></span>{label}<ArrowRight size={17}/></Link>
+        {shortcuts.map(([href, Icon, label]) => (
+          <Link key={href} href={href}><Icon size={20} aria-hidden="true" />{label}<ArrowRight size={17}/></Link>
         ))}
       </nav>
     </div>

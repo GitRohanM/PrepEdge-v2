@@ -2,7 +2,9 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Session } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
+import { searchFilter } from '@/lib/admin/server';
 import { logError } from '@/lib/logger';
+import { retakeType } from '@/lib/student-progress';
 
 // GET — fetch a user's in-progress OR recent completed sessions
 export async function GET(request) {
@@ -18,7 +20,7 @@ export async function GET(request) {
     const limit  = Math.min(50, Math.max(1, parseInt(url.searchParams.get('limit')) || 10));
     const skip   = (page - 1) * limit;
 
-    const filter = { user: auth.userId };
+    const filter = { user: auth.userId, ...searchFilter(url.searchParams, ['role', 'difficulty']) };
     if (status === 'in_progress') {
       filter.status = 'in_progress';
     } else if (status === 'all') {
@@ -32,7 +34,7 @@ export async function GET(request) {
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
-      .select('_id role difficulty status summary createdAt completedAt answers')
+      .select('_id role difficulty questionType status summary createdAt completedAt answers')
       .lean();
 
     const total = await Session.countDocuments(filter);
@@ -43,6 +45,7 @@ export async function GET(request) {
       _id:           s._id,
       role:          s.role,
       difficulty:    s.difficulty,
+      questionType:  retakeType(s),
       status:        s.status,
       summary:       s.summary,
       createdAt:     s.createdAt,
@@ -57,6 +60,8 @@ export async function GET(request) {
             category:     a.category,
             difficulty:   a.difficulty,
             answered:     Boolean(a.userAnswer && a.userAnswer !== ''),
+            // Lets a resumed round show earlier answers beside the right question
+            ...(a.userAnswer && { answer: a.userAnswer, evaluation: a.evaluation }),
           }))
         : undefined,
     }));

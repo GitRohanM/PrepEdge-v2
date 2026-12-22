@@ -402,7 +402,7 @@ function statusBadge(status, isDark) {
       case 'active':   return { background: 'rgba(16, 185, 129, 0.15)', color: '#10b981' };
       case 'pending':  return { background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b' };
       case 'failed':   return { background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444' };
-      case 'refunded': return { background: 'rgba(99, 102, 241, 0.15)', color: '#818cf8' };
+      case 'refunded': return { background: 'rgba(11,76,196, 0.15)', color: '#818cf8' };
       case 'expired':  return { background: 'rgba(148, 163, 184, 0.15)', color: 'var(--copy)' };
       case 'cancelled':return { background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444' };
       default:         return { background: 'rgba(148, 163, 184, 0.15)', color: 'var(--copy)' };

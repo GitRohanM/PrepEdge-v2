@@ -1,5 +1,3 @@
-import '@fontsource-variable/dm-sans';
-import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/archivo/wdth.css';
 import './globals.css';
 import './design.css';
@@ -41,7 +39,7 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: '#743ee4',
+  themeColor: '#0a3fb0',
   width: 'device-width',
   initialScale: 1,
 };

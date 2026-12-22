@@ -23,31 +23,17 @@ export async function GET(request) {
       User.findById(auth.userId).lean(),
     ]);
 
-    // Score trend — last 10 sessions, oldest first
-    const scoreTrend = sessions.slice(0, 10).reverse().map((s, i) => ({
-      session: i + 1,
-      score:   s.summary?.avgScore || 0,
-      role:    s.role,
-      date:    s.completedAt,
-      grade:   s.summary?.grade,
-    }));
+    // An all-skipped round has no score. Counting it as zero would drag every average down.
+    const scored = sessions.map(s => ({ role: s.role || 'Unknown', score: sessionScore(s), date: s.completedAt, passed: s.summary?.passed }))
+      .filter(s => s.score !== null);
 
-    // Performance grouped by role
-    const roleMap = {};
-    sessions.forEach(s => {
-      const r = s.role || 'Unknown';
-      if (!roleMap[r]) roleMap[r] = { scores: [], count: 0 };
-      roleMap[r].scores.push(s.summary?.avgScore || 0);
-      roleMap[r].count++;
-    });
-    const rolePerformance = Object.entries(roleMap)
-      .map(([role, d]) => ({
-        role,
-        attempts:  d.count,
-        avgScore:  Math.round(d.scores.reduce((a, b) => a + b, 0) / d.scores.length),
-        bestScore: Math.max(...d.scores),
-      }))
-      .sort((a, b) => b.avgScore - a.avgScore);
+    // Score trend — up to 100 scored rounds, oldest first
+    const scoreTrend = scored.slice(0, 100).reverse().map(({ role, score, date }) => ({ role, score, date }));
+
+    const rolePerformance = [...new Set(scored.map(s => s.role))].map(role => {
+      const scores = scored.filter(s => s.role === role).map(s => s.score);
+      return { role, attempts: scores.length, avgScore: Math.round(scores.reduce((a, b) => a + b, 0) / scores.length), bestScore: Math.max(...scores) };
+    }).sort((a, b) => b.avgScore - a.avgScore);
 
     // Dimension averages across all answered questions
     const answered = sessions.flatMap(s => s.answers?.filter(a => !a.skipped) || []);
@@ -56,26 +42,6 @@ export async function GET(request) {
         ? Math.round(answered.reduce((a, b) => a + (b.evaluation?.[key] || 0), 0) / answered.length)
         : 0;
 
-    // Weekly progress (last 8 weeks)
-    const weekMap = {};
-    sessions.forEach(s => {
-      const d = new Date(s.completedAt);
-      if (!s.completedAt || !Number.isFinite(d.getTime())) return;
-      d.setHours(0, 0, 0, 0);
-      d.setDate(d.getDate() - d.getDay());
-      const key = d.toISOString().slice(0, 10);
-      if (!weekMap[key]) weekMap[key] = { attempts: 0, totalScore: 0 };
-      weekMap[key].attempts++;
-      weekMap[key].totalScore += s.summary?.avgScore || 0;
-    });
-    const progressTracking = Object.entries(weekMap)
-      .slice(-8)
-      .map(([week, d]) => ({
-        week,
-        attempts: d.attempts,
-        avgScore: Math.round(d.totalScore / d.attempts),
-      }));
-
     return NextResponse.json({
       success: true,
       stats: {
@@ -83,9 +49,7 @@ export async function GET(request) {
         totalQuestions:  user?.stats?.totalQuestions || 0,
         avgScore:        user?.stats?.avgScore || 0,
         bestScore:       user?.stats?.bestScore || 0,
-        passRate:        sessions.length
-          ? Math.round(sessions.filter(s => s.summary?.passed).length / sessions.length * 100)
-          : 0,
+        passRate:        scored.length ? Math.round(scored.filter(s => s.passed).length / scored.length * 100) : null,
         totalResumes:    resumes.length,
       },
       studentProgress: studentProgress(sessions),
@@ -99,7 +63,6 @@ export async function GET(request) {
         clarity:                dimAvg('clarity'),
         depth:                  dimAvg('depth'),
       },
-      progressTracking,
       recentSessions: sessions.slice(0, 5).map(s => ({
         _id:            s._id,
         role:           s.role,

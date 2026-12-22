@@ -1,0 +1,130 @@
+/* The practice round. It fills the screen and uses the shared look in app/room.css. */
+.practice-link { min-height: 44px; font-weight: 600; font-size: 16px; color: var(--grape); text-decoration: underline; text-underline-offset: 4px; }
+.practice-link:hover { text-decoration-thickness: 2px; }
+
+/* Setup */
+.practice-setup { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); overflow: visible; }
+.practice-setup > div { display: flex; flex-direction: column; padding: 24px 40px 48px; }
+.practice-setup header { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.practice-setup header a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; }
+.practice-setup header a:hover { text-decoration: underline; text-underline-offset: 5px; }
+.practice-setup main { width: min(100%, 540px); margin: auto; padding-top: 24px; }
+.practice-setup h1 { font-size: clamp(36px, 3.8vw, 56px); line-height: 1.02; text-wrap: balance; }
+.practice-setup .form-error { margin-top: 20px; }
+.practice-wait { margin-top: 24px; font-size: 19px; color: var(--copy); }
+.practice-setup aside { position: sticky; top: 0; height: 100dvh; background: var(--room); }
+.practice-setup aside img { width: 100%; height: 100%; object-fit: cover; object-position: 54% 50%; }
+.practice-open { margin-top: 28px; padding: 22px 24px; border-radius: 6px; background: var(--lavender); }
+.room-theme .practice-open h2 { font-size: 22px; }
+.practice-open p { margin: 6px 0 14px; }
+.practice-open div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
+.practice-setup form { display: grid; gap: 24px; margin-top: 30px; }
+.practice-role, .practice-count span, .practice-choice legend { font-weight: 600; font-size: 16px; }
+.practice-role select { display: block; width: 100%; min-height: 52px; margin-top: 8px; padding: 10px 14px; border: 1.5px solid color-mix(in srgb, var(--ink) 44%, transparent); border-radius: 6px; background-color: var(--panel); color: var(--ink); font-size: 17px; font-weight: 450; }
+.practice-choice { min-width: 0; }
+.practice-choice > div { display: flex; margin-top: 8px; border: 1.5px solid color-mix(in srgb, var(--ink) 44%, transparent); border-radius: 6px; overflow: hidden; }
+.practice-choice label { flex: 1 1 0; min-width: 0; cursor: pointer; position: relative; }
+.practice-choice label + label { border-left: 1px solid var(--rule); }
+.practice-choice input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.practice-choice label span { display: grid; place-items: center; min-height: 48px; padding: 6px; font-size: 16px; }
+.practice-choice label:hover span { background: var(--lavender); }
+.practice-choice input:checked + span { background: var(--grape); color: var(--paper); font-weight: 700; }
+.practice-choice input:focus-visible + span { outline: 3px solid var(--focus-color); outline-offset: -6px; }
+.practice-choice input:checked:focus-visible + span { outline-color: var(--paper); }
+.practice-count span { display: flex; justify-content: space-between; }
+.practice-count input { width: 100%; height: 44px; accent-color: var(--grape); }
+.practice-setup form > .ink-button { width: 100%; font-size: 18px; }
+.practice-setup form > p { margin-top: -10px; color: var(--copy); text-align: center; font-size: 16px; }
+
+/* A question, seen from the chair */
+.practice-room { isolation: isolate; min-height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+.room-theme.practice-room { background: var(--room); color: #fff; }
+.practice-room picture, .practice-room picture img { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
+.practice-room header { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 28px; padding: 14px 32px; font-weight: 600; --focus-color: var(--voice); }
+.practice-room header span { font-variant-numeric: tabular-nums; }
+.practice-role-name { margin-right: auto; }
+.practice-room header a, .practice-results header a { display: inline-flex; align-items: center; min-height: 44px; }
+.practice-room header a:hover, .practice-results header a:hover { text-decoration: underline; text-underline-offset: 5px; }
+.practice-room main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(330px, 32%); grid-template-rows: 1fr auto; gap: 24px 5%; padding: 24px 32px 32px; }
+.practice-question p { font-weight: 600; margin-bottom: 10px; }
+.practice-question h1 { max-width: 17em; font-size: clamp(30px, min(3.7vw, 6.4svh), 56px); line-height: 1.04; text-wrap: balance; }
+.practice-question h1.is-long { font-size: clamp(24px, min(2.6vw, 4.6svh), 38px); line-height: 1.14; }
+.practice-room :is(h1, h2):focus-visible, .practice-results h1:focus-visible { outline: none; }
+.practice-voice { display: flex; align-items: center; gap: 20px; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; --focus-color: #fff; }
+.practice-voice button { flex: none; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: var(--voice); color: #07183f; }
+.practice-voice button:not(:disabled):hover { background: #ffd152; }
+.voice-meter { display: flex; align-items: center; gap: 4px; height: 44px; margin-top: 4px; }
+.voice-meter i { flex: none; width: 4px; height: 100%; border-radius: 2px; background: var(--voice); transform: scaleY(.08); }
+.practice-sheet { grid-column: 2; grid-row: 1 / -1; display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 22px 24px 14px; border-radius: 6px; background: var(--panel); color: var(--ink); box-shadow: 0 24px 50px #03124259; }
+.practice-sheet-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 700; }
+.practice-sheet textarea { flex: 1; min-height: 150px; width: 100%; resize: none; border-bottom: 2px solid var(--rule); background: transparent; color: var(--ink); font-size: 19px; line-height: 1.5; }
+.practice-sheet textarea:focus { outline: none; border-color: var(--grape); }
+.practice-sheet textarea::placeholder { color: var(--copy); opacity: 1; }
+.practice-sheet .form-error button { font-weight: 700; text-decoration: underline; }
+.practice-hint { padding: 12px 14px; border-radius: 6px; background: var(--lavender); font-size: 16px; line-height: 1.45; }
+.practice-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.practice-actions .ink-button { flex: 1 1 120px; min-height: 52px; }
+.practice-more { display: flex; justify-content: space-between; gap: 12px; }
+.practice-more .practice-link { color: var(--copy); }
+.practice-feedback { flex: 1; min-height: 0; overflow-y: auto; font-size: 17px; }
+.room-theme .practice-feedback h2 { font-size: 24px; }
+.practice-feedback h3 { margin: 18px 0 4px; font-family: inherit; font-size: 17px; font-weight: 700; letter-spacing: 0; }
+.practice-feedback li { padding-block: 7px; border-top: 1px solid var(--rule); }
+.practice-score { display: flex; align-items: center; gap: 14px; margin: 8px 0 12px; font-weight: 600; line-height: 1.35; }
+.practice-score b { padding: 4px 12px; border-radius: 6px; background: var(--voice); color: #07183f; font-stretch: 112%; font-weight: 800; font-size: 56px; line-height: 1.1; letter-spacing: -.04em; }
+.practice-score small { display: block; font-size: 15px; font-weight: 450; color: var(--copy); }
+.practice-feedback details { margin-top: 18px; border-top: 1px solid var(--rule); }
+.practice-feedback summary { padding: 12px 0; font-weight: 700; cursor: pointer; }
+
+/* Results */
+.practice-results { min-height: 100dvh; }
+.practice-results > header { display: flex; align-items: center; justify-content: space-between; padding: 14px 40px; background: var(--room); color: #fff; font-weight: 600; --focus-color: var(--voice); }
+.practice-outcome { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 48px 6%; padding: 56px 40px 72px; background: var(--room); color: #fff; --focus-color: var(--voice); }
+.practice-outcome h1 { font-size: clamp(40px, 5.2vw, 80px); line-height: 1; text-wrap: balance; }
+.practice-outcome p { max-width: 40ch; margin-top: 20px; font-size: 19px; line-height: 1.45; }
+.practice-outcome .practice-estimate { font-size: 16px; }
+.practice-outcome > div > div { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.room-theme .practice-plain { background: transparent; box-shadow: inset 0 0 0 2px #fff; }
+.room-theme .practice-plain:not(:disabled):hover { background: #ffffff26; box-shadow: inset 0 0 0 2px #fff; }
+.practice-review { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 48px 6%; padding-block: 64px 88px; }
+.room-theme .practice-review h2 { font-size: clamp(26px, 2.6vw, 36px); margin-bottom: 18px; }
+.practice-review details { border-top: 1px solid var(--rule); }
+.practice-review summary { display: flex; align-items: center; gap: 18px; padding: 18px 0; cursor: pointer; font-size: 18px; font-weight: 600; line-height: 1.35; list-style: none; }
+.practice-review summary::-webkit-details-marker { display: none; }
+.practice-review summary span { flex: 1; min-width: 0; }
+.practice-review summary b { font-variant-numeric: tabular-nums; }
+.practice-review summary svg { flex: none; color: var(--grape); }
+.practice-review details[open] summary svg { transform: rotate(45deg); }
+.practice-review details > div { display: grid; gap: 12px; max-width: 70ch; padding-bottom: 26px; overflow-wrap: anywhere; }
+.practice-review blockquote { padding: 14px 16px; border-radius: 6px; background: var(--lavender); }
+.practice-review aside h3 { margin: 22px 0 6px; font-family: inherit; font-size: 17px; font-weight: 700; letter-spacing: 0; }
+.practice-review aside li { padding-block: 8px; border-top: 1px solid var(--rule); }
+
+@media (max-width: 900px) {
+  .practice-setup { grid-template-columns: minmax(0, 1fr); }
+  .practice-setup aside { display: none; }
+  .practice-setup > div { padding: 0 20px 40px; }
+  .practice-setup header { margin-inline: -20px; padding: 8px 20px; background: var(--room); color: #fff; --ink: #fff; --lavender: #ffffff26; --focus-color: var(--voice); }
+  .practice-setup main { margin-block: 0; padding-top: 32px; }
+  .practice-choice label span { font-size: 15px; }
+  .practice-outcome, .practice-review { grid-template-columns: minmax(0, 1fr); }
+  .practice-outcome { padding: 32px 20px 48px; }
+  .practice-results > header { padding-inline: 20px; }
+}
+@media (max-width: 700px), (max-width: 960px) and (orientation: portrait) {
+  .practice-room header { padding: 8px 20px; gap: 0 14px; font-size: 15px; }
+  .practice-role-name, .practice-room header [role=timer] span { display: none; }
+  .practice-room header b { margin-right: auto; }
+  .practice-room main { display: flex; flex-direction: column; gap: 16px; padding: 12px 0 0; }
+  .practice-question { padding-inline: 20px; }
+  .practice-question p { margin-bottom: 6px; font-size: 15px; }
+  .practice-question h1 { font-size: clamp(26px, 7.4vw, 44px); }
+  .practice-question h1.is-long { font-size: clamp(20px, 5.4vw, 32px); }
+  .practice-voice { gap: 14px; margin-top: auto; padding-inline: 20px; font-size: 17px; }
+  .practice-voice button { width: 68px; height: 68px; }
+  .practice-voice > div { min-width: 0; overflow: hidden; }
+  .practice-sheet { margin-top: 0; min-height: 43dvh; padding: 16px 20px 10px; border-radius: 6px 6px 0 0; box-shadow: none; }
+  .practice-question + .practice-sheet { margin-top: auto; }
+  .practice-sheet textarea { min-height: 104px; font-size: 17px; }
+  .practice-feedback { overflow: visible; }
+}

@@ -25,6 +25,9 @@ const NAV = [
   { path: '/dashboard/billing',    icon: CreditCard, label: 'Billing & Plan', group: 'Account' },
 ];
 
+// The interview room fills the screen. It has its own way back.
+const FULL_SCREEN = ['/dashboard/interview'];
+
 export default function DashboardLayout({ children }) {
   const request = useRef(null);
   return (
@@ -32,6 +35,7 @@ export default function DashboardLayout({ children }) {
       navItems={NAV}
       roleName="Student"
       basePath="/dashboard"
+      fullScreenPaths={FULL_SCREEN}
       accountTypeCheck={user => user.accountType === 'student' && !user.isAdmin}
     >
       <InterviewRequest.Provider value={request}>{children}</InterviewRequest.Provider>

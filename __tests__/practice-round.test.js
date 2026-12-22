@@ -1,0 +1,188 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import InterviewPage from '@/app/dashboard/interview/page';
+import { DRAFT_KEY, initialRound, roundReducer, skillAverages } from '@/components/practice/round';
+
+const evaluation = { score: 72, feedback: 'Clear answer.', strengths: ['Good example'], improvements: ['Name a trade-off'], conceptUnderstanding: 80, communicationClarity: 60, problemSolvingApproach: 70, realWorldApplication: 90, modelUsed: 'groq/test' };
+const questions = [{ text: 'What is a closure?', category: 'Technical', difficulty: 'Easy' }, { text: 'What is hoisting?', category: 'Technical', difficulty: 'Easy' }];
+const summary = { avgScore: 72, answeredQuestions: 1, totalQuestions: 2, grade: 'B', passed: true };
+const json = (data, status = 200) => ({ status, json: async () => data });
+
+function server(replies = {}) {
+  const calls = [];
+  fetch.mockReset();
+  fetch.mockImplementation(async (url, options = {}) => {
+    calls.push([url, options.body && typeof options.body === 'string' ? JSON.parse(options.body) : options.body]);
+    const name = url.split('?')[0].split('/').pop();
+    const reply = replies[name];
+    if (reply) return json(typeof reply === 'function' ? reply(calls) : reply);
+    return json({ sessions: { success: true, sessions: [] }, start: { success: true, sessionId: 's1', questions }, answer: { success: true, evaluation }, complete: { success: true, summary } }[name]);
+  });
+  return name => calls.filter(([url]) => url.includes('/' + name));
+}
+
+async function takeSeat() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Take a seat' }));
+  await screen.findByRole('heading', { name: questions[0].text });
+}
+const type = text => fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: text } });
+const press = name => fireEvent.click(screen.getByRole('button', { name }));
+
+beforeEach(() => localStorage.clear());
+
+test('a round goes from setup to feedback, the next question and results', async () => {
+  const calls = server();
+  render(<InterviewPage />);
+  await takeSeat();
+  type('A function that remembers its scope.');
+  press('Submit');
+  expect(await screen.findByText('Clear answer.')).toBeVisible();
+  expect(screen.getByText('Scored by AI')).toBeVisible();
+  press('Next question');
+  expect(screen.getByRole('heading', { name: questions[1].text })).toHaveFocus();
+  expect(screen.getByLabelText('Your answer')).toHaveValue('');
+  press('Skip question');
+  fireEvent.click(await screen.findByRole('button', { name: 'See your results' }));
+  expect(await screen.findByRole('heading', { name: 'You scored 72 out of 100.' })).toBeVisible();
+  expect(calls('answer').map(([, body]) => [body.questionIndex, body.answer])).toEqual([[0, 'A function that remembers its scope.'], [1, '(Skipped)']]);
+  expect(calls('complete')).toHaveLength(1);
+});
+
+test('fast double clicks start one round and submit one answer', async () => {
+  const calls = server();
+  render(<InterviewPage />);
+  const seat = await screen.findByRole('button', { name: 'Take a seat' });
+  act(() => { seat.click(); seat.click(); });
+  await screen.findByRole('heading', { name: questions[0].text });
+  type('An answer.');
+  const submit = screen.getByRole('button', { name: 'Submit' });
+  act(() => { submit.click(); submit.click(); });
+  await screen.findByText('Clear answer.');
+  expect(calls('start')).toHaveLength(1);
+  expect(calls('answer')).toHaveLength(1);
+});
+
+test('a typed answer survives a refresh and a failed submit', async () => {
+  const open = { _id: 's1', role: 'Backend Engineer', difficulty: 'Easy', answeredCount: 0, totalQuestions: 2, questions: questions.map(({ text, ...rest }) => ({ questionText: text, ...rest, answered: false })) };
+  server({ answer: { success: false, message: 'AI is busy.' } });
+  const first = render(<InterviewPage />);
+  await takeSeat();
+  type('Half an answer');
+  press('Submit');
+  expect(await screen.findByRole('alert')).toHaveTextContent('AI is busy. Your answer is still here.');
+  expect(screen.getByLabelText('Your answer')).toHaveValue('Half an answer');
+  first.unmount();
+
+  server({ sessions: { success: true, sessions: [open] } });
+  render(<InterviewPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Resume interview' }));
+  expect(screen.getByLabelText('Your answer')).toHaveValue('Half an answer');
+  press('Submit');
+  await screen.findByText('Clear answer.');
+  expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+});
+
+test('a resumed round keeps earlier feedback with its own question', () => {
+  const open = { _id: 's1', questions: [
+    { questionText: 'One', answer: 'First', evaluation: { score: 40 } }, { questionText: 'Two' }, { questionText: 'Three', answer: 'Third', evaluation: { score: 90 } },
+  ] };
+  const resumed = roundReducer({ ...initialRound, phase: 'setup', open }, { type: 'resume' });
+  expect(resumed).toMatchObject({ phase: 'question', index: 1 });
+  const done = roundReducer({ ...resumed, phase: 'submitting' }, { type: 'evaluated', index: 1, answer: 'Second', evaluation: { score: 60 } });
+  expect(done.questions.map(question => question.evaluation.score)).toEqual([40, 60, 90]);
+});
+
+test('a round with every question answered resumes at its feedback, and a failed finish can be retried', async () => {
+  const open = { _id: 's1', role: 'Backend Engineer', answeredCount: 1, totalQuestions: 1, questions: [{ questionText: 'Only one', answer: 'Done', evaluation }] };
+  let tries = 0;
+  server({ sessions: { success: true, sessions: [open] }, complete: () => ++tries === 1 ? { success: false, message: 'No connection.' } : { success: true, summary } });
+  render(<InterviewPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Resume interview' }));
+  press('See your results');
+  expect(await screen.findByRole('alert')).toHaveTextContent('No connection. Your answers are saved.');
+  press('See your results');
+  expect(await screen.findByRole('heading', { name: /You scored 72/ })).toBeVisible();
+});
+
+test('scores made without AI are labelled as estimates', async () => {
+  server({ answer: { success: true, evaluation: { ...evaluation, modelUsed: 'rule-based-fallback' } } });
+  render(<InterviewPage />);
+  await takeSeat();
+  type('An answer.');
+  press('Submit');
+  expect(await screen.findByText(/Basic estimate/)).toBeVisible();
+  expect(screen.queryByText('Scored by AI')).not.toBeInTheDocument();
+});
+
+test('skipped questions do not pull down the skill averages', () => {
+  const skipped = { answer: '(Skipped)', evaluation: { modelUsed: 'skipped', communicationClarity: 0 } };
+  expect(skillAverages([{ answer: 'Yes', evaluation }, skipped, {}])[0]).toMatchObject({ name: 'Communication', score: 60 });
+  expect(skillAverages([skipped])).toEqual([]);
+});
+
+describe('voice answers', () => {
+  let track;
+  beforeEach(() => {
+    track = { stop: jest.fn() };
+    navigator.mediaDevices = { getUserMedia: jest.fn(async () => ({ getTracks: () => [track] })) };
+    global.MediaRecorder = class {
+      static isTypeSupported(type) { return type === 'audio/mp4'; }
+      constructor(stream, options) { this.mimeType = options.mimeType; this.state = 'inactive'; }
+      start() { this.state = 'recording'; }
+      stop() { this.state = 'inactive'; this.ondataavailable({ data: new Blob(['sound']) }); this.onstop(); }
+    };
+  });
+  afterEach(() => { delete navigator.mediaDevices; delete global.MediaRecorder; });
+
+  async function record() {
+    await takeSeat();
+    press('Use my voice');
+    press('Start recording');
+    await screen.findByRole('button', { name: 'Stop recording' });
+  }
+
+  test('Safari audio is transcribed into the answer, and submitting waits for it', async () => {
+    const calls = server({ transcribe: { success: true, text: 'spoken words' } });
+    render(<InterviewPage />);
+    await takeSeat();
+    type('Typed first.');
+    press('Use my voice');
+    press('Start recording');
+    const stop = await screen.findByRole('button', { name: 'Stop recording' });
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    fireEvent.click(stop);
+    await waitFor(() => expect(screen.getByLabelText('Your answer')).toHaveValue('Typed first. spoken words'));
+    expect(calls('transcribe')[0][1].get('audio').name).toBe('recording.mp4');
+    expect(track.stop).toHaveBeenCalled();
+  });
+
+  test('a failed transcription keeps the recording for another try', async () => {
+    let tries = 0;
+    server({ transcribe: () => ++tries === 1 ? { success: false, message: 'Try later.' } : { success: true, text: 'second time' } });
+    render(<InterviewPage />);
+    await record();
+    press('Stop recording');
+    fireEvent.click(await screen.findByRole('button', { name: 'Try that recording again' }));
+    await waitFor(() => expect(screen.getByLabelText('Your answer')).toHaveValue('second time'));
+  });
+
+  test('leaving turns the microphone off without sending anything', async () => {
+    const calls = server();
+    const page = render(<InterviewPage />);
+    await record();
+    page.unmount();
+    expect(track.stop).toHaveBeenCalled();
+    expect(calls('transcribe')).toHaveLength(0);
+  });
+
+  test('a blocked microphone explains how to continue', async () => {
+    server();
+    navigator.mediaDevices.getUserMedia.mockRejectedValue(Object.assign(new Error(), { name: 'NotAllowedError' }));
+    render(<InterviewPage />);
+    await takeSeat();
+    press('Use my voice');
+    press('Start recording');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/microphone is blocked/);
+    type('Typed instead');
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
+  });
+});

@@ -203,7 +203,7 @@ export default function CommunityPage() {
             exit={{ height: 0, opacity: 0 }}
             className="overflow-hidden"
           >
-            <Card className="border-l-4" style={{ borderLeftColor: '#a855f7' }}>
+            <Card className="border-l-4" style={{ borderLeftColor: '#0b4cc4' }}>
               <div className="space-y-4">
                 <h3 className="font-extrabold text-slate-900 dark:text-white text-base">Create a Post</h3>
                 <div className="space-y-3">

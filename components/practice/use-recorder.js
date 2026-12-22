@@ -1,0 +1,136 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+const MAX_SECONDS = 300;
+// Safari records MP4. Chrome, Edge and Firefox record WebM.
+const FORMATS = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+
+/**
+ * Records one spoken answer and turns it into text.
+ * status: idle → asking → recording → transcribing → idle
+ */
+export function useRecorder({ onText }) {
+  const [status, setStatus] = useState('idle');
+  const [seconds, setSeconds] = useState(0);
+  const [error, setError] = useState('');
+  const [failedAudio, setFailedAudio] = useState(null);
+  const active = useRef(null); // { stream, recorder, context, analyser }
+  const alive = useRef(true);
+  const upload = useRef(null);
+  const latest = useRef(onText);
+  useEffect(() => { latest.current = onText; });
+
+  const release = useCallback(() => {
+    const { stream, context } = active.current || {};
+    stream?.getTracks().forEach(track => track.stop());
+    context?.close().catch(() => {});
+    active.current = null;
+  }, []);
+
+  const transcribe = useCallback(async audio => {
+    setStatus('transcribing');
+    setError('');
+    upload.current = new AbortController();
+    try {
+      const form = new FormData();
+      form.append('audio', audio, audio.type.startsWith('audio/mp4') ? 'recording.mp4' : 'recording.webm');
+      const response = await fetch('/api/interviews/transcribe', { method: 'POST', credentials: 'include', body: form, signal: upload.current.signal });
+      const data = await response.json();
+      if (!alive.current) return;
+      if (!data.success || !data.text) throw new Error(data.message);
+      setFailedAudio(null);
+      latest.current(data.text);
+    } catch (problem) {
+      if (!alive.current || problem.name === 'AbortError') return;
+      setFailedAudio(audio);
+      setError(problem.message || 'We couldn’t turn that into text. Try again, or type your answer.');
+    }
+    setStatus('idle');
+  }, []);
+
+  const stop = useCallback(() => {
+    if (active.current?.recorder.state === 'recording') active.current.recorder.stop();
+  }, []);
+
+  async function start() {
+    setError('');
+    setFailedAudio(null);
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setError('This browser can’t record sound. Type your answer instead.');
+      return;
+    }
+    setStatus('asking');
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (problem) {
+      if (!alive.current) return;
+      setStatus('idle');
+      setError(problem.name === 'NotFoundError' ? 'No microphone was found. Connect one, or type your answer.'
+        : 'The microphone is blocked. Allow it in your browser’s site settings, or type your answer.');
+      return;
+    }
+    // The student may have left while the browser was asking for permission.
+    if (!alive.current) return stream.getTracks().forEach(track => track.stop());
+
+    try {
+      const mimeType = FORMATS.find(format => MediaRecorder.isTypeSupported(format));
+      const recorder = new MediaRecorder(stream, { ...(mimeType && { mimeType }), audioBitsPerSecond: 32000 });
+      const chunks = [];
+      recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      recorder.onstop = () => {
+        release();
+        if (alive.current) transcribe(new Blob(chunks, { type: recorder.mimeType || mimeType || 'audio/webm' }));
+      };
+      active.current = { stream, recorder };
+      if (typeof AudioContext !== 'undefined') {
+        const context = new AudioContext();
+        const analyser = context.createAnalyser();
+        analyser.fftSize = 512;
+        context.createMediaStreamSource(stream).connect(analyser);
+        Object.assign(active.current, { context, analyser });
+      }
+      recorder.start(250);
+      setSeconds(0);
+      setStatus('recording');
+    } catch {
+      stream.getTracks().forEach(track => track.stop());
+      active.current = null;
+      setStatus('idle');
+      setError('Recording didn’t start. Try again, or type your answer.');
+    }
+  }
+
+  /** Loudness from 0 to 1, read by the voice meter while recording. */
+  const level = useCallback(() => {
+    const analyser = active.current?.analyser;
+    if (!analyser) return 0;
+    const samples = new Uint8Array(analyser.fftSize);
+    analyser.getByteTimeDomainData(samples);
+    const power = samples.reduce((sum, sample) => sum + ((sample - 128) / 128) ** 2, 0) / samples.length;
+    return Math.min(1, Math.sqrt(power) * 4);
+  }, []);
+
+  useEffect(() => {
+    if (status !== 'recording') return;
+    const clock = setInterval(() => setSeconds(now => now + 1), 1000);
+    return () => clearInterval(clock);
+  }, [status]);
+
+  useEffect(() => {
+    if (status === 'recording' && seconds >= MAX_SECONDS) stop();
+  }, [status, seconds, stop]);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      upload.current?.abort();
+      if (active.current?.recorder.state === 'recording') active.current.recorder.stop();
+      release();
+    };
+  }, [release]);
+
+  return { status, seconds, error, start, stop, level, retry: failedAudio && (() => transcribe(failedAudio)) };
+}
