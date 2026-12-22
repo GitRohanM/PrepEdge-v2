@@ -1,6 +1,6 @@
-import { sendEmail } from '@/lib/email';
+import { sendContactEmail } from '@/lib/email';
 import { NextResponse } from 'next/server';
-import { applyRouteRateLimit, getRequestMeta, escapeHtml } from '@/lib/api';
+import { applyRouteRateLimit, getRequestMeta } from '@/lib/api';
 import { logError, logInfo } from '@/lib/logger';
 import { contactSchema, parseWithSchema } from '@/lib/validation';
 
@@ -22,25 +22,12 @@ export async function POST(request) {
       );
     }
 
-    const { name, email, type, subject, message } = parsed.data;
-
-    // Escape all user content before placing it inside HTML — prevents XSS in admin inbox
-    const safeHtml = `
-      <p><strong>From:</strong> ${escapeHtml(name)} (${escapeHtml(email)})</p>
-      <p><strong>Type:</strong> ${escapeHtml(type)}</p>
-      <p><strong>Subject:</strong> ${escapeHtml(subject || '—')}</p>
-      <p><strong>Message:</strong></p>
-      <p style="white-space:pre-wrap;background:#f8fafc;padding:12px;border-radius:8px;border-left:3px solid #6c47ff">${escapeHtml(message)}</p>
-    `;
+    const { email, type } = parsed.data;
 
     try {
       const inbox = process.env.CONTACT_EMAIL || process.env.EMAIL_USER;
       if (!inbox) throw new Error('Contact inbox is not configured');
-      await sendEmail({
-        to: inbox,
-        subject: `[PrepEdge ${escapeHtml(type)}] ${escapeHtml(subject || 'New message')}`,
-        html:    safeHtml,
-      });
+      await sendContactEmail(inbox, parsed.data);
     } catch (emailErr) {
       logError('contact.email_failed', { ...getRequestMeta(request), email, message: emailErr.message });
       return NextResponse.json({ success: false, message: 'Unable to send message right now. Please try again later.' }, { status: 502 });

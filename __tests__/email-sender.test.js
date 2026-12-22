@@ -1,4 +1,4 @@
-import { mailConfigured, sendPasswordResetEmail, sendVerificationEmail } from '@/lib/email';
+import { mailConfigured, sendApplicationStatusEmail, sendContactEmail, sendNewBookingEmail, sendPasswordResetEmail, sendVerificationEmail } from '@/lib/email';
 import nodemailer from 'nodemailer';
 
 jest.mock('nodemailer', () => ({ createTransport: jest.fn() }));
@@ -57,20 +57,43 @@ test('Gmail sends as PrepEdge using only the dedicated authenticated address', a
     text: expect.stringContaining('24 hours'),
   }));
   expect(sendMail.mock.calls[0][0]).not.toHaveProperty('attachments');
-  expect(sendMail.mock.calls[0][0].html).toContain('/public/landing/interview-coach.webp');
   expect(JSON.stringify(sendMail.mock.calls)).not.toContain(process.env.CONTACT_EMAIL);
 });
-test('reset email references public artwork without attachments and keeps account details safe and readable', async () => {
+test('reset email needs no pictures or attachments and keeps account details safe and readable', async () => {
   fetch.mockResolvedValue({ ok: true });
   await sendPasswordResetEmail('<Student>', 'recipient@example.org', 'a+b&c');
   const { html, text, attachments } = JSON.parse(fetch.mock.calls[0][1].body);
   expect(html).toContain('Hi &lt;Student&gt;,');
   expect(attachments).toBeUndefined();
   expect(html).not.toContain('cid:');
-  expect(html).toContain('<img src="https://raw.githubusercontent.com/GitRohanM/PrepEdge-v2/');
-  expect(html).toContain('/public/landing/interview-coach.webp"');
+  expect(html).not.toContain('<img');
   for (const body of [html, text]) {
     expect(body).toContain('1 hour');
     expect(body).toContain('/reset-password?token=a%2Bb%26c');
   }
+});
+
+const sent = () => JSON.parse(fetch.mock.calls.at(-1)[1].body);
+
+test.each([['hired', /Congratulations/], ['rejected', /not to go further/], ['shortlisted', /shortlisted you/], ['unknown', /updated your application/]])(
+  'a job update explains "%s" in words, and a line break cannot reach the subject', async (status, words) => {
+    fetch.mockResolvedValue({ ok: true });
+    await sendApplicationStatusEmail('Asha', 'recipient@example.org', { jobTitle: 'Tester\r\nBcc: x@example.org', company: 'Orbit <b>', status });
+    const { subject, html, text } = sent();
+    expect(subject).toBe('Your application for Tester Bcc: x@example.org at Orbit <b>');
+    expect(html).toMatch(words);
+    expect(html).toContain('Orbit &lt;b&gt;');
+    expect(text).toContain('http://localhost:3000/dashboard/jobs');
+  });
+
+test('a contact message can be answered directly, and its content stays plain text', async () => {
+  fetch.mockResolvedValue({ ok: true });
+  await sendContactEmail('inbox@example.org', { name: 'Asha', email: 'asha@example.org', type: 'Bug', subject: 'A & B', message: 'First line\n<script>x</script>' });
+  const message = sent();
+  expect(message).toMatchObject({ to: ['inbox@example.org'], reply_to: 'asha@example.org', subject: '[PrepEdge Bug] A & B' });
+  expect(message.html).toContain('&lt;script&gt;');
+  expect(message.html).not.toContain('<script>');
+  expect(message.text).toContain('First line');
+  await sendNewBookingEmail('Meera', 'recipient@example.org', { student: 'Asha', service: 'Mock interview', slot: 'Fri' });
+  expect(sent()).not.toHaveProperty('reply_to');
 });
