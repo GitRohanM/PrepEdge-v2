@@ -1,118 +1,94 @@
-import { publicInterviewer } from '@/lib/interviewer-visibility';
 import { NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import { requireAuth } from '@/lib/middleware';
-import crypto from 'crypto';
-import { applyRouteRateLimit, safeJson } from '@/lib/api';
+import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
 import { parseWithSchema, razorpayOrderSchema } from '@/lib/validation';
+import { publicInterviewer } from '@/lib/interviewer-visibility';
 import { connectDB } from '@/lib/db';
-import { InterviewerService, TimeSlot, User } from '@/lib/models';
+import { Booking, InterviewerService, TimeSlot, User } from '@/lib/models';
+import { HOLD_MS, holdSlot, releaseHold } from '@/lib/booking-payments';
+import { createRazorpayOrder, mockPaymentsAllowed, razorpayKeys } from '@/lib/razorpay';
+import { startOfSession } from '@/lib/booking-time';
 import { logError } from '@/lib/logger';
 
-export async function POST(request) {
-  const rateLimitResponse = await applyRouteRateLimit(request, 'payments:order', {
-    limit: 20,
-    windowMs: 60 * 60 * 1000,
-    message: 'Payment order limit reached for this hour.',
-  });
-  if (rateLimitResponse) return rateLimitResponse;
+const unavailable = () => jsonError('Selected slot is no longer available', 409);
 
+/**
+ * Starts checkout for one session. Before any money moves, this holds the slot and
+ * saves a pending booking that fixes the student, service, slot and price.
+ */
+export async function POST(request) {
   const auth = await requireAuth(request, { accountType: 'student', requireActive: true, requireVerified: true });
   if (auth.error) return auth.error;
+  const limited = await applyRouteRateLimit(request, 'payments:order', {
+    subject: auth.userId, limit: 20, windowMs: 60 * 60 * 1000,
+    message: 'Payment order limit reached for this hour.',
+  });
+  if (limited) return limited;
 
-  const body = await safeJson(request);
-  if (!body) return NextResponse.json({ success: false, message: 'Invalid request body' }, { status: 400 });
-  const parsed = parseWithSchema(razorpayOrderSchema, body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { success: false, message: parsed.message, issues: parsed.issues },
-      { status: 400 }
-    );
-  }
-  const { serviceId, slotId, currency, notes } = parsed.data;
+  const parsed = parseWithSchema(razorpayOrderSchema, await safeJson(request));
+  if (!parsed.success) return jsonError(parsed.message, 400, { issues: parsed.issues });
+  const { serviceId, slotId, studentNotes } = parsed.data;
 
-  // SECURITY: derive amount strictly from server-side service record.
-  // Never trust the client. The previous version accepted `amount` from the body
-  // which allowed payment tampering.
   await connectDB();
   const service = await InterviewerService.findById(serviceId).lean();
   if (!service?.isActive || !await User.exists({ ...publicInterviewer, _id: service.interviewer })) {
-    return NextResponse.json(
-      { success: false, message: 'Service not found or no longer available' },
-      { status: 404 }
-    );
+    return jsonError('Service not found or no longer available', 404);
   }
+  const amount = Number(service.price);
+  if (!Number.isFinite(amount) || amount <= 0) return jsonError('This service has no valid price configured');
 
-  // Optional slot availability pre-check (slot is finally locked at booking time)
-  if (slotId) {
-    const slot = await TimeSlot.findById(slotId).lean();
-    if (!slot || slot.isBooked) {
-      return NextResponse.json(
-        { success: false, message: 'Selected slot is no longer available' },
-        { status: 409 }
-      );
-    }
-    if (String(slot.interviewer) !== String(service.interviewer)) {
-      return NextResponse.json(
-        { success: false, message: 'Slot does not belong to this interviewer' },
-        { status: 400 }
-      );
-    }
-  }
+  const keys = razorpayKeys();
+  if (!keys && !mockPaymentsAllowed()) return jsonError('Payments are unavailable.', 503);
 
-  const amount   = Number(service.price);
-  const currency3 = currency.toUpperCase();
-  if (!Number.isFinite(amount) || amount <= 0) {
-    return NextResponse.json(
-      { success: false, message: 'This service has no valid price configured' },
-      { status: 400 }
-    );
-  }
+  const slot = await TimeSlot.findOne({ _id: slotId, interviewer: service.interviewer }).lean();
+  if (!slot || !(startOfSession(slot) > Date.now())) return unavailable();
+  const held = await holdSlot({ slotId, interviewerId: service.interviewer, studentId: auth.userId });
+  if (!held) return unavailable();
 
-  const serverNotes = {
-    ...notes,
-    serviceId:     String(service._id),
-    interviewerId: String(service.interviewer),
-    serviceType:   service.type,
-    serverPrice:   String(amount),
-  };
-
-  const keyId     = process.env.RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
-
-  if (!keyId || !keySecret) {
-    if (process.env.NODE_ENV !== 'development' || keyId || keySecret) {
-      return NextResponse.json({ success: false, message: 'Payments are unavailable.' }, { status: 503 });
-    }
-    return NextResponse.json({
-      success: true,
-      order: {
-        id: `order_mock_${Date.now()}`,
-        amount: amount * 100,
-        currency: currency3,
-        notes: serverNotes,
-      },
-      keyId: 'rzp_test_mock',
-      amount,
-      isMock: true
-    });
-  }
+  const paise = Math.round(amount * 100);
+  const checkout = order => NextResponse.json({
+    success: true, order, amount, holdSeconds: HOLD_MS / 1000,
+    ...(keys ? { keyId: keys.id } : { keyId: 'rzp_test_mock', isMock: true }),
+  });
 
   try {
-    const credentials = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
-    const receiptId   = `prepedge_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    // Reopening checkout continues the same order, so it cannot be paid twice.
+    const open = await Booking.findOneAndUpdate(
+      {
+        student: auth.userId, service: service._id, slot: slotId, amount, status: 'pending_payment',
+        createdAt: { $gt: new Date(Date.now() - HOLD_MS) },
+      },
+      { $set: { studentNotes } },
+      { sort: { createdAt: -1 }, returnDocument: 'after' }
+    ).lean();
+    if (open) return checkout({ id: open.razorpayOrderId, amount: paise, currency: 'INR' });
 
-    const res = await fetch('https://api.razorpay.com/v1/orders', {
-      method: 'POST',
-      headers: { 'Authorization': `Basic ${credentials}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ amount: amount * 100, currency: currency3, receipt: receiptId, notes: serverNotes }),
+    const bookingId = new mongoose.Types.ObjectId();
+    const order = keys
+      ? await createRazorpayOrder({
+        keys, rupees: amount, receiptPrefix: 'prepedge',
+        notes: { kind: 'booking', bookingId: String(bookingId) },
+      })
+      : { id: `order_mock_${bookingId}`, amount: paise, currency: 'INR' };
+
+    await Booking.create({
+      _id: bookingId,
+      student: auth.userId,
+      interviewer: service.interviewer,
+      service: service._id,
+      slot: slotId,
+      date: slot.date,
+      startTime: slot.startTime,
+      amount,
+      status: 'pending_payment',
+      razorpayOrderId: order.id,
+      studentNotes,
     });
-
-    const order = await res.json();
-    if (!res.ok) throw new Error(order.error?.description || 'RazorPay error');
-
-    return NextResponse.json({ success: true, order, keyId, amount });
+    return checkout({ id: order.id, amount: order.amount, currency: order.currency });
   } catch (err) {
+    await releaseHold(slotId, auth.userId).catch(() => {});
     logError('payments.order_create_failed', { message: err.message });
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    return jsonError('Could not start checkout. Please try again.', 502);
   }
 }

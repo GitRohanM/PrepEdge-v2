@@ -100,20 +100,33 @@ Get user's bookings (filtered by account type).
 }
 ```
 
-### POST /api/bookings/create
-Create a new booking.
+### POST /api/razorpay/order
+Start checkout for one session. The server holds the slot for 10 minutes, saves a pending booking, and sets the price and currency. Calling it again for the same session continues the same order.
 
 **Request Body:**
 ```json
 {
-  "interviewerId": "...",
   "serviceId": "...",
   "slotId": "...",
-  "date": "2024-01-15",
-  "startTime": "14:00",
-  "notes": "Need help with React hooks"
+  "studentNotes": "Need help with React hooks"
 }
 ```
+
+Returns 409 when the slot is booked, held by another student, or in the past.
+
+### POST /api/bookings/create
+Confirm the payment after checkout. The Razorpay webhook does the same work if the browser closes, and repeating either one is safe.
+
+**Request Body:**
+```json
+{
+  "razorpayOrderId": "...",
+  "razorpayPaymentId": "...",
+  "razorpaySignature": "..."
+}
+```
+
+Returns 409 with code `REFUND_DUE` when the payment arrived after the slot was taken.
 
 ## AI Endpoints
 

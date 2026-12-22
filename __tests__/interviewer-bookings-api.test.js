@@ -1,7 +1,5 @@
 /** @jest-environment node */
-import { createHmac } from 'node:crypto';
 import { PUT } from '@/app/api/bookings/mine/route';
-import { POST as webhook } from '@/app/api/razorpay/webhook/route';
 import { Booking, TimeSlot, User } from '@/lib/models';
 import { sendNotification } from '@/lib/api';
 import { createBookingCalendarEvent } from '@/lib/calendar';
@@ -33,7 +31,7 @@ const env = process.env;
 beforeEach(() => {
   jest.resetAllMocks();
   Booking.exists.mockResolvedValue(true);
-  process.env = { ...env, GOOGLE_CALENDAR_REFRESH_TOKEN: 'sample', RAZORPAY_WEBHOOK_SECRET: 'test-only' };
+  process.env = { ...env, GOOGLE_CALENDAR_REFRESH_TOKEN: 'sample' };
 });
 afterEach(() => { process.env = env; });
 
@@ -56,7 +54,7 @@ test('declining releases the reserved slot once and leaves the payment for separ
   resolveBooking({ ...base, status: 'cancelled', slot: { _id: 'slot', isBooked: true } });
   TimeSlot.updateOne.mockResolvedValue({ modifiedCount: 1 });
   const result = await put({ status: 'cancelled' });
-  expect(TimeSlot.updateOne).toHaveBeenCalledWith({ _id: 'slot', interviewer: 'coach', isBooked: true }, { $set: { isBooked: false } });
+  expect(TimeSlot.updateOne).toHaveBeenCalledWith({ _id: 'slot', interviewer: 'coach', isBooked: true }, { $set: { isBooked: false }, $unset: { bookedBy: 1 } });
   expect((await result.json()).booking.slot.isBooked).toBe(false);
   resolveBooking(null);
   expect((await put({ status: 'cancelled' })).status).toBe(409);
@@ -73,16 +71,4 @@ test('rejects unsafe links and payment changes and cannot complete a pending req
   expect((await put({ status: 'completed' })).status).toBe(409);
   expect(Booking.findOneAndUpdate.mock.calls[0][0].status).toBe('confirmed');
   expect(sendNotification).not.toHaveBeenCalled();
-});
-
-test.each(['payment.captured', 'order.paid'])('%s only marks unpaid bookings as paid', async event => {
-  const body = JSON.stringify({ event, payload: { payment: { entity: { id: 'pay', order_id: 'order' } } } });
-  const signature = createHmac('sha256', 'test-only').update(body).digest('hex');
-  const res = await webhook({ text: async () => body, headers: { get: () => signature } });
-  expect(res.status).toBe(200);
-  expect(Booking.findOneAndUpdate).toHaveBeenCalledWith(
-    { razorpayOrderId: 'order', status: 'pending_payment' },
-    { $set: { status: 'paid', razorpayPaymentId: 'pay' } }, expect.anything()
-  );
-  expect(createBookingCalendarEvent).not.toHaveBeenCalled();
 });

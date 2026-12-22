@@ -1,562 +1,298 @@
-# PrepEdge redesign plan · ₹0 portfolio prototype
+# PrepEdge plan · a 3D, production-ready portfolio project
 
-**Practice → feedback → retry → comparison.** For a first-job portfolio, give the reviewer one memorable task. Let them improve an interview answer, see exactly what changed and inspect how the feedback was produced. Aim for a first comparison in 60 seconds without signing in, then offer a complete three-question round.
+**Goal.** Make PrepEdge the project that gets remembered in an interview. An interviewer should see something striking in five seconds, use it within a minute, and find solid engineering when they ask how it works.
 
-**Status — P0 baseline complete.** The [baseline report](redesign-baseline.md) records the clean install, tests, browser walkthrough and blocked external requests. P1–P6 remain proposed. The [deferred product plan](#deferred-product-and-design-reference) preserves the earlier design and engineering work. Its payment checks, rollout, timelines and spending assumptions are outside this prototype.
+**The signature idea: the 3D Interview Studio.** The flat illustration on the homepage becomes a small 3D interview desk. The same desk appears when a student practises, where the microphone reacts to their real voice. At the end, their skills become a 3D sculpture that grows when they improve an answer. The 3D always shows something about the interview, so it is more than decoration.
 
-**Budget — ₹0 incremental cash.** Assume an existing computer, connection and development tools. Count development, testing, troubleshooting and DIY art as time. No paid calls, subscriptions, upgrades, hardware purchases, custom domain, commissioned assets or trial that can turn into a bill. Local operation is the deliverable. Any publication, integration or model download would be a separate future decision.
+**Status, 22 December 2026.** Step 1 is built and tested locally. It still needs the owner actions listed in that step and a release. Steps 2–9 have not started. The [baseline report](redesign-baseline.md) records what was tested before this plan. This version replaces the earlier browser-only prototype plan, which stays in [Git history](https://github.com/GitRohanM/PrepEdge-v2/blob/3fcdeab/docs/redesign-plan.md). The P0–P6 labels in the baseline belong to that version.
 
-[Evidence](#what-exists-today) · [Walkthrough](#one-minute-walkthrough) · [Architecture](#provider-free-architecture) · [Local setup](#reproducing-the-local-demo) · [Art](#design-without-art-spend) · [Phases](#delivery-plan) · [Tests](#acceptance-tests) · [AI and voice](#optional-ai-and-voice) · [Cost checks](#before-using-any-external-service)
+[What "production-ready" means](#what-production-ready-means-here) · [Decisions](#decisions-already-made) · [3D design](#the-3d-design) · [Steps](#delivery-plan) · [Features](#feature-checklist) · [Costs](#before-using-any-external-service) · [Interview kit](#what-to-say-in-interviews)
 
-## What exists today
+## What "production-ready" means here
 
-Source review at `58236c2` found 36 pages and 55 API route files. The [P0 checks](redesign-baseline.md#verification-record) covered a clean local install, the existing test suite and the homepage sample. Live integrations remain unverified.
+The project can claim it when all of these are true:
 
-| Area | Evidence in this checkout | Gap for the portfolio |
+- [ ] Every feature a visitor can reach works, or is clearly labelled as a demo.
+- [ ] Accounts, private data and payments are protected, with tests that prove it.
+- [ ] A refresh, double click, slow network or failed AI call never loses work.
+- [ ] Failing tests block a release.
+- [ ] It is fast and usable on a mid-range phone, by keyboard, and with 3D turned off.
+- [ ] Errors are recorded somewhere you will see them, and you have practised rolling back.
+
+It does not mean having real customers or real payments. Say that openly in an interview.
+
+## Decisions already made
+
+These are sensible defaults, so work can start. Change any of them before the step that uses it.
+
+| Question | Default | Why |
 | --- | --- | --- |
-| Guided sample | [InteractiveDemo](../components/landing/InteractiveDemo.jsx) has behavioral, technical and system design questions, two authored answers per topic, fixed scores and tips. [Component tests](../__tests__/landing.test.js) exercise selection and reset. | The sample shows one selection at a time. It does not retain a pair of typed answers. |
-| Page and session | [Home](../app/page.js) uses [a visitor lookup](../components/landing/Navbar.jsx) at `/api/users/me`. The [root layout](../app/layout.js) forces dynamic rendering and mounts Vercel Analytics and Speed Insights. [Providers](../app/providers.js) wraps pages in a session provider. | The sample data is local. The browser recorded session lookups and blocked external scripts. A static export of the whole app is unproven. |
-| Real interview | [Start](../app/api/interviews/start/route.js) requires a verified account, reads matching MongoDB questions, generates missing ones, creates a session and increments usage. [Answer](../app/api/interviews/answer/route.js) evaluates and writes one slot per question. [Completion](../app/api/interviews/complete/route.js) computes a summary. The [interview UI](../app/dashboard/interview/page.js) includes text report download. | Repeating the write can replace the original. Revision history, concurrent starts and recovery after interruption need separate verification. |
-| Feedback | [LangChain service](../services/langchain.js) invokes Groq for generation, evaluation, resume analysis, coaching and study plans. It has error fallbacks. Evaluation heuristics include length, keywords and example phrases. | The fallback can run after an external request has already been made. [Summaries](../lib/models.js) average answered items without filtering by evaluator source. A [mocked fallback test](../__tests__/langchain.test.js) cannot establish offline operation. |
-| App limits | [Plan definitions](../lib/plans.js) specify five interviews and three resume analyses per month and ten coach messages per day on Free. The older [architecture table](ARCHITECTURE.md) differs. [Route limits](../lib/api.js) use IP keys and [skip development](../lib/rate-limit.js). | Student quotas do not bound total provider spend. No credits, upgrades or usage writes in the guest demo. |
+| Budget | ₹0. Free tiers with hard limits, no card-backed trials | Keeps the earlier rule |
+| Payments | Razorpay **test mode** only | Shows a real payment flow with no real money |
+| 3D artwork | Built in code from simple shapes | No artist needed, small downloads, and no doubt about who owns it |
+| 3D character | Optional, after Step 9 | A good character needs modelling and animation. A weak one looks worse than none |
+| Visual style | Keep the cream, violet, yellow and mint palette with thick ink outlines | It is already distinctive. Glass and purple-gradient 3D looks like a template |
+| Main story | Student practice | Four equal workspaces are too much for a five-minute demo |
+| Companies, interviewers and admin | Working and consistent, with little 3D | They show role-based design without taking over |
 
-## One-minute walkthrough
+## The 3D design
 
-Use the existing slow database query prompt. The following is a **proposed demo script** with fictional input. Keep a visible **Portfolio demo** badge. In the default mode say “Use a fictional example. Answers stay in this tab and disappear on refresh.” Update that message if recovery is enabled.
+### Where 3D appears
 
-| Time | What the reviewer does | What the interface should show |
+| Place | What the visitor sees | What it communicates |
 | --- | --- | --- |
-| 0–10 s | Open `/portfolio`, choose Technical and select **Type my answer**. | “How would you speed up a slow database query?” Offer **Use an example** for a faster tour. Let the reviewer compare the two authored responses and label their feedback **Simulated example**. |
-| 10–25 s | Enter “I’d add an index.” and submit. | **Rule-based estimate**. Highlight “index” and give one useful action — “How would you check whether the index helped?” |
-| 25–45 s | Choose **Try again** and write “I’d inspect the query plan, test an index and compare latency and write costs.” | Keep the original visible. Compare the two answers under the same rubric. Highlight “compare latency” as newly mentioned evidence. |
-| 45–60 s | Inspect **Why this feedback?** and choose **Continue** or **Reset demo**. | Explain the matching rule and its limits. Offer the other two questions, a local text report and a clean restart. |
+| Homepage hero | A desk with a laptop, boom microphone, speech bubble, mug and star. It turns gently with the pointer | "This is interview practice" |
+| Homepage scroll | The camera moves through four beats: question, answer, feedback, better answer | How the product works |
+| Interview setup | The desk changes slightly with the chosen role and difficulty | The choices matter |
+| Recording an answer | Rings around the microphone move with the real voice level | "I can hear you" |
+| Results | Four ink-outlined columns, one per skill. After a retry, the first attempt stays as a faint outline behind the new one | What improved, and by how much |
+| Login, empty states, 404 | Still images rendered from the same desk | One consistent world |
 
-**What to explain in the interview.** Show the input, the rule, the two preserved attempts and a test that catches overwriting. Demonstrate a reload or unavailable optional service. A reviewer should be able to name the improvement and tell whether a model was involved. Record the time and outcome during a voluntary walkthrough with fictional answers. Do not infer skill gains or seven-day retention from this exercise.
+Forms, tables, billing, admin and the writing area stay 2D. They keep the existing hard shadows and small press effects, because motion there gets in the way.
 
-## Provider-free architecture
+### How it is built
 
-**Proposed decision.** Reuse the Next.js and React interface. Keep the guest round in the browser so it is repeatable without network latency or a database. This gives up cross-device history and server-verified results. A proposed server setting `PREPEDGE_MODE=portfolio` selects the isolated shell. **Neither that setting nor `/portfolio` exists today.** The new entry must show the effective mode and reject missing or invalid settings before mounting the normal session shell. A URL parameter must never enable a provider or grant access to a real account.
+| Part | Choice | Notes |
+| --- | --- | --- |
+| Library | `three`, `@react-three/fiber` v9 and only the needed parts of `@react-three/drei` | On 22 December 2026, fiber 9.8.2 accepted React 19.0–19.3. The project uses 19.2.4. Check again at install |
+| Look | Toon materials plus a dark outline around each shape | Matches the current ink drawing |
+| Loading | HTML text and a still image first. Load 3D afterwards with `next/dynamic` and `ssr: false` inside a client component | The page is useful before 3D arrives |
+| Drawing | Only redraw when something changes. Stop when off screen. Limit pixel density | Saves battery |
+| Structure | One `components/studio/` folder: `StudioCanvas`, the props, and one small scene per page | One place to fix performance and fallbacks |
+| Voice | Read the volume from the microphone stream the recorder already opens | No extra permission, and nothing extra is stored |
 
-1. **Isolate the entry point.** Keep `/#demo` and `/#how-it-works` as entry points to the same sample. In portfolio mode render only the guest shell, bundled assets and local controls. Exclude session lookups, third-party scripts, analytics, remote images, prefetches into account pages and notification polling. Reject requests to real data and integration routes before authentication, database access or provider initialization. Test this even with dummy keys present. Leave normal sign-in, authorization, records and other workspaces intact outside this mode.
-2. **Separate examples from evaluation.** Bundle three reviewed prompts with stable IDs, paired examples, rubric versions and specific tips. A pure function takes the prompt, rubric and typed answer and returns a matched phrase, one next step and a source label. Reuse suitable heuristics without importing server-only LangChain code into the browser. No API key, database, email, model or seed required.
-3. **Make the reasoning inspectable.** For the technical example, look for a diagnostic step, a proposed change and a measurement. Match “compare latency” as a measurement cue. Show **Mentioned** or **No matching phrase found**. Synonyms can be missed and keyword stuffing can fool the rule. Never claim technical correctness, confidence, employability or a real AI score. Keep authored numbers exclusive to labeled examples.
-4. **Preserve both attempts.** Move from draft → feedback → rewrite → comparison → round summary. Key attempts by round, question and attempt ID. Keep original and rewrite separate, including text, source, rubric version and evidence. A resubmission after failure reuses the attempt ID. Only **Try again** creates a rewrite. Compare like sources and rubric versions only. Otherwise show both texts and explain why no change was calculated. Skips and unavailable results stay unscored. The summary and text report show both attempts, source labels, matched phrases and one next exercise.
-5. **Keep data local.** Default to memory with a visible refresh warning. Offer opt-in tab recovery for fictional text using one versioned session-storage key. On reload offer **Resume** or **Discard**. Clear the key on discard, reset or an explicit **End session**, with a chance to export first. Explain that browsers can restore tabs. A local text download is user-initiated and remains on disk after reset. No account history, employer snapshots, logging of answers or cross-device sync.
+### Rules every scene must pass
 
-Keep the [existing database-backed flow](../lib/db.js) available as a separate engineering walkthrough. A later local MongoDB exercise could test owner-scoped reports and recovery with isolated synthetic fixtures and intercepted mail. It adds setup and cleanup work. It is outside the minimum demonstration and must never point at existing user data.
+- The heading, buttons, question and scores are real HTML. Nothing important exists only in 3D.
+- Every scene has a still image for reduced motion, missing WebGL, a load error or a lost graphics context.
+- There is a visible way to turn motion off, and the choice is remembered.
+- Never more than one live scene on a page.
+- Both light and dark themes look intentional.
 
-## Reproducing the local demo
-
-**Future runbook for a reviewer.** Validate these steps from a fresh checkout once the portfolio path exists. The [README](../README.md) describes the current full application. Today `npm run dev` and `/#demo` are the documented starting point for the sample, with no verified provider-free guarantee. The [package scripts](../package.json) reference `lib/seed.js` and `lib/seed-demo.js`, both absent at review. Do not depend on them.
-
-1. Record the exact Git revision, OS, browser, Node 22 patch and npm version that pass. Work from the directory containing [package.json](../package.json) and the [lockfile](../package-lock.json). Use a clean checkout and shell without inherited credentials, existing `.env` files or a signed-in browser session. Leave the developer’s normal environment alone.
-2. Plan for one dependency restore from the lockfile. `npm ci` can require registry access or a populated cache. The offline claim begins after dependencies are available. If installation fails, record the missing dependency or tool version. Keep the lockfile unchanged and stop before startup.
-3. Once the proposed mode check exists, run these PowerShell commands one at a time. Stop on any error. After `npm ci`, block external traffic while allowing loopback. Keep that restriction in place for development, testing and the built app.
-
-```powershell
-node --version
-npm --version
-git rev-parse HEAD
-$env:NEXT_TELEMETRY_DISABLED = "1"
-$env:PREPEDGE_MODE = "portfolio"
-npm ci --no-audit --no-fund
-npm run dev -- --hostname 127.0.0.1
-```
-
-4. Open [the proposed local entry](http://127.0.0.1:3000/portfolio). Expect the guest badge and three topics without sign-in or permission prompts. Run the walkthrough, complete the round and reset. Stop the server with Ctrl+C. Use the same shell for the existing lint, Jest, build and start scripts.
-
-```powershell
-npm run lint
-npm test -- --runInBand
-npm run build
-npm run start -- --hostname 127.0.0.1
-```
-
-5. Repeat the demo against the built app. Stop it with Ctrl+C. Reproduce the steps in a second clean checkout and record any differences. If port 3000 is busy, stop the conflicting process only if it is your own demo or wait until the port is free. If you see sign-in, a database error or a remote request, stop and diagnose the mode boundary. Adding provider credentials would invalidate this test.
-
-Plan to inspect browser network traffic and add a server-side request guard that fails the test on any attempted external call. Check database and provider mocks for zero calls. [Jest setup](../jest.setup.js) mocks fetch, so green unit tests alone cannot prove isolation. [Health](../app/api/health/route.js) checks MongoDB and [admin settings](../app/api/admin/settings/route.js) checks configuration presence. Neither verifies the guest journey.
-
-## Design without art spend
-
-Keep **The Interview Studio** direction, violet accents, the speech-wave mark, bundled Bricolage Grotesque and DM Sans, and both themes. Put the question and action first. During comparison, align the same criterion across the two answers, stack original above rewrite on phones and pair highlighting with text labels. Keep the character out of the writing area.
-
-- **If rights permit**, retain the glasses, violet hoodie and headset from the [current preview](../components/landing/InterviewPreview.jsx). Use the [existing WebP](../public/landing/interview-coach.webp) as a static welcome image. [Artwork notes](illustrations.md) describe its origin. Verify ownership, adaptation, public display and attribution before reuse. No editable 3D model was identified.
-- **If rights are unclear**, draw an original, simple SVG study companion with a different silhouette or use a self-drawn waveform and annotated answer card. Keep editable sources and license notes. Use a text-only layout if the image fails. No external artwork requests, paid assets or stock subscriptions.
-- **Later only**, consider a DIY still render with existing equipment and appropriately licensed free tools. Rigging, extra poses, live 3D and WebGL stay deferred. Accept the design at 375px and desktop with images unavailable and motion reduced.
+**Starting budgets, to be measured and adjusted in Step 3:** at most 250 KB of compressed 3D code, 100 KB for the still image, and a steady 50 or more frames per second on a mid-range phone. If a scene misses its budget, simplify the scene.
 
 ## Delivery plan
 
-The estimates below assume one developer familiar with the code. P0 established current behavior. Each remaining phase has an exit check that supplies evidence for the next phase.
+Work from top to bottom. Each step ends with a check, and the next step starts only when it passes. Sizes compare steps with each other: S, M and L.
 
-| Phase | Depends on | Work and exit check | Developer-days |
-| --- | --- | --- | ---: |
-| [P0 · Establish baseline](redesign-baseline.md) · Complete | Clean checkout | Tested the existing demo with mocks and outbound traffic blocked. Recorded tooling, failures and asset rights. Selected the DIY waveform. | 1–2 |
-| P1 · Isolate guest mode | P0 | Add the mode check, local fixtures and guest shell. Reach the sample without secrets or a database. Prove zero provider attempts. | 2–3 |
-| P2 · Build the loop | P1 | Deliver one typed question through comparison first, then all three topics. Verify the script and unchanged-answer case against hand-written expected results. | 4–6 |
-| P3 · Recover and report | P2 | Handle interruption, duplicate submission, opt-in resume, reset and export. Match the downloaded report to both visible attempts. | 2–3 |
-| P4 · Polish the experience | P0, P2 | Apply the character or DIY treatment, focus order, responsive comparison and source labels. Remove placeholder testimonials, pricing prompts and dead links from the guest surface. | 2–3 |
-| P5 · Verify | P3, P4 | Run the acceptance matrix, lint, Jest, build and local built-app walkthrough. Record failures and rerun fixes. Check ordinary mode with mocked integrations for regressions. | 2–3 |
-| P6 · Prepare the interview | P5 | Ask a new reviewer to follow the setup. Package the verified steps, a 60-second walkthrough, a screenshot of the comparison, architecture trade-offs, test results and limitations. | 1–2 |
-| **Core estimate** | | **Approximately 3–5 full-time weeks at five days a week** | **14–22** |
+| Step | Result | Size |
+| --- | --- | :---: |
+| [1. Make it safe](#step-1--make-it-safe) | Accounts, payments and releases can be trusted | M |
+| [2. Perfect the interview](#step-2--perfect-the-interview) | Practise → feedback → retry → compare, with no lost work | L |
+| [3. Build the 3D homepage](#step-3--build-the-3d-homepage) | The five-second "wow" | L |
+| [4. Bring 3D into practice](#step-4--bring-3d-into-practice) | Voice-reactive microphone and skill sculpture | M |
+| [5. Add an instant demo](#step-5--add-an-instant-demo) | Anyone can try every role without signing up | M |
+| [6. Finish the other features](#step-6--finish-the-other-features) | No dead ends in any workspace | L |
+| [7. Unify the design](#step-7--unify-the-design) | All 36 pages feel like one product | M |
+| [8. Prove the quality](#step-8--prove-the-quality) | Tests, speed and accessibility with evidence | M |
+| [9. Release and prepare](#step-9--release-and-prepare-the-interview-kit) | Live site, README, video and practised answers | S |
 
-Revisit the estimates using the P0 findings before starting P1. These are provisional effort ranges, excluding learning time, major environment repairs, new 3D artwork, optional experiments and hosting. If time is short, finish one excellent question with comparison, source disclosure, reset and a tested local run before expanding. State the reduced scope in the walkthrough.
+**Interview coming soon?** Do Steps 1, 2, 3 and 5, then the README and video from Step 9. Hide any unfinished feature from the demo. A small product that works beats a large one with broken corners.
 
-## Acceptance tests
+### Step 1 · Make it safe
 
-These are **planned checks**, with no pass results claimed. Extend the [landing tests](../__tests__/landing.test.js), [student tests](../__tests__/student-dashboard.test.js) and [evaluator tests](../__tests__/langchain.test.js) where useful. Use synthetic data and mocked provider responses.
+The site is live and the repository is public, so this comes before any visual work. Keep the details of security problems in private notes until the fixes are released.
 
-| Scenario | Required observation |
-| --- | --- |
-| Offline repeatability | Clean and built runs work with no secrets, database or internet after setup. Missing or invalid mode settings block the guest entry with setup guidance. Dummy provider keys do not switch modes. Direct integration requests are rejected without side effects. |
-| Honest feedback | The script identifies a new measurement cue. An unchanged answer shows no change. A weaker rewrite can lose a cue. Empty input asks for text, a skip offers the next question, and all-skipped rounds show no score. Switching from a fixed example to typing starts a separate attempt with the correct label. |
-| State integrity | Double-click submit, interrupt evaluation, retry and navigate back. Keep the draft and one immutable original. A late result cannot replace another question. Changing source or rubric disables the change summary. |
-| Recovery and privacy | Test reload with recovery on and off, blocked storage, a corrupt draft and a failed download. Offer safe discard or an in-memory retry with a warning. Reset removes only demo data. Confirm no answer appears in URLs, analytics or logs. |
-| Accessible presentation | Complete the loop by keyboard and on a phone. Check 320px through desktop, both themes, visible focus, screen-reader feedback, 200% zoom, reduced motion and missing images. Verify text contrast and compare without relying on color. |
-| Portfolio proof | A new reviewer reaches the comparison, explains the evidence and identifies the feedback source. Record observed time against the 60-second target, test environment, expected and actual results, and any unresolved issue. |
+1. Change the database password and any key that has ever been shared or committed. Keep new values in Vercel and `.env.local` only.
+2. Strengthen how Google and GitHub accounts are created, linked and signed out. Include accounts that already exist.
+3. Rebuild the booking payment flow:
+   - Save a pending booking and hold the slot **before** opening checkout.
+   - Tie each payment to one student, service, slot, amount and currency, and enforce it with a unique database index.
+   - Let the browser callback and the [webhook](../app/api/razorpay/webhook/route.js) both finish the same booking safely, in any order.
+   - Return an error when saving fails, so Razorpay tries again.
+4. Use one shared function to activate subscriptions. The [verify route](../app/api/subscriptions/verify/route.js) and webhook currently have separate copies.
+5. Make [usage limits](../lib/usage.js) check and count in one database operation, so parallel requests cannot exceed them.
+6. Count request limits per account after sign-in, with a looser limit per network. Today a whole college shares one [limit](../lib/api.js).
+7. Protect `main` on GitHub so that only pull requests with passing checks can be merged. Update the test packages that currently fail the audit.
 
-A reproducible failure, leaked input or unexpected external request blocks a claim that the affected path works. Show the limitation and keep unverified options disabled. Never present mock data, test fixtures or design targets as user results.
+**Done when**
 
-## Optional AI and voice
+- [x] Every rule has a test, run against a temporary MongoDB. Key rules were broken on purpose to confirm that the tests fail.
+- [x] In those tests: closing the browser after paying, two buyers choosing one slot, and repeated webhooks each end in one correct result.
+- [ ] The same three cases pass with Razorpay's own test checkout on a preview deployment.
+- [ ] A pull request with a failing test cannot be merged.
 
-Keep the current integrations in the full application. Evaluate extensions individually **after P5** in a separate, explicit experiment. Never silently activate a provider, retry for a fee, or send data off-device when a local option fails. Plain typing and the rule-based path must remain available. Allow roughly 1–3 developer-days per feasibility experiment, then decide whether integration is worth estimating.
+**Only the owner can do these**
 
-| Option | What to try and why | What must be proved before showing it |
+- [ ] Change the database password and any key that was ever shared (item 1).
+- [ ] Turn on branch protection for `main` and require the test and security checks (item 7).
+- [ ] After release, check the logs for `booking.index_failed`. It means that old bookings contain duplicate payment references, which must be cleaned up first.
+
+**Left for Step 6:** an admin screen for bookings marked `refund_due`. Until then they appear in the logs and to the student, and refunds are made in the Razorpay dashboard.
+
+**You will learn:** idempotency (doing the same thing twice has the same effect as once), database indexes and webhooks.
+
+### Step 2 · Perfect the interview
+
+This is the heart of the product and of your demo.
+
+1. Split the 1,398-line [interview page](../app/dashboard/interview/page.js) into setup, question, answer box, recorder, feedback and results. Move the flow into one state machine, so impossible combinations such as "recording while submitting" cannot happen.
+2. Add **Try this question again**. Save the rewrite as a new attempt and never overwrite the first answer.
+3. Show the two attempts side by side against the same criteria, with the improved phrase highlighted.
+4. Label where each score came from: **AI feedback** or **Basic estimate** when the AI is unavailable. Keep estimates out of averages and shared scores.
+5. Recover from trouble: keep the draft after a refresh, resume at the right question, and ignore double submits.
+6. Make voice dependable: record → transcribe → edit → submit. Handle a denied microphone, silence, late transcripts and long recordings. Check the hosting upload limit against the 25 MB the [route](../app/api/interviews/transcribe/route.js) accepts.
+7. Send the chosen focus skill to question selection and feedback. The [start route](../app/api/interviews/start/route.js) does not receive one today. Pick stored questions at random instead of from the first few.
+8. Validate the shape of AI responses, set timeouts, and limit input length.
+
+**Done when**
+
+- [ ] A three-question round survives a refresh at every stage, and both attempts are still there.
+- [ ] With the AI switched off, the round still finishes and every score is labelled as an estimate.
+- [ ] One round uses exactly one credit, even after double clicks and retries.
+
+**You will learn:** state machines, designing for failure, and testing code that depends on AI.
+
+### Step 3 · Build the 3D homepage
+
+1. Read the lazy-loading guide in `node_modules/next/dist/docs/`, then build a small trial: one outlined microphone on a test page. Measure download size and phone performance **before** building the full scene.
+2. Build the desk from simple shapes in `components/studio/`. Do not reuse the glass shape in `scratch/`. It says nothing about interviews.
+3. Render the still image from the finished scene and use it as the first thing visitors see.
+4. Rebuild the [hero](../components/landing/Hero.jsx) around the desk. Keep the headline and both buttons as HTML, above the scene on phones.
+5. Connect the four scroll beats to the existing [sample interview](../components/landing/InteractiveDemo.jsx). Picking the stronger answer visibly changes the scene.
+6. Replace the placeholder testimonials with something true, such as a sample comparison or a short "how it was built" section.
+7. Let public pages be pre-built by removing the site-wide `force-dynamic` setting from the [root layout](../app/layout.js). Pages such as signup that read the address bar will need a `Suspense` wrapper. Delete the unused 2.9 MB `hero-interview.png`.
+
+**Done when**
+
+- [ ] The scene works on a phone and a laptop in both themes, and stops drawing when scrolled away.
+- [ ] The page still looks finished with WebGL blocked, reduced motion on, or the 3D download failing.
+- [ ] The heading and buttons work before the 3D loads.
+
+**You will learn:** scenes, cameras and lights, plus how to add heavy features without slowing a page.
+
+### Step 4 · Bring 3D into practice
+
+1. Show the desk on the setup screen, then shrink it to the microphone when practice begins.
+2. Drive the microphone rings from the real voice level. Show **Recording** in text as well.
+3. Build the skill sculpture for results and retry comparisons, using the same numbers as the 2D breakdown.
+4. Place a readable table beside it with every score. Offer **Download as image** for sharing.
+5. Remove the scene completely while the student is typing.
+
+**Done when**
+
+- [ ] The sculpture, table and downloaded report show the same numbers.
+- [ ] Leaving or cancelling releases the microphone and the graphics memory. Ten rounds in a row do not slow the page down.
+- [ ] A keyboard or screen-reader user gets the same information.
+
+### Step 5 · Add an instant demo
+
+Most reviewers will not create an account. Give them two ways in.
+
+1. **Guest round.** A **Try it now** button opens a real three-question practice round without sign-up. It uses example feedback or labelled estimates, stays in the browser, and never calls a paid service.
+2. **Role tour.** Buttons for Student, Interviewer, Company and Admin open a workspace filled with fictional data.
+   - Create demo sessions on the server and block their changes there. Hiding buttons is not enough.
+   - Never publish a shared password.
+   - Keep demo data away from real users, emails, payments and AI calls.
+3. Write the missing `lib/seed.js` and `lib/seed-demo.js` scripts. They must refuse to run against the production database and be safe to run twice.
+
+**Done when**
+
+- [ ] A new visitor reaches a before-and-after comparison within 60 seconds.
+- [ ] Automated tests show that a demo user cannot change data or see a real person's data.
+- [ ] A fresh copy of the project can be filled with demo data by one command.
+
+### Step 6 · Finish the other features
+
+Work through the [feature checklist](#feature-checklist). For each row, fix the gap, handle loading, empty and error states, and add a test for its most important rule. Finish the student rows first, then bookings, jobs and admin.
+
+**Done when**
+
+- [ ] Every row is finished, or its entry point is hidden.
+- [ ] You have walked through each role on a phone and found no dead ends.
+
+### Step 7 · Unify the design
+
+1. Turn repeated colours, spacing and shadows into shared values in [design.css](../app/design.css).
+2. Keep one version each of the button, card, badge, select and theme toggle. About 23 interface files appear unused. Confirm that, then remove them.
+3. Lead each page with one clear action. The student overview should start with "resume" or "practise your weakest skill".
+4. Give sign-in, empty states, loading and 404 pages still images from the 3D desk.
+5. Remove [sample leaderboards](../app/dashboard/community/page.js) and any number that is not real.
+6. Check each page at 375 px and desktop width, in both themes.
+
+**Done when** screenshots of all four workspaces, placed side by side, clearly belong to one product.
+
+### Step 8 · Prove the quality
+
+| Area | What to add | Target |
 | --- | --- | --- |
-| Local AI | A locally runnable model behind a separate evaluator could give richer advice without an inference bill. No local model adapter was established in [the current service](../services/langchain.js). | Verify model and runtime licenses, download size, RAM, disk, CPU/GPU and cold-start latency on the actual laptop. Compare factual errors, repeated outputs and response times on the same fictional fixtures. Label **Local model** with model and rubric versions. |
-| Free-quota AI | The Groq client defaults to `openai/gpt-oss-120b` unless configured otherwise. Hosted evaluation could demonstrate API integration. Each eligible answer and evaluated rewrite can consume another request. | Pass the cost check below first. Use a server-only key, explicit consent, bounded input and output and a hard request budget across the demo. Verify model availability, data handling and latency. Label **Hosted AI** with provider and model. On timeout, HTTP 429, quota exhaustion or malformed output, preserve the draft and offer a labeled rule-based estimate. |
-| Local voice | Start with optional record-and-playback in memory. It can demonstrate speaking practice without transcription. Later evaluate on-device speech recognition or a local Whisper runtime. | Check permission, browser, codec, language, model license, hardware, accuracy and actual offline processing. The [current browser recognition branch](../app/dashboard/interview/page.js) is used when media capture is missing. Its presence does not establish on-device processing. |
-| Free-quota transcription | The usual recording path sends audio to [Groq Whisper](../app/api/interviews/transcribe/route.js). The route requires a key, checks a 25 MiB audio limit and defaults to 20 requests per IP per hour. | Verify audio-second quotas, host request limits, timeout and retention separately. The app limit gives no delivery guarantee. With explicit consent, allow review and editing before submit. Never auto-upload a local recording. |
+| Rules | Jest tests for login, password reset, interviews, payments and permissions | Every route that changes data has a success, refused and invalid-input test |
+| Database | Tests against a temporary MongoDB, because mocks cannot prove unique indexes or races | Payments, credits and bookings covered |
+| Browser | Playwright tests for sign-in, a full interview with retry, a test booking, and each role tour | Run on every pull request |
+| Accessibility | axe checks, plus a manual keyboard and screen-reader pass | No serious issues, aiming for WCAG 2.2 AA |
+| Speed | Lighthouse and a real phone. Add database indexes, and stop [analytics](../app/api/analytics/overview/route.js) loading every full answer | LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1 |
+| Security | Content Security Policy that still allows Razorpay and 3D, safe search input, no personal data in logs | Checked in the browser console |
+| Monitoring | An error tracker or log alerts, and an uptime check on `/api/health` | A deliberate test error reaches you |
 
-For any voice option, request microphone access only on demand. Show when recording is active. Release tracks on stop, cancellation or exit, discard audio after use and ignore late transcripts. Test denial, silence, unsupported formats, oversized input and lost connectivity. Never erase typed text. Do not infer personality or employability from speech.
+At the last count, tests covered 33% of lines, and 39 of 55 API files had no coverage. Aim to cover the risky paths. A high percentage on its own proves little.
+
+**Done when** the whole set passes on a pull request, and you have saved the before-and-after speed results.
+
+### Step 9 · Release and prepare the interview kit
+
+1. Test the release on a Vercel preview with a separate database and test keys.
+2. Practise a rollback and a database restore using fictional data.
+3. Release through a pull request. Check every demo path on the live site from a phone that is not signed in.
+4. Rewrite the README opening: one line on what it is, a short clip of the 3D studio, the live link, **Try it now**, an architecture diagram, and three hard problems you solved.
+5. Record a 60-second video as a backup for poor Wi-Fi.
+6. Move `scratch/` out of the repository and correct the outdated pages in `docs/`.
+7. Ask two people to try it without help. Fix whatever confuses both of them.
+
+**Done when** someone new can open the link, understand the product and finish the demo without a question.
+
+## Feature checklist
+
+"Gap" comes from reading the code. Reproduce each one before fixing it.
+
+| Feature | Gap today | Finished when |
+| --- | --- | --- |
+| Sign-up, email, reset | No browser test. A password reset leaves old sessions signed in | Each email link works once, and a reset signs out other devices |
+| Google and GitHub sign-in | Sign-out does not fully end the session | Signing out on a shared computer is final |
+| Mock interview | See Step 2 | See Step 2 |
+| History and analytics | Loads all sessions with full answers | Pages load a limited list, and charts match reports |
+| Résumé analysis | Past analyses have an API but no screen. If the AI fails, it still uses a credit | History is visible, and failures cost nothing |
+| AI coach | "Persistent" memory is erased at sign-out. Code in older messages can break its summary | Memory lasts for Pro users until they clear it |
+| Study plan | Skills are not carried into practice | Each task opens a matching practice round |
+| Expert booking | See Step 1. New experts show a 4.9 rating with no reviews | Payment, confirmation and rating work end to end, and new experts show "New" |
+| Plans | The Elite discount and booking access are advertised but not applied | Prices and access match the pricing page, or the claim is removed |
+| Jobs and applications | Score sharing can include AI-failure estimates | Only real scores are shared, and only with consent |
+| Company hiring | The applicant list has no page limit | Paged list, and candidates are told about changes |
+| Resources | Invalid or "course" submissions return a server error. Admins have no approval screen | Clear messages, and an approval tab in admin |
+| Community | Sample leaderboard and stats. No way to remove a post | Real data only, with delete and report |
+| Notifications | "View all" sends every role to the student page | Each role has a working list |
+| Profile photo | Uploads fail on Vercel without Cloudinary | A clear message, or initials instead |
 
 ## Before using any external service
 
-**Default decision — stay local.** No vendor allowance is necessary for the core. Before any future service use, review the official terms and actual account settings. Record the date, plan, permitted portfolio use, regional restrictions, exact quotas and reset windows, other projects sharing them, card or billing requirements, trial expiry, auto-upgrade, overages and suspension behavior. Check data retention, deletion, logs and who receives input. Published figures can change and this review establishes no account entitlements.
+Free plans change. Before Step 5 and again before Step 9, check the official page for each service and write down the date, limits and what happens when they run out.
 
-Proceed only with a verified zero-cash path that cannot bill on exhaustion. Skip card-backed trials, chargeable add-ons and ambiguous terms. A budget alert alone cannot enforce ₹0. If eligibility or a hard stop cannot be confirmed without signing up, leave the option off. Test quota exhaustion using mocks first.
-
-| Exposure | Decision and evidence to check later |
-| --- | --- |
-| Public sharing | Prefer a local walkthrough or recorded clip with fictional data. For a small reviewer pilot, consider a separate static guest bundle with a provider subdomain and no backend, secrets or personal data. Confirm [Pages limits](https://developers.cloudflare.com/pages/platform/limits/) and [static versus function usage](https://developers.cloudflare.com/pages/functions/pricing/), or [Vercel Hobby allowances](https://vercel.com/docs/plans/hobby) and [eligibility](https://vercel.com/legal/terms). Check builds, transfer, requests, logs and analytics. Keep a local copy for outages. No deployment is part of this plan. |
-| Hosting and automation | [Vercel configuration](../vercel.json) sets 30-second limits on several AI routes. Check [upload and runtime limits](https://vercel.com/docs/functions/limitations), CI minutes and automatic deployments before publishing. The [README](../README.md) describes a Git integration on `main`. [CI](../.github/workflows/ci.yml) checks deployment status. A connected push can have external effects. |
-| AI and audio | Verify [Groq limits](https://console.groq.com/docs/rate-limits) per model and organization for requests, tokens and audio seconds. Count retries and other features using the same key. Three typed answers plus one evaluated rewrite can mean four evaluations before question generation or retries. |
-| Data and accounts | Avoid [Atlas](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/) storage, connection, transfer, idle-pause and backup constraints by using guest fixtures. [Registration](../app/api/auth/register/route.js) requires [Resend or Gmail](../lib/email.js). Defer email, password recovery, contact forms and [Google/GitHub sign-in](../lib/auth-options.js). Check sender verification, domain ownership, sending limits and OAuth permissions if revisited. |
-| Personal content | Defer resume uploads, profile photos, AI coach memory and study plans. [Resume analysis](../app/api/resume/analyze/route.js) saves up to 5,000 extracted characters. [Photo upload](../app/api/users/profile-photo/route.js) tries Cloudinary and can fall back to public disk storage. Use initials, fictional resumes and authored examples. Confirm storage, delivery and transformation quotas and reconcile [privacy claims](../app/privacy/page.js) with actual retention before handling real data. |
-| Payments and roles | Keep [subscription orders](../app/api/subscriptions/order/route.js), [paid bookings](../app/api/razorpay/order/route.js), [Calendar and Meet](../lib/calendar.js), hiring, community and admin operations out of the guest run. Use labeled fictional screenshots for breadth. The Razorpay booking mock needs development mode and both payment keys absent. Subscription orders still require credentials. A mock cannot establish real payment handling. No live checkout, mail, invitations or score sharing. |
-
-### Outstanding evidence
-
-- Can a fresh reviewer run the locked dependencies, dev server, tests and built app without hidden configuration or outbound attempts after setup?
-- Do the rules explain a useful improvement on unfamiliar wording? Can a reviewer distinguish examples, estimates and any optional model output?
-- Are the art rights documented, and does the comparison work on the target phone, keyboard and screen reader?
-- Can any optional model or voice path meet the laptop, privacy, reliability and cash constraints? Which limits and billing terms apply to a specific account at that time?
-
-## Deferred product and design reference
-
-The following earlier roadmap is retained for context. Its phase numbers, gates, estimates and review checklist apply only if the broader product is revisited. **P0–P6 above are the active portfolio proposal.** Retain the existing application and records. The full payment, credit and score investigations remain relevant before relying on those flows with real users.
-
-<details>
-<summary>Earlier roadmap — product decisions, full design brief, phases 0–10, infrastructure and historical estimates</summary>
-
-PrepEdge should make **practice → feedback → retry** the core of every interview. A student answers a question, sees one specific way to improve, then tries the same question again and compares both answers. Visitors can try a short example before signing up. The redesigned 3D candidate welcomes them into the studio, then steps back during focused practice.
-
-**Primary outcome.** Track the share of students who save a revision within seven days of viewing feedback on their first answer. Review paired answers against the same rubric to check whether the targeted skill improved.
-
-Start by checking whether payments, interview credits, saved answers and scores survive failures. Fix confirmed problems before relying on those flows in the new interface. Keep existing accounts, routes and records accessible throughout the redesign.
-
-**Deferred scope.** This earlier product plan describes a separate commercial-scale effort. Its proposals, monitoring targets, cost examples and review questions are historical context. They carry no implementation, purchasing or release approval.
-
-[Decisions](#decisions-for-approval) · [Phases and effort](#phase-summary) · [Verification](#how-to-verify-each-phase) · [Detailed plan](#implementation-phases) · [Technology](#technology-decisions) · [Budget](#budget-and-scope-boundaries) · [Review checklist](#review-checklist)
-
-### Decisions for approval
-
-| Pending decision | Recommendation | Decide before |
+| Service | Used for | Keep it free and safe by |
 | --- | --- | --- |
-| First authorization and owners | Start with phase 0 only. Name owners for payment exceptions, interview recovery, evaluation quality and release decisions. | Any implementation |
-| Paid bookings and access | Choose a slot hold period and late-payment, decline, refund and escalation rules. Resolve Elite booking eligibility and the 20% discount, upgrade carryover, advanced analytics and priority support claims. | [0A](#phase-0a--verify-payment-reaches-a-booking) |
-| Credit and retry policy | Charge once per successfully created round. Include recovery, technical retries and one deliberate rewrite per question. Explain the cost of a new round separately. | [0B](#phase-0b--protect-credits-saved-answers-and-recovery) |
-| Score integrity and consent | Count the first eligible evaluation per question in the round. Keep practice revisions separate. Decide how to treat legacy scores, re-evaluations and previously shared snapshots. | [0C](#phase-0c--verify-score-provenance-and-integrity) |
-| Creative and brand treatment | Use **The Interview Studio** with annotated answers, the recognizable candidate, a refined speech-wave mark, violet, existing fonts and both themes. Approve poses, rights and production budget separately. | [1](#phase-1--redesign-the-candidate-and-build-the-shared-design-system) |
-| Product claims and privacy | Confirm retention and deletion rules, AI disclosures and measurement consent. Replace placeholder endorsements with labeled examples. | Before collecting data or publishing claims |
-| Additional features | Decide on resume history, role-aware notifications and resource moderation individually. Review the optional interactive hero after the core loop works. | Relevant phase |
+| [Vercel](https://vercel.com/docs/plans/hobby) | Hosting | Confirming the plan allows this use. Razorpay stays in test mode |
+| [MongoDB Atlas](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/) | Database | Separate databases for live, preview and development |
+| [Groq](https://console.groq.com/docs/rate-limits) | AI and speech-to-text | A daily limit in the app, then labelled estimates |
+| Razorpay | Test payments | Test keys only, with a visible "Test mode" label |
+| Resend or Gmail | Account emails | Low limits, and no emails from demo sessions |
+| Cloudinary | Profile photos | Optional. Fall back to initials |
 
-### Phase summary
+If a service would need a card or could bill you automatically, leave it out.
 
-The phase numbers preserve the existing page groups. Follow the review order below. Validate the homepage and a real three-question round together before expanding the redesign. Use existing test accounts for that review. Phase 3 then connects new users to the same experience.
+## What to say in interviews
 
-| Phase | Deliverable | Developer-days |
-| --- | --- | ---: |
-| [0](#phase-0--establish-evidence-and-operating-rules) | Baselines, test environment, evidence and decisions | 4–6 |
-| [0A](#phase-0a--verify-payment-reaches-a-booking) | Payment-to-booking verification, reconciliation and conditional fixes | 6–10 |
-| [0B](#phase-0b--protect-credits-saved-answers-and-recovery) | Credit and answer recovery checks, plus any confirmed fixes | 6–10 |
-| [0C](#phase-0c--verify-score-provenance-and-integrity) | Evaluation provenance, score integrity and conditional fixes | 4–7 |
-| [1](#phase-1--redesign-the-candidate-and-build-the-shared-design-system) | Shared design system, character art direction and navigation | 6–9 |
-| [2](#phase-2--demonstrate-the-product-on-the-public-website) | Public pages and guided sample retry | 7–10 |
-| [4](#phase-4--practice-feedback-and-retry) | Real interview, feedback, rewrite and comparison | 11–16 |
-| [3](#phase-3--simplify-authentication-onboarding-and-email) | Authentication, onboarding and transactional messages | 4–6 |
-| [5](#phase-5--connect-the-student-dashboard-to-progress) | Progress, history and targeted practice | 6–9 |
-| [6](#phase-6--improve-resume-analysis-coaching-and-study-plans) | Resume, coaching and study plans | 5–8 |
-| [7](#phase-7--connect-expert-bookings-and-interviewer-schedules) | Expert and interviewer experience | 6–9 |
-| [8](#phase-8--simplify-hiring-and-protect-applicant-choice) | Hiring and applicant controls | 4–6 |
-| [9](#phase-9--complete-administration-community-and-account-tools) | Administration, community, account and billing | 6–9 |
-| [2A](#phase-2a--optional-interactive-character-hero), optional | Interactive character hero after the core review | +6–10 |
-| [10](#phase-10--validate-the-complete-product) | Cross-product validation and release rehearsal | 5–8 |
-| **Base scope without 2A** | **Includes 20–33 days for phases 0–0C** | **80–123** |
-| **Including optional 2A** | **Subject to the same final release checks** | **86–133** |
+**The 60-second demo.** Open the homepage and move the 3D desk → **Try it now** → give a weak answer → read the feedback → try again → show the skill columns grow → open the code for one hard problem.
 
-[Earlier assumptions and separate art estimates](#budget-and-scope-boundaries) explain the historical ranges. Do not add them to P0–P6.
+Prepare a two-minute story for each of these, in the order problem, options, choice and result:
 
-### How to verify each phase
+1. **Payments.** What happens if the browser closes just after payment?
+2. **3D and speed.** How does the page stay fast with a 3D scene on it?
+3. **AI reliability.** What does the student see when the AI is slow, wrong or offline?
+4. **Security.** How do you know a company cannot read another company's applicants?
+5. **Trade-offs.** Why one Next.js app instead of microservices? What would change at 100 times the traffic?
 
-The source review at `58236c2` included test code. It identified 36 pages, 55 API route files, four workspaces and eight admin views. **The failure scenarios below are hypotheses.** This review did not reproduce production incidents or establish traffic, failure rates, provider settings, service capacity or delivery guarantees.
+Keep it honest. Say that payments are in test mode and demo data is fictional. Only quote numbers you measured, and be ready to explain any code that AI tools helped you write.
 
-1. **Verify before changing behavior.** Use synthetic accounts, isolated database fixtures, intercepted messages and sandbox or simulated provider events. Record the build, steps, expected result, observed result and evidence. Classify each risk as reproduced, not reproduced under stated conditions, or unresolved. An untested path stays open.
-2. **Gate the next dependent phase.** For a reproduced issue, agree on the rule, get approval for the fix, capture a failing test and rerun it after remediation. Keep regression coverage when the current behavior passes. Hold affected work if a critical case remains unresolved. Independent design exploration can continue if authorized.
-3. **Test the monitor too.** In each phase, name an owner, exercise a success and a failure, verify the signal and rehearse recovery. Use opaque request or operation IDs. Exclude answers, audio, resume text, personal details and payment payloads from telemetry. Separate synthetic results from field measurements.
-4. **Review outcomes.** Treat thresholds as proposed starting points. Record counts, denominators and time windows. Investigate any duplicate charge, missing acknowledged answer, unexplained payment or unauthorized score disclosure immediately. Review other trends weekly after an approved release. Set alert thresholds against the baseline before rollout.
+## Working routine
 
-### Implementation phases
+For every step: create a branch → read the existing code → make one small change → test it → review the difference → open a pull request → write two sentences on what you learned. Those notes become your interview answers.
 
-#### Phase 0 — Establish evidence and operating rules
-
-**Goal.** Make the highest-risk journeys reproducible before design or backend decisions depend on them.
-
-- Map registration, permissions, student practice, booking, hiring and subscription flows on desktop, tablet and phone. Capture loading, empty, error and recovery states for each role.
-- Extend the [existing suites](../__tests__/) and [CI checks](../.github/workflows/ci.yml). Use Jest and database integration tests for state changes. Propose Playwright and axe for browser and accessibility coverage. Keep a manual keyboard, screen-reader and real-device pass.
-- Trace [resume storage](../app/api/resume/analyze/route.js), access and deletion. Check the purpose of storing up to 5,000 extracted characters. Inventory public claims, test-mode access and what the [health endpoint](../app/api/health/route.js), [logger](../lib/logger.js) and [analytics](../app/layout.js) can actually detect.
-
-**Dependencies and risk.** Obtain test-environment approval and assign product and engineering owners. Mocked handler tests can miss gaps between browser, provider and database.
-
-**Test gate.** Each role has a repeatable baseline. Each 0A–0C scenario has an owner, fixture, expected state and recovery procedure. Document unavailable test access and hold dependent claims.
-
-**Monitoring.** Trace one synthetic checkout and one interview end to end. Record missing signals, baseline latency and completion counts. Verify redaction and delivery of a test alert.
-
-#### Phase 0A — Verify payment reaches a booking
-
-**Goal.** Give every captured payment one traceable outcome, even when the student closes checkout.
-
-**Evidence and hypothesis.** The [order handler](../app/api/razorpay/order/route.js) returns an order. The [browser callback](../app/dashboard/book/page.js) requests [booking creation](../app/api/bookings/create/route.js) after payment. The [webhook](../app/api/razorpay/webhook/route.js) looks for a `pending_payment` booking and can acknowledge a caught error. Verify whether an interrupted callback or competing slot claim can leave money received without a recoverable booking. The [mocked update test](../__tests__/interviewer-bookings-api.test.js) alone cannot establish that the pending record exists.
-
-**Proposed fix if confirmed.** Save an order linked to the account, expert, service, slot, amount and currency before opening checkout. Hold the slot until expiry or route conflicts to an explicit exception. Make callback and verified webhook use one repeat-safe transition. Persist verified events before acknowledging them, reconcile missed events and let support resolve exceptions without another payment. Keep payment separate from interviewer confirmation.
-
-**Dependencies and risk.** Use phase 0 fixtures and verified test events. Agree on late captures and refund ownership. Compare [Elite benefits](../lib/plans.js) with the charged price. Check [upgrade wording](../app/pricing/page.js) against [verification](../app/api/subscriptions/verify/route.js) and webhook handling. Test interrupted entitlement writes, renewals, plan changes and refunds before publishing benefits.
-
-**Test gate.** In test mode, close the browser after capture, race two buyers, expire a hold, interrupt a write and replay duplicate or reordered events. Reject mismatched account, order or amount. Every capture maps to one paid booking or one visible, assigned exception. Each slot has at most one paid booking. Recovery never reopens a declined booking or grants access twice.
-
-**Monitoring.** Reconcile distinct provider captures against bookings and exceptions. Track unmatched count, duplicate fulfillment, exception age and payment-to-booking time. Alert the payments owner on any mismatch and rehearse closing a case.
-
-#### Phase 0B — Protect credits, saved answers and recovery
-
-**Goal.** One intended round consumes one credit. Students can recover every acknowledged answer and finish without resubmitting it.
-
-**Evidence and hypothesis.** [Start](../app/api/interviews/start/route.js) checks usage, creates a session and increments usage in separate steps. [Answer](../app/api/interviews/answer/route.js) and [completion](../app/api/interviews/complete/route.js) are separate requests. The [client](../app/dashboard/interview/page.js) searches for an unanswered question on resume and can enter the results view without checking for a summary. Check whether concurrent starts, a lost response or a failed finish after the last save can cause double spending, missing evaluations or an empty result. The [React test](../__tests__/student-dashboard.test.js) covers repeated effects.
-
-**Proposed fixes if confirmed**
-
-- Give each start a stable request ID scoped to the student. Reserve the final credit and create the session atomically or make partial writes recoverable. Repeat requests return the original session.
-- Acknowledge a save only after persistence. Identify each attempt by session, question and revision. Deduplicate network retries, reject stale writes and preserve intentional revisions separately. Show draft, saving, saved and failed states.
-- Rebuild answers and feedback by question index from the [owner-scoped report](../app/api/report/route.js). If all answers are saved, retry completion alone. Require a valid summary before showing results and apply statistics once.
-
-**Dependencies and risk.** Use phase 0 fixtures. Agree on discard, draft retention, included retries and failed-start refunds. A local draft may be lost on refresh unless storage is separately approved. Explain that boundary.
-
-**Test gate.** Race two tabs for the last credit. Drop start and save responses, reload mid-round, submit twice, interrupt final completion and retry. Verify one session and debit per successful start, no debit for an unrecoverable failed start, exact saved text and feedback after reload, one statistics update, matching export and rejection of another account's report request.
-
-**Monitoring.** Reconcile debits against unique starts. Compare acknowledged saves with retrievable attempts. Measure recovery success per attempt, stuck completions and duplicate statistics updates. Target zero unexplained debits and 100% retrieval of acknowledged saves in recovery tests.
-
-#### Phase 0C — Verify score provenance and integrity
-
-**Goal.** Students can tell how an answer was evaluated and which scores count toward progress or sharing.
-
-**Evidence and hypothesis.** The [evaluator](../services/langchain.js) identifies rule-based fallback results. [Session summaries](../lib/models.js), [progress](../lib/student-progress.js) and [application averages](../lib/application-score.js) use different inputs. The [live panel](../app/dashboard/interview/page.js) reads the problem-solving field for a communication label. Verify whether fallback estimates, all-skipped rounds or mismatched dimensions distort results across views.
-
-**Recommended policy and fixes if confirmed**
-
-| Source or state | Display and eligibility |
-| --- | --- |
-| Valid AI evaluation, including a measured zero | Record source, model, rubric version, question, attempt and time. Count the first eligible evaluation of the original answer to each question. |
-| Rule-based fallback | Label as an estimate, show actionable guidance and offer re-evaluation without a new interview credit. Exclude estimates from measured averages. |
-| Skipped, unavailable or unknown legacy source | Label each state explicitly. Show no measured score if none qualify. Preserve historical records pending an approved policy. |
-| Deliberate rewrite | Preserve both versions. Show change only for comparable evaluations under the same rubric. Keep revisions separate from the original round and employer snapshot. |
-
-**Dependencies and risk.** Use the attempt history from 0B. Agree on four skill definitions, eligibility, consent and historical handling. Use a shared calculation for live feedback, summary, export, analytics, coaching and opted-in employer scores. Avoid silently rewriting past shares.
-
-**Test gate.** Force evaluator timeout and recovery. Check a known zero, short answer, skipped round, mixed sources, legacy records and a rewrite against hand-scored fixtures. Verify each dimension, denominator, label and export across surfaces. Re-evaluation counts once. No ineligible score contributes to an employer snapshot.
-
-**Monitoring.** Track fallback share of evaluation attempts, unknown sources, re-evaluation recovery, p95 latency and differences between displayed and recomputed totals. Investigate any ineligible shared score. Review a synthetic rubric sample after model changes.
-
-#### Phase 1 — Redesign the candidate and build the shared design system
-
-**Goal.** Make PrepEdge recognizable through the existing candidate and a consistent interface across roles.
-
-**Character brief.** Redesign the candidate in [the current preview](../components/landing/InterviewPreview.jsx) as a stylized 3D student. Preserve the violet hoodie, glasses and headset. The microphone is a supporting desk prop. Typing and speaking should look equally natural.
-
-- Start with a front and three-quarter sketch, then a posed 3D study and a lit render. Show both shoulders and trace each arm through elbow and wrist. Place one hand on the laptop and the other in an open gesture. Check thumb orientation, distinct left and right hands, finger count and contact shadows in every crop.
-- Use a composed studio scene with soft key lighting, a violet rim, tactile materials and a clear silhouette. Pair it with highlighted answer excerpts that show why the revision works. Keep text and controls outside the image.
-- Review a desktop hero and 375px phone crop before finishing the model. Produce a focused hero pose, a welcoming pose for authentication and empty states, and a restrained success pose. Supply lightweight crops for setup, social previews and email. Keep active practice free of decorative motion.
-
-**Shared interface**
-
-- Introduce semantic color tokens. Use the following starting palette and verify it on rendered controls.
-
-| Purpose | Light | Dark |
-| --- | --- | --- |
-| Canvas / surface | `#F8F9FC` / `#FFFFFF` | `#0E1220` / `#171D32` |
-| Text / secondary text | `#14182A` / `#505972` | `#F2F4FC` / `#B8BED5` |
-| Brand / secondary accent | `#5136CE` / `#006E67` | `#B6A7FF` / `#70DED1` |
-| Success / warning | `#13704C` / `#A04219` | `#71D5A1` / `#FDBA74` |
-| Error / information | `#B32243` / `#1661B1` | `#FF93A9` / `#89BEFF` |
-
-- Keep Bricolage Grotesque for headings and DM Sans for interface text. Use 16px body text, 14px labels and 30–36px desktop questions. Use tabular numerals for scores and timers.
-- Use a 4px spacing scale, 12/8/4-column desktop/tablet/mobile grids, 12px controls, 16px panels and subtle elevation. Prefer 44px touch targets. Use a drawer below 900px and compact spacing below 480px.
-- Consolidate overlapping button, card, badge, select, theme and dialog implementations. Standardize field errors, focus, progress, tables, skeletons, retry and empty states.
-- Keep button and focus transitions within 80–120ms, dialogs around 200ms and feedback reveals around 300ms. Honor reduced motion by showing the final state immediately.
-- Group student navigation into Practice, Progress, Opportunities and Learn. Keep account actions easy to reach. Preserve each role's destinations and the existing theme preference.
-
-**Dependencies.** Phase 0 baseline, permission to adapt the character and a budget decision. Approve the character study before full production. Retain Next.js 16, React 19, Tailwind 3, Radix, Lucide, Framer Motion and Recharts. Start in [design.css](../app/design.css), [workspace.css](../app/workspace.css), [shared UI](../components/ui/) and [DashboardShell](../components/layout/DashboardShell.js).
-
-**Risk and mitigation.** Global CSS can change unrelated pages. Map legacy variables to new tokens first and migrate one feature at a time. Check imports before retiring old components.
-
-**Test gate.** Review recognizable features, hand anatomy, pose, mobile crop and contrast with the owner before final renders. Check a form, dialog, table, chart and drawer in both themes with keyboard, touch and reduced motion. Verify familiar destinations still work on unmigrated pages.
-
-**Monitoring.** Track visual regressions, failed image loads and accessibility failures by component. Check each new pose against the approved study.
-
-#### Phase 2 — Demonstrate the product on the public website
-
-**Goal.** Let visitors experience useful feedback within the first minute.
-
-**Key changes**
-
-- Rebuild `/` around the proposed headline **Make your next answer stronger.** Pair the pre-rendered candidate with “Start practicing free” and “Try a sample interview.” Put copy and actions first on mobile.
-- Preserve `/#demo` and `/#how-it-works`. For each of three topics, let visitors choose an answer, see a highlighted passage and one suggestion, then try the second version and compare evidence. Label sample scores as examples. Require no account, payment, recording or live AI call.
-- Follow with a practice-to-progress walkthrough, resume and coaching examples, expert and company entry points, plans, FAQ and footer. Retain existing section links and signed-in workspace destinations.
-- Present all three plans on `/pricing` using shared data. Show the full annual payment, cycle length, student eligibility and provider errors. Route unresolved claims through phase 0.
-- Simplify `/contact`, `/privacy` and `/terms`. Add distinct metadata and social artwork. Review indexing of private pages and the public `/diagrams.html` documentation separately.
-
-**Pricing baseline for review.** The audited plan configuration lists Free at ₹0, Pro at ₹499 for 30 days or ₹4,788 for 365 days, and Elite at ₹999 or ₹9,588 for the same periods. Read these amounts from the shared configuration wherever displayed.
-
-**Dependencies.** Phase 1, approved claims from 0A and 0C, character render, phone poster and [social preview](../app/layout.js). Main files are [app/page.js](../app/page.js), [landing.css](../app/landing.css) and [landing components](../components/landing/).
-
-**Risk and mitigation.** Large artwork can delay the demo. Reserve image dimensions, render essential content immediately and isolate interactive sections.
-
-**Test gate.** A first-time visitor can reach feedback within 60 seconds, retry and explain the change on a phone or by keyboard with WebGL disabled. Check existing anchors, registration roles, payment totals, plain-language recording claims and absence of placeholder endorsements.
-
-**Monitoring.** Measure time to feedback, sample starts reaching comparison, subsequent practice starts and mobile loading performance. Report sample and signed-in journeys separately.
-
-#### Phase 4 — Practice, feedback and retry
-
-**Goal.** A student can improve one answer and explain what changed. Begin with a real three-question round reaching comparison and recovery before expanding other screens.
-
-| Stage of `/dashboard/interview` | Proposed experience |
-| --- | --- |
-| Setup | Offer resume or confirmed discard first. Show role, skill focus, technical/behavioural/mixed type, difficulty, 3–10 questions, time, credit cost and voice or typing. Use the redesigned candidate only in setup. |
-| Practice | Collapse the sidebar. Show one prompt, progress, optional two-minute timer, editable answer, hint, skip and submit. Keep prior answers in a drawer. Distinguish leaving from finishing. Never submit on timeout. |
-| Voice | Record → stop → transcribe → edit → submit. Request permission on demand, release tracks on stop or exit, reject late transcripts from earlier questions and preserve typed text on failure. Offer typing on denial. |
-| Feedback | Cite a specific phrase, explain the missing evidence and suggest one change. Label the evaluation source. For example, ask the student to explain a trade-off that their solution left out. |
-| Retry | Offer **Try this question again** with the same prompt and rubric. Keep the original visible, save the rewrite separately and compare both against the target criterion. A technical retry resumes the same attempt. |
-| Results | Lead with one next exercise, then eligible score, grade, four skills and per-question detail. Allow a new round with explicit credit cost, study topics and text report download. |
-
-**Dependencies.** Phases 0B, 0C and 1. Use the [practice request](../components/student/interview-request.js) and [report endpoint](../app/api/report/route.js). Split the [interview page](../app/dashboard/interview/page.js) into setup, active round, answer composer, recorder and scorecard. Keep the composer above the phone keyboard.
-
-**Risk and mitigation.** Block conflicting actions while saving, recording, transcribing or evaluating. Verify actual upload limits and timeouts before promising voice support. Test several students on shared Wi-Fi because the [rate limiter](../lib/api.js) uses an IP key. If legitimate sessions collide, consider account limits with broader IP protection.
-
-**Test gate.** Run the 0B and 0C suites on typed and recorded rounds. Include permission denial, late transcription, network interruption, reload during retry, early finish and all-skipped results. Confirm both attempts survive, the credit count is correct and the export matches the report. In usability tests, ask students to identify the improvement in their own words.
-
-**Monitoring.** Measure completed rounds per start, voice failures per upload, time to feedback, rewrites per feedback view and improvement on the same rubric criterion among comparable pairs. Report sample size and use human review to check whether a higher score reflects a better answer.
-
-#### Phase 3 — Simplify authentication, onboarding and email
-
-**Goal.** Help each account type reach its first useful action.
-
-**Key changes**
-
-- Use a compact form in [AuthLayout](../components/layout/AuthLayout.jsx) for `/login`, `/signup`, `/forgot-password`, `/reset-password` and `/verify-email`. Show actionable expired-link, resend and delivery-failure states. Keep `/auth/callback` concise and recoverable.
-- Preserve role-specific registration, student social signup, existing OAuth account roles and the supported return to pricing. Keep email verification distinct from interviewer approval.
-- Guide students to a first round, interviewers to profile, service and availability setup, and companies to profile completion and a first listing. Derive onboarding from existing data.
-- Use a lightweight crop of the redesigned candidate in [email templates](../lib/email-template.js) and authentication. Verify actual dispatch, plain text, links and expiry for reset, verification, booking request, booking confirmation and application update messages.
-
-**Dependencies.** Phases 1 and 4, approved static artwork and a test inbox. Preserve [authentication](../lib/auth.js), [OAuth](../lib/auth-options.js), [authorization](../lib/middleware.js) and [role routing](../lib/dashboard-path.js).
-
-**Risk and mitigation.** Redirection mistakes can strand users. Trace each message from its trigger to the test inbox. A template alone cannot establish delivery. Use the [delivery approach](#technology-decisions) for confirmed gaps.
-
-**Test gate.** Sign up and sign out for each supported role. Test disabled accounts, invalid links, interrupted callbacks, resend and provider outages. Verify the correct workspace or recovery action, five message types and usable forms with images blocked.
-
-**Monitoring.** Track signup-to-first-action rates by role, redirect errors, verification failures, send failures and age of outstanding messages.
-
-#### Phase 5 — Connect the student dashboard to progress
-
-**Goal.** Help students decide what to practice next and understand the evidence behind the recommendation.
-
-**Key changes**
-
-- **`/dashboard`** — Prioritize resume, first practice or a targeted round for the weakest measured skill. Follow with today's agenda, weekly activity, progress and recent interviews. Use the welcoming character only when a new student needs a starting point.
-- **`/dashboard/history`** — Provide paginated session rows, expandable feedback and retake. Label search as applying to the loaded page until broader search is supported.
-- **`/dashboard/analytics`** — Lead with a score trend, skill breakdown, weekly practice and role performance. Offer five or ten recent trend points because the current API returns at most ten. Provide readable tables and a single-column phone layout.
-
-**Dependencies.** Phases 0C, 1 and 4. Reuse [student progress](../lib/student-progress.js), [student components](../components/student/) and [analytics data](../app/api/analytics/overview/route.js).
-
-**Risk and mitigation.** Trace the selected skill from the [practice agenda](../components/student/practice-agenda.jsx) through [question selection](../app/api/interviews/start/route.js) and feedback. A displayed focus may have no effect on the exercise. If confirmed, carry the skill into both question selection and evaluation. Offer general practice when evidence is insufficient.
-
-**Test gate.** A new user sees a first action. Returning users can resume or start focused practice. Use contrasting skill fixtures to verify the prompt and feedback change appropriately. Reconcile charts with eligible reports and test filters, saved feedback, retake settings and history after a rewrite.
-
-**Monitoring.** Measure recommended rounds started and completed, seven-day return to practice, mismatched skill assignments and chart-to-report discrepancies.
-
-#### Phase 6 — Improve resume analysis, coaching and study plans
-
-**Goal.** Turn feedback into manageable practice tasks.
-
-**Key changes**
-
-| Route | Key changes |
-| --- | --- |
-| `/dashboard/resume` | Explain the PDF/TXT and 2 MB limits, storage and target role before upload. Prioritize actionable edits, skill gaps and section feedback. Offer prior analyses through the existing history API if approved. |
-| `/dashboard/coach` | Make the conversation primary. Show memory and usage status, confirm memory clearing and keep failed messages available for retry. Separate wording-based practice estimates from interview scores. |
-| `/dashboard/study-plan` | Lead with today's work and a seven-day timeline. Explain the Pro or Elite requirement and one completed interview prerequisite. Warn that choosing a new role updates the saved target role. |
-
-**Dependencies.** Phases 0C and 1, approved privacy and retention rules, [resume history](../app/api/resume/history/route.js), [coach](../app/api/users/coach/route.js) and [study plan](../app/api/users/study-plan/route.js) endpoints.
-
-**Risk and mitigation.** Compare resume history and [analytics responses](../app/api/analytics/overview/route.js) for unnecessary raw text. Check whether a generation timeout leaves a changed profile paired with an old plan. If confirmed, limit returned fields and make partial updates recoverable. Distinguish estimates, missing evaluations and eligible scores.
-
-**Test gate.** Exercise invalid PDFs, exhausted quotas, timeouts and retry. Verify ownership, minimal response fields, role changes, memory clearing and plan eligibility. Check that failed generation cannot consume a second credit on recovery.
-
-**Monitoring.** Track failed uploads, fallback and timeout rates by task, repeated debits and coaching recommendations that lead to a practice start.
-
-#### Phase 7 — Connect expert bookings and interviewer schedules
-
-**Goal.** Make the next commitment clear to both sides of a paid session.
-
-**Key changes**
-
-- **Students** — On `/dashboard/book`, guide users through expert, service, IST slot, notes, amount and payment. On `/dashboard/bookings`, separate upcoming sessions, external meeting links, previous notes and ratings.
-- **Interviewers** — Lead `/interviewer` with the next session and pending requests. Use `/interviewer/bookings` for accept, decline, meeting links, notes and completion. Present `/interviewer/slots` as a calendar with an accessible list, `/interviewer/services` as a priced catalog and `/interviewer/profile` as a professional preview with approval status.
-- Show the booking sequence as payment pending → paid, awaiting interviewer → confirmed → completed. Show distinct states for reconciliation, declined, refund pending, refunded and meeting link pending. Prioritize decisions and joining on phones.
-
-**Dependencies.** Phases 0A, 1 and 3, [interviewer components](../components/interviewer/), [visibility rules](../lib/interviewer-visibility.js), [booking time helpers](../lib/booking-time.js), Razorpay and optional Google Calendar.
-
-**Risk and mitigation.** During reconciliation show the reference, support path and latest status without another payment prompt. Display the server-authoritative amount. Distinguish confirmed events from expected refunds and payouts. Verify [calendar failure recovery](../app/api/bookings/mine/route.js) and actual message dispatch.
-
-**Test gate.** Pending interviewers can prepare their profiles. Only eligible experts appear in the directory. Rerun 0A through both workspaces. Test approval withdrawal, payment failure, confirmation, calendar outage, manual meeting links, decline, completion and rating.
-
-**Monitoring.** Track paid bookings awaiting confirmation, time to meeting link, delivery failures and aging exceptions. Reuse 0A reconciliation alerts.
-
-#### Phase 8 — Simplify hiring and protect applicant choice
-
-**Goal.** Help employers manage applications while keeping students in control of score sharing.
-
-**Key changes**
-
-- **`/company` and `/company/profile`** — Show the hiring funnel, active roles, recent applicants and missing organization details.
-- **`/company/jobs`** — Separate drafts, active listings and closed jobs. Preserve private drafts, the 15-day publication window and confirmation before closing.
-- **`/company/candidates`** — Use a filterable table and detail drawer. On phones, collapse filters and show the first applicant sooner. Preserve applied, reviewed, shortlisted, interviewed, hired and rejected stages.
-- **`/dashboard/jobs`** — Keep job discovery and applications distinct. Explain the recipient, cover note and optional aggregate score snapshot. Allow sharing to be stopped per application.
-
-**Dependencies.** Phases 0C, 1 and 3, [hiring rules](../lib/hiring.js), [score sharing](../lib/application-score.js) and [company components](../components/company/).
-
-**Risk and mitigation.** Score visibility and stage changes affect real people. Keep sharing opt-in, distinguish unshared from zero, exclude transcripts and explain candidate notifications before decisions.
-
-**Test gate.** In a controlled test, publish a draft, apply, share and withdraw a score, update the stage and close the job. Test a different employer, revoked consent and mixed-source scores through the API and UI. Verify retained applications and correct [status notifications](../app/api/company/applicants/route.js).
-
-**Monitoring.** Track failed applications, delayed stage notifications and authorization failures. Investigate any score visible outside the approved consent and eligibility rules.
-
-#### Phase 9 — Complete administration, community and account tools
-
-**Goal.** Make operational tasks consistent and high-impact actions deliberate.
-
-**Key changes**
-
-| Surface | Proposed changes |
-| --- | --- |
-| `/admin` and `?tab=analytics` | Show activity, engagement and approval workload with accessible chart summaries. |
-| `?tab=users` and `?tab=approvals` | Keep role filters, administrator filtering, profile review and explicit access confirmations. Preserve restrictions on self-management. |
-| `?tab=questions` and `?tab=jobs` | Provide structured editing, searchable collections and deliberate removal or closure. |
-| `?tab=activity` and `?tab=settings` | Preserve the audit history and label provider configuration separately from verified service uptime. |
-| Proposed `/admin?tab=resources` | If approved, expose the existing moderation endpoint. Explain that rejecting a pending item deletes it. |
-| `/dashboard/resources` and `/dashboard/community` | Distinguish pending submissions from published resources. Prioritize real discussions and remove sample rankings from the production experience. |
-| `/dashboard/notifications` and shared bell | Provide explicit read actions and avoid routing non-student roles to the student-only center. Use a shared panel for other roles if approved. |
-| `/dashboard/profile` | Group personal, professional, education and link fields. Keep photo upload, read-only email and clear save feedback. |
-| `/dashboard/billing` | Share pricing presentation with the public page. Show usage, expiry, payment history, renewal and cancellation consequences. |
-
-**Dependencies.** Phases 0A–0C, 1 and 3, commercial decisions, [admin views](../components/admin/), [resource moderation](../app/api/admin/resources/route.js), [notification bell](../components/ui/notification-bell.jsx) and existing subscription APIs.
-
-**Risk and mitigation.** Preserve server-side permissions, payment verification and audit events. Use the existing plan source for prices. Confirm high-impact actions and show errors before changing visible state.
-
-**Test gate.** All eight existing admin views work on desktop and mobile. Each role can access relevant notifications. Test Free limits of five interviews and three resume analyses per month and ten coach messages per day. Repeat 0A for 30- and 365-day purchases, tier changes, renewals, interrupted activation and refunds. Check expiry, cancellation through the paid term and audit records for sensitive actions.
-
-**Monitoring.** Reconcile subscription and access states. Track quota discrepancies, missed audit entries, moderation age and role-routing errors.
-
-#### Phase 2A — Optional interactive character hero
-
-**Goal.** Test whether a small character response helps visitors notice feedback and try a revision.
-
-**Key changes.** Keep the approved poster visible while a lightweight character model loads. On sample selection, the candidate turns toward the answer. On retry, a short gesture directs attention to the highlighted improvement. Keep controls in HTML. No camera or microphone permissions, looping idle animation or 3D runtime in authenticated pages.
-
-**Dependencies and risk.** Require separate approval after phases 2 and 4 and before the final phase 10 checks. Review the cost of rigging and mobile optimization. Compare existing Framer Motion transitions with a small Three.js / React Three Fiber prototype only if depth adds value. Try an 80–180 KB poster, 0.5–1.2 MB GLB, 20–40k triangles and 512–1024px textures. Keep the poster if those budgets compromise anatomy or readability.
-
-**Test gate.** Verify reduced motion, load failure, low-power devices, keyboard access and disabled WebGL. Render on demand and stop offscreen. Compare sample completion against the static hero with a pre-agreed sample size and minimum useful lift. Retain the static version if evidence is inconclusive or phase 10 performance targets are missed.
-
-**Monitoring.** Compare demo completion, render failures, fallback frequency, transferred bytes and mobile Web Vitals by variant.
-
-#### Phase 10 — Validate the complete product
-
-**Goal.** Produce a release recommendation with evidence for every major journey.
-
-**Key changes.** Extend [existing tests](../__tests__/), run visual and functional checks, capture final portfolio screenshots with synthetic data, and prepare a release and rollback plan. Keep release authorization separate.
-
-**Dependencies.** All approved phases, controlled test accounts, test-mode provider access and approved browser testing tools.
-
-**Risk and mitigation.** Prior checks cannot establish current production readiness. Record browser, device, test data, result and unresolved limitations. Keep real charges, live messages and production data out of routine regression tests.
-
-**Test gate.** Rerun all earlier gates, including optional features selected for release. Require evidence for each item below.
-
-- **Coverage** — Review all 36 pages, eight existing admin views, approved additions, loading states, empty states, errors, 404s, social previews and email templates.
-- **Responsive behavior** — Check 320–430px phones, 768–900px tablets, 1024–1280px laptops and 1366–1920px desktops. Test landscape, zoom, long text and mobile keyboards in Chromium, Firefox and Safari where available.
-- **Accessibility** — Target [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/). Check normal text at 4.5:1, large text and essential control boundaries at 3:1, keyboard access, focus restoration, screen readers, reduced motion and chart alternatives.
-- **Performance** — Target [Core Web Vitals](https://web.dev/articles/vitals) at the 75th percentile on mobile and desktop separately. Aim for LCP ≤ 2.5 s, INP ≤ 200 ms and CLS ≤ 0.1. Record lab results separately until field data is available.
-- **Regression** — Verify authentication, role boundaries, API compatibility, session recovery, media cleanup, AI failures, quota limits, booking conflicts, payments and hiring privacy. Rehearse backup restoration and rollback with synthetic data. Any unresolved critical integrity, access or recovery case blocks release.
-
-**Monitoring.** Run a simulated failure through alerting, triage, recovery and reconciliation. Record release and rollback owners. After separate release approval, review errors, payment and credit integrity, score eligibility and the practice funnel against baseline at rollout, after 24 hours and after seven days. Pause rollout on critical failures.
-
-### Technology decisions
-
-Retain Next.js, React, MongoDB, existing AI services and provider integrations. Keep saving answers and verifying payments in the application. Use the existing analytics, health checks and structured logs first. Revisit a dedicated error tracker if the team cannot trace a critical test failure within 30 minutes after adding correlation IDs.
-
-**Reliable delivery.** If phase 0A or 3 reproduces lost work, record pending tasks with the business change in MongoDB, using one document or a transaction where supported. Give each task a unique key, bounded retries, a claim expiry and a manual replay path. Verify that a scheduler can run often enough. Test interruption after sending and before marking success. Use provider deduplication where available. Keep the primary interview response interactive.
-
-| Technology | Recommendation and simpler option | Evidence needed to reconsider |
-| --- | --- | --- |
-| Managed job queue | Defer. Start with persistent tasks and a scheduled processor. A queue adds vendor cost and still requires repeat-safe handlers. | Fewer than 99% of important jobs finish within five minutes over seven days despite tuning, with evidence that scheduling or throughput is the bottleneck. |
-| Kafka | Defer. Use stored events and application jobs for reconciliation. A streaming platform adds brokers, schema management and consumer operations. | At least three independent consumers need ordering or replay and the simpler solution misses agreed targets in a load test at twice measured peak. |
-| n8n | Defer. Use existing handlers, email and scheduled summaries. Workflow hosting adds credential management, execution data and support costs. Keep payment, credit, scoring and authorization decisions in application code. | At least three frequently changing internal workflows cost over four hours of manual work per month for two consecutive months. Review data handling and total cost first. |
-
-These are proposed review triggers. Crossing one calls for comparison and approval before adoption.
-
-### Budget and scope boundaries
-
-**Engineering.** The previous 56–85 developer-day estimate assumed a primarily visual redesign and available artwork. The revised **80–123 developer-days** include verification, an allowance for targeted repairs, per-phase integration tests and monitoring, the same-question retry and final validation. At five dedicated days a week, that is roughly **16–25 working weeks** for one experienced full-stack developer. The optional interactive hero adds 6–10 developer-days, bringing the total to **86–133**.
-
-Assume timely reviews, a usable isolated environment, existing provider access in test mode, no major migrations and finished art supplied separately. The 20–33 days in phases 0–0C include investigation and limited repairs to the current flows. Reduce that allowance for risks ruled out. Re-estimate if verification reveals historical payment reconciliation, substantial data repair, new entitlement rules or provider replacement. Exclude approval waits, independent art production and ongoing support from engineering time.
-
-**Retired art allowances.** The following earlier assumptions are preserved for context only. These figures were illustrative, never verified quotes. Commissioning, paid licenses and new hardware are excluded from the portfolio.
-
-| Path | Assumed work | Indicative cost |
-| --- | --- | ---: |
-| In-house static renders | Existing artist, editable rights-cleared model, workstation and free tools. Allow 6–10 artist-days for correction, three poses, lighting and crops. | ₹0–₹5,000 incremental expenses, excluding labor |
-| Commissioned static character and studio | Rebuild from the reference if needed, three poses, simple desk set, desktop and mobile compositions, social and email crops, two review rounds. Assume 10–16 artist-days at ₹4,000–₹6,000/day. | ₹40,000–₹96,000 |
-| Optional interactive asset for 2A | Add rigging, short gestures, optimized mesh and export. Assume 4–8 artist-days at ₹4,000–₹6,000/day. | Additional ₹16,000–₹48,000 |
-
-The earlier commissioned scenario totaled **₹56,000–₹1,44,000** before taxes or separate licenses. An editable model and rights were never established by that estimate. A reference image alone may require a full rebuild. Use the [zero-spend art direction](#design-without-art-spend) for the portfolio.
-
-**Operating costs.** The earlier assumption of ₹0 in new software subscriptions did not account for usage. Hosting, database, AI evaluations, transcription, email, image delivery and payment processing remain usage-dependent. Actual usage, service plans and prices remain unverified.
-
-**Outside this estimate.** Live speech-to-speech interviews, a continuously animated interviewer, webcam assessment, native video rooms, persistent study tasks, payouts, major infrastructure changes and separately scoped optional features require estimates of their own.
-
-### Review checklist
-
-- [ ] Confirm who may run phase 0, which test environment to use and who owns each exception.
-- [ ] Set slot holds, late-payment recovery, subscription carryover and Elite benefit rules.
-- [ ] Agree on credit use, draft retention, included rewrites and the cost of new rounds.
-- [ ] Approve the rubric, score eligibility, legacy treatment, consent and data retention rules.
-- [ ] Review the candidate study, model rights, poses, mobile crop and art budget. Decide on live 3D separately.
-- [ ] Confirm phase order, test gates, monitoring targets and revised estimates after verification.
-- [ ] Authorize implementation phases and any eventual release separately.
-
-</details>
+**Ideas for later:** an animated 3D interviewer, spoken conversation with the AI, team accounts, a mobile app, and other languages.

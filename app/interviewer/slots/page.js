@@ -47,12 +47,14 @@ export default function SlotsPage() {
   };
 
   const deleteSlot = async (id) => {
-    await fetch('/api/slots', {
+    const response = await fetch('/api/slots', {
       method: 'DELETE',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }),
     });
+    const data = await response.json();
+    if (!data.success) return alert(data.message || 'Unable to delete slot');
     setSlots((current) => current.filter((slot) => slot._id !== id));
   };
 

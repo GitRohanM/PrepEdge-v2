@@ -114,7 +114,7 @@ If GitHub rejects `redirect_uri`, compare the registered callback with the URL a
 | Razorpay payments | Use test keys for `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` locally. Set a separate `RAZORPAY_WEBHOOK_SECRET` that matches the webhook configured at the public HTTPS URL ending in `/api/razorpay/webhook`. |
 | Booking calendar events and Meet links | Google client credentials plus `GOOGLE_CALENDAR_REFRESH_TOKEN`. Optional `GOOGLE_CALENDAR_ID` defaults to `primary`. |
 | Cloudinary profile photos | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, and optional `CLOUDINARY_FOLDER` |
-| Hourly rate limits | `CONTACT_RATE_LIMIT_PER_HOUR`, `AI_RATE_LIMIT_PER_HOUR`, and `WHISPER_RATE_LIMIT_PER_HOUR` |
+| Hourly rate limits | `CONTACT_RATE_LIMIT_PER_HOUR` applies per network. `AI_RATE_LIMIT_PER_HOUR` and `WHISPER_RATE_LIMIT_PER_HOUR` apply per account, with a limit 20 times higher per network. |
 
 Add `WHISPER_RATE_LIMIT_PER_HOUR` manually to override the default of 20 transcription requests per hour.
 
@@ -174,6 +174,7 @@ For resume analysis, send `multipart/form-data` with a `resume` file and optiona
 | `npm run lint` | ESLint across the repository |
 | `npm test` | Jest test suites |
 | `npm test -- --runInBand __tests__/email-sender.test.js` | Check sender selection, links, and email artwork with mocked delivery |
+| `npm test -- database` | Payment, account and limit rules against a temporary local MongoDB. The first run downloads MongoDB 7.0.24. |
 | `npm run test:watch` | Rerun affected tests as files change |
 | `npm run test:coverage` | Jest with a coverage report in `coverage/` |
 | `npm run test:ci` | Noninteractive Jest run with coverage |

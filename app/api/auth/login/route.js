@@ -5,17 +5,10 @@ import { setAuthCookies } from '@/lib/auth';
 import { applyRouteRateLimit, getRequestMeta, isValidEmail, normalizeEmail, safeJson } from '@/lib/api';
 import { logInfo, logWarn, logError } from '@/lib/logger';
 import { loginSchema, parseWithSchema } from '@/lib/validation';
+import { isRetiredSocialPassword } from '@/lib/social-login';
 
 export async function POST(request) {
   try {
-    const rateLimitResponse = await applyRouteRateLimit(request, 'auth:login', {
-      limit: 10,
-      windowMs: 60 * 60 * 1000,
-      message: 'Too many login attempts. Please try again later.',
-    });
-    if (rateLimitResponse) return rateLimitResponse;
-
-    await connectDB();
     const body = await safeJson(request);
     const parsed = parseWithSchema(loginSchema, body);
     if (!parsed.success) {
@@ -32,8 +25,19 @@ export async function POST(request) {
     if (!isValidEmail(email))
       return NextResponse.json({ success: false, message: 'Enter a valid email address' }, { status: 400 });
 
+    // Both parts matter: an attacker on another network cannot lock the owner out.
+    const rateLimitResponse = await applyRouteRateLimit(request, 'auth:login', {
+      subject: `${getRequestMeta(request).ip}|${email}`,
+      limit: 10,
+      networkLimit: 100,
+      windowMs: 60 * 60 * 1000,
+      message: 'Too many login attempts. Please try again later.',
+    });
+    if (rateLimitResponse) return rateLimitResponse;
+
+    await connectDB();
     const user = await User.findOne({ email }).select('+password +isVerified');
-    if (!user?.password || !(await user.matchPassword(password))) {
+    if (!user?.password || !(await user.matchPassword(password)) || isRetiredSocialPassword(user, password)) {
       logWarn('auth.login_failed', { ...getRequestMeta(request), email });
       return NextResponse.json({ success: false, message: 'Invalid email or password' }, { status: 401 });
     }

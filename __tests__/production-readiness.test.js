@@ -53,11 +53,12 @@ test('new interviewers can sign in after verification and still need approval', 
 
 test('checkout requires a visible interviewer and configured payment provider', async () => {
   User.exists.mockResolvedValueOnce(null).mockResolvedValueOnce(true);
-  expect((await order(request({ serviceId }))).status).toBe(404);
+  expect((await order(request({ serviceId }))).status).toBe(400); // a slot is required
+  expect((await order(request({ serviceId, slotId: serviceId }))).status).toBe(404);
   expect(User.exists).toHaveBeenCalledWith({
     _id: 'coach', accountType: 'interviewer', isActive: true, isVerified: true, isApprovedInterviewer: true,
   });
-  expect((await order(request({ serviceId }))).status).toBe(503);
+  expect((await order(request({ serviceId, slotId: serviceId }))).status).toBe(503);
   expect((await createBooking(request(booking))).status).toBe(503);
 });
 

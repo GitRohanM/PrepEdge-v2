@@ -5,7 +5,7 @@ import { requireAuth } from '@/lib/middleware';
 import { analyzeResume } from '@/services/langchain';
 import { applyRouteRateLimit } from '@/lib/api';
 import { logError, logWarn } from '@/lib/logger';
-import { checkUsage, incrementUsage } from '@/lib/usage';
+import { consumeUsage, releaseUsage } from '@/lib/usage';
 import { getEffectivePlan } from '@/lib/plans';
 import { upgradeRequired } from '@/lib/upgrade-required';
 
@@ -64,31 +64,22 @@ function calibrateResumeScores(analysis) {
 }
 
 export async function POST(request) {
+  const auth = await requireAuth(request, { requireActive: true, requireVerified: true });
+  if (auth.error) return auth.error;
   const rateLimitResponse = await applyRouteRateLimit(request, 'resume:analyze', {
+    subject: auth.userId,
     limit: Number(process.env.AI_RATE_LIMIT_PER_HOUR || 30),
     windowMs: 60 * 60 * 1000,
     message: 'Resume analysis limit reached for this hour.',
   });
   if (rateLimitResponse) return rateLimitResponse;
-
-  const auth = await requireAuth(request, { requireActive: true, requireVerified: true });
-  if (auth.error) return auth.error;
   await connectDB();
 
-  // Plan gate: Free = 3 analyses / month. Pro+ = unlimited.
   const user = await User.findById(auth.userId)
     .select('plan planStatus planExpiresAt usage usageDay')
     .lean();
-  const usage = checkUsage(user || {}, 'resumeAnalyses');
-  if (!usage.allowed) {
-    return upgradeRequired({
-      feature:      'resume_analysis',
-      requiredPlan: 'pro',
-      currentPlan:  getEffectivePlan(user || {}),
-      usage,
-    });
-  }
 
+  let spent = false;
   try {
     const formData = await request.formData();
     const file = formData.get('resume');
@@ -127,6 +118,18 @@ export async function POST(request) {
     }
 
     const requiredSkills = ROLE_SKILLS[targetRole] || ROLE_SKILLS['Full Stack Developer'];
+    // Plan gate: Free = 3 analyses / month. Pro+ = unlimited. A rejected file costs nothing.
+    const usage = await consumeUsage(user, 'resumeAnalyses');
+    if (!usage.allowed) {
+      return upgradeRequired({
+        feature:      'resume_analysis',
+        requiredPlan: 'pro',
+        currentPlan:  getEffectivePlan(user),
+        usage,
+      });
+    }
+    spent = true;
+
     let analysis = await analyzeResume(resumeText, targetRole, requiredSkills);
 
     // Calibrate scores to ensure complete mathematical and logical alignment
@@ -147,9 +150,9 @@ export async function POST(request) {
       aiSummary: analysis.aiSummary || '',
     });
 
-    await incrementUsage(auth.userId, 'resumeAnalyses');
     return NextResponse.json({ success:true, analysis: { ...analysis, _id: resume._id, analyzedAt: resume.analyzedAt } });
   } catch (err) {
+    if (spent) await releaseUsage(auth.userId, 'resumeAnalyses').catch(() => {});
     logError('resume.analyze_failed', { message: err.message });
     return NextResponse.json({ success:false, message: 'Resume analysis failed. Please try again.' }, { status:500 });
   }

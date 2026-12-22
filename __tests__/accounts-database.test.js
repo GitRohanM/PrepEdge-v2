@@ -1,0 +1,151 @@
+/** @jest-environment node */
+import { POST as login } from '@/app/api/auth/login/route';
+import { POST as logout } from '@/app/api/auth/logout/route';
+import { applyRouteRateLimit } from '@/lib/api';
+import { RateLimitCounter, User } from '@/lib/models';
+import { findOrCreateSocialUser } from '@/lib/social-login';
+import { consumeUsage, releaseUsage } from '@/lib/usage';
+import { withTemporaryDatabase } from '../test-utils/database';
+
+let mockCookies = [];
+jest.mock('@/lib/db', () => ({ connectDB: jest.fn() }));
+jest.mock('@/lib/auth', () => {
+  // The module reads its secrets once, when it loads. CI has no .env file to supply them.
+  Object.assign(process.env, { JWT_ACCESS_SECRET: 'test-only', JWT_REFRESH_SECRET: 'test-only' });
+  return jest.requireActual('@/lib/auth');
+});
+jest.mock('@/services/langchain', () => ({ clearCoachMemory: jest.fn() }));
+jest.mock('next/headers', () => ({
+  cookies: async () => ({ get: name => mockCookies.find(c => c.name === name), getAll: () => mockCookies }),
+}));
+
+withTemporaryDatabase();
+
+beforeEach(() => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+});
+afterEach(() => jest.restoreAllMocks());
+
+const request = (body, ip = '10.0.0.1') => new Request('https://example.invalid/api', {
+  method: 'POST', body: JSON.stringify(body), headers: { 'x-forwarded-for': ip },
+});
+const stored = email => User.findOne({ email }).select('+password').lean();
+const github = (emails, id = '12345') => {
+  global.fetch = jest.fn(async () => Response.json(emails));
+  return {
+    user: { name: 'Asha', email: emails[0]?.email },
+    account: { provider: 'github', providerAccountId: id, access_token: 'test-only' },
+    profile: { login: 'asha' },
+  };
+};
+const google = (email, verified) => ({
+  user: { name: 'Asha', email }, account: { provider: 'google', providerAccountId: 'g1' },
+  profile: { email, email_verified: verified },
+});
+
+describe('Google and GitHub accounts', () => {
+  test('new accounts have no password, including the one older releases generated', async () => {
+    await findOrCreateSocialUser(github([{ email: 'Asha@Example.com', verified: true, primary: true }]));
+    expect(await stored('asha@example.com')).toMatchObject({ isVerified: true, providerId: '12345' });
+    expect((await stored('asha@example.com')).password).toBeUndefined();
+    expect((await login(request({ email: 'asha@example.com', password: 'oauth_github_12345' }))).status).toBe(401);
+  });
+
+  test('accounts from older releases reject the generated password but accept a chosen one', async () => {
+    const user = await User.create({
+      name: 'Old', email: 'old@example.com', isVerified: true,
+      provider: 'github', providerId: '777', password: 'oauth_github_777',
+    });
+    expect((await login(request({ email: user.email, password: 'oauth_github_777' }))).status).toBe(401);
+    user.password = 'Chosen!Pass1';
+    await user.save();
+    expect((await login(request({ email: user.email, password: 'Chosen!Pass1' }))).status).toBe(200);
+  });
+
+  test('joining an unconfirmed account removes the password set by whoever created it', async () => {
+    await User.create({ name: 'Stranger', email: 'asha@example.com', password: 'Stranger!1', verificationToken: 't' });
+    await findOrCreateSocialUser(google('asha@example.com', true));
+    expect(await stored('asha@example.com')).toMatchObject({ isVerified: true });
+    expect((await login(request({ email: 'asha@example.com', password: 'Stranger!1' }))).status).toBe(401);
+  });
+
+  test('joining a confirmed account keeps its password and role', async () => {
+    await User.create({ name: 'Asha', email: 'asha@example.com', password: 'Owner!Pass1', isVerified: true, accountType: 'company' });
+    const user = await findOrCreateSocialUser(google('asha@example.com', true));
+    expect(user.accountType).toBe('company');
+    expect((await login(request({ email: 'asha@example.com', password: 'Owner!Pass1' }))).status).toBe(200);
+  });
+
+  test('an email the provider has not verified opens nothing', async () => {
+    await User.create({ name: 'Asha', email: 'asha@example.com', password: 'Owner!Pass1', isVerified: true });
+    expect(await findOrCreateSocialUser(github([{ email: 'asha@example.com', verified: false, primary: true }]))).toBeNull();
+    expect(await findOrCreateSocialUser(google('asha@example.com', false))).toBeNull();
+    expect(await User.countDocuments()).toBe(1);
+  });
+
+  test('a returning person is recognised even after changing their provider email', async () => {
+    const first = await findOrCreateSocialUser(github([{ email: 'asha@example.com', verified: true }]));
+    const second = await findOrCreateSocialUser(github([{ email: 'new@example.com', verified: true }]));
+    expect(second.id).toBe(first.id);
+  });
+
+  test('signing out expires the provider session cookies as well', async () => {
+    mockCookies = ['__Secure-authjs.session-token.0', '__Secure-authjs.session-token.1', 'authjs.session-token', 'theme']
+      .map(name => ({ name, value: 'x' }));
+    const expired = (await logout()).headers.getSetCookie().filter(c => c.includes('Max-Age=0'));
+    expect(expired).toContainEqual(expect.stringMatching(/^__Secure-authjs\.session-token\.0=;.*Secure/));
+    expect(expired).toContainEqual(expect.stringMatching(/^__Secure-authjs\.session-token\.1=;.*Secure/));
+    expect(expired).toContainEqual(expect.stringMatching(/^authjs\.session-token=;/));
+    expect(expired.some(c => c.startsWith('theme'))).toBe(false);
+  });
+});
+
+describe('usage limits', () => {
+  const load = () => User.findOne().select('plan planStatus planExpiresAt usage usageDay').lean();
+  const spend = async (key, times) => {
+    const user = await load();
+    return (await Promise.all(Array.from({ length: times }, () => consumeUsage(user, key)))).filter(r => r.allowed).length;
+  };
+
+  test('simultaneous requests cannot pass the free limit', async () => {
+    await User.create({ name: 'Asha', email: 'asha@example.com' });
+    expect(await spend('interviews', 12)).toBe(5);
+    expect((await load()).usage.interviews).toBe(5);
+    expect(await consumeUsage(await load(), 'interviews')).toMatchObject({ allowed: false, used: 5, limit: 5, remaining: 0, period: 'month' });
+    expect(await spend('resumeAnalyses', 5)).toBe(3);
+  });
+
+  test('a new period starts at zero and failed work is given back', async () => {
+    await User.create({
+      name: 'Asha', email: 'asha@example.com',
+      usage: { period: '2020-01', interviews: 5, resumeAnalyses: 3 }, usageDay: { period: '2020-01-01', coachMessages: 10 },
+    });
+    expect(await spend('interviews', 5)).toBe(5);
+    await releaseUsage((await load())._id, 'interviews');
+    expect(await spend('interviews', 3)).toBe(1);
+    expect(await spend('coachMessages', 11)).toBe(10);
+  });
+
+  test('paid plans are unlimited', async () => {
+    await User.create({ name: 'Asha', email: 'asha@example.com', plan: 'pro', planExpiresAt: new Date(Date.now() + 1e8) });
+    expect(await spend('interviews', 12)).toBe(12);
+  });
+});
+
+describe('request limits', () => {
+  const options = { limit: 2, networkLimit: 5, windowMs: 3600000 };
+  const attempt = (subject, ip) => applyRouteRateLimit(request({}, ip), 'demo', { ...options, subject });
+
+  test('each person has their own limit on a shared network', async () => {
+    for (let i = 0; i < 2; i++) expect(await attempt('asha@example.com')).toBeNull();
+    expect((await attempt('asha@example.com')).status).toBe(429);
+    expect((await attempt('asha@example.com', '10.0.0.2')).status).toBe(429);
+    expect(await attempt('ravi@example.com')).toBeNull();
+    expect(JSON.stringify(await RateLimitCounter.find().lean())).not.toContain('example.com');
+  });
+
+  test('one network cannot use unlimited identities', async () => {
+    for (let i = 0; i < 5; i++) expect(await attempt('user' + i)).toBeNull();
+    expect((await attempt('user6')).status).toBe(429);
+  });
+});

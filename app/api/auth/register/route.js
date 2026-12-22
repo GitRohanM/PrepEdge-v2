@@ -12,14 +12,6 @@ export async function POST(request) {
     return NextResponse.json({ success: false, message: 'Email delivery is temporarily unavailable. Please try again later.' }, { status: 503 });
   }
   try {
-    const rateLimitResponse = await applyRouteRateLimit(request, 'auth:register', {
-      limit: 5,
-      windowMs: 60 * 60 * 1000,
-      message: 'Too many signup attempts. Please try again later.',
-    });
-    if (rateLimitResponse) return rateLimitResponse;
-
-    await connectDB();
     const body = await safeJson(request);
     if (!body) {
       return NextResponse.json({ success: false, message: 'Invalid request body' }, { status: 400 });
@@ -59,6 +51,16 @@ export async function POST(request) {
     if (!/[^A-Za-z0-9]/.test(password))
       return NextResponse.json({ success: false, message: 'Password must contain at least one special character (!@#$%^&* etc.)' }, { status: 400 });
 
+    const rateLimitResponse = await applyRouteRateLimit(request, 'auth:register', {
+      subject: email,
+      limit: 5,
+      networkLimit: 60,
+      windowMs: 60 * 60 * 1000,
+      message: 'Too many signup attempts. Please try again later.',
+    });
+    if (rateLimitResponse) return rateLimitResponse;
+
+    await connectDB();
     const exists = await User.findOne({ email });
     if (exists)
       return NextResponse.json({ success: false, message: 'An account with this email already exists' }, { status: 409 });

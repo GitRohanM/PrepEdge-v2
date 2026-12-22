@@ -77,18 +77,26 @@ describe('validation', () => {
   });
 
   describe('razorpayOrderSchema (security)', () => {
-    it('does NOT accept amount from the client', () => {
+    it('does NOT accept amount or currency from the client', () => {
       const r = parseWithSchema(razorpayOrderSchema, {
         amount: 999,
+        currency: 'IDR',
         serviceId: 'aaaaaaaaaaaaaaaaaaaaaaaa',
+        slotId: 'bbbbbbbbbbbbbbbbbbbbbbbb',
       });
-      // amount is silently ignored — server derives it
+      // amount and currency are silently ignored — server sets them
       expect(r.success).toBe(true);
       expect(r.data.amount).toBeUndefined();
+      expect(r.data.currency).toBeUndefined();
     });
 
     it('requires a 24-char hex serviceId', () => {
       const r = parseWithSchema(razorpayOrderSchema, { serviceId: 'short' });
+      expect(r.success).toBe(false);
+    });
+
+    it('requires a slot, because checkout reserves it', () => {
+      const r = parseWithSchema(razorpayOrderSchema, { serviceId: 'aaaaaaaaaaaaaaaaaaaaaaaa' });
       expect(r.success).toBe(false);
     });
 
@@ -98,7 +106,6 @@ describe('validation', () => {
         slotId: 'bbbbbbbbbbbbbbbbbbbbbbbb',
       });
       expect(r.success).toBe(true);
-      expect(r.data.currency).toBe('INR');
     });
   });
 

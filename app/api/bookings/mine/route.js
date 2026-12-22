@@ -14,15 +14,18 @@ export async function GET(request) {
 
   const user = await User.findById(auth.userId);
   let bookings;
+  // An unpaid checkout is not a booking yet. Interviewers also never see failed claims.
 
   if (user.accountType === 'interviewer') {
-    bookings = await Booking.find({ interviewer: auth.userId })
+    bookings = await Booking.find({ interviewer: auth.userId, status: { $nin: ['pending_payment', 'refund_due'] } })
+      .select('-razorpaySignature')
       .populate('student', 'name email phone')
       .populate('service', 'type duration price')
       .populate('slot', 'date startTime endTime isBooked')
       .sort({ createdAt: -1 });
   } else {
-    bookings = await Booking.find({ student: auth.userId })
+    bookings = await Booking.find({ student: auth.userId, status: { $ne: 'pending_payment' } })
+      .select('-razorpaySignature')
       .populate('interviewer', 'name currentCompany expertise')
       .populate('service', 'type duration price')
       .populate('slot', 'date startTime endTime isBooked')
@@ -109,7 +112,7 @@ export async function PUT(request) {
   if (status === 'cancelled' && booking.slot) {
     const released = await TimeSlot.updateOne(
       { _id: booking.slot._id, interviewer: auth.userId, isBooked: true },
-      { $set: { isBooked: false } }
+      { $set: { isBooked: false }, $unset: { bookedBy: 1 } }
     );
     if (released.modifiedCount) booking.slot.isBooked = false;
   }
