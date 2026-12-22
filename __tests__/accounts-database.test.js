@@ -9,6 +9,11 @@ import { withTemporaryDatabase } from '../test-utils/database';
 
 let mockCookies = [];
 jest.mock('@/lib/db', () => ({ connectDB: jest.fn() }));
+jest.mock('@/lib/auth', () => {
+  // The module reads its secrets once, when it loads. CI has no .env file to supply them.
+  Object.assign(process.env, { JWT_ACCESS_SECRET: 'test-only', JWT_REFRESH_SECRET: 'test-only' });
+  return jest.requireActual('@/lib/auth');
+});
 jest.mock('@/services/langchain', () => ({ clearCoachMemory: jest.fn() }));
 jest.mock('next/headers', () => ({
   cookies: async () => ({ get: name => mockCookies.find(c => c.name === name), getAll: () => mockCookies }),
@@ -16,12 +21,10 @@ jest.mock('next/headers', () => ({
 
 withTemporaryDatabase();
 
-const env = process.env;
 beforeEach(() => {
-  process.env = { ...env, JWT_ACCESS_SECRET: 'test-only', JWT_REFRESH_SECRET: 'test-only' };
   jest.spyOn(console, 'warn').mockImplementation(() => {});
 });
-afterEach(() => { process.env = env; jest.restoreAllMocks(); });
+afterEach(() => jest.restoreAllMocks());
 
 const request = (body, ip = '10.0.0.1') => new Request('https://example.invalid/api', {
   method: 'POST', body: JSON.stringify(body), headers: { 'x-forwarded-for': ip },
