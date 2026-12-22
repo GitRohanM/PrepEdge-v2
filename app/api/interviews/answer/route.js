@@ -39,13 +39,23 @@ export async function POST(request) {
     if (!session || session.user.toString() !== auth.userId) {
       return NextResponse.json({ success: false, message: 'Session not found' }, { status: 404 });
     }
-    if (session.status === 'completed') {
+    const retry = body.retry === true;
+    if (session.status === 'completed' && !retry) {
       return NextResponse.json({ success: false, message: 'This session is already completed' }, { status: 400 });
     }
 
     const answerDoc = session.answers[questionIndex];
     if (!answerDoc) {
       return NextResponse.json({ success: false, message: 'Invalid question index' }, { status: 400 });
+    }
+    if (retry) {
+      if (!answerDoc.userAnswer || answerDoc.skipped) {
+        return NextResponse.json({ success: false, message: 'Answer this question once before you try it again.' }, { status: 409 });
+      }
+      // Anything shorter is scored as a skip, which would make a meaningless comparison.
+      if (answer.length < 10 || answer === '(Skipped)') {
+        return NextResponse.json({ success: false, message: 'Write a little more before you submit.' }, { status: 400 });
+      }
     }
 
     // Fetch key concepts for richer evaluation
@@ -65,6 +75,15 @@ export async function POST(request) {
         success: false,
         message: 'AI evaluation is temporarily unavailable. Please try submitting again in a moment.',
       }, { status: 503 });
+    }
+
+    if (retry) {
+      // Writes only this field, so the first answer cannot change.
+      await Session.updateOne(
+        { _id: session._id, user: auth.userId, 'answers._id': answerDoc._id },
+        { $set: { 'answers.$.retry': { userAnswer: answer, evaluation, timeSpent: timeSpent || 0 } } },
+      );
+      return NextResponse.json({ success: true, evaluation });
     }
 
     answerDoc.userAnswer = answer || '(Skipped)';

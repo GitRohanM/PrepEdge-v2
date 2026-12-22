@@ -132,7 +132,7 @@ The site is live and the repository is public, so this comes before any visual w
 
 1. **Keep the last answer after a refresh.** Built in the new practice page: the text is saved in the browser and comes back with **Resume interview**. Confirm it on the live site after release. It does not follow the student to another device.
 2. **Show words live while speaking.** Built with Deepgram, because browsers' own speech services proved unreliable: Edge offers one that often returns nothing. The recorder's own pieces of sound are streamed, so the microphone opens once. The browser's service is the backup, and the page says when neither works. Groq still writes the final answer.
-3. **Try a question again and compare both answers** (items 2 and 3 below), with the 3D score blocks.
+3. **Try a question again and compare both answers** (items 2 and 3 below), with the 3D score blocks. Built: the first answer never changes and still decides the round's score, and only the latest extra try is kept beside it. Highlighting the improved phrase is not built; the page lists the newly covered points instead.
 
 This is the heart of the product and of your demo.
 

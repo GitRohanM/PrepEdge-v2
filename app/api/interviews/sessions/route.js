@@ -62,6 +62,7 @@ export async function GET(request) {
             answered:     Boolean(a.userAnswer && a.userAnswer !== ''),
             // Lets a resumed round show earlier answers beside the right question
             ...(a.userAnswer && { answer: a.userAnswer, evaluation: a.evaluation }),
+            ...(a.retry && { retry: { answer: a.retry.userAnswer, evaluation: a.retry.evaluation } }),
           }))
         : undefined,
     }));

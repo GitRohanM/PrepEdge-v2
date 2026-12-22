@@ -34,6 +34,7 @@ import { logError }                           from '@/lib/logger';
 // Create each client only when a runtime AI operation needs it.
 let fastModel;
 let smartModel;
+let scoringModel;
 const chatModel = process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-120b';
 
 function getFastModel() {
@@ -54,30 +55,41 @@ function getSmartModel() {
   }));
 }
 
+// Scoring needs steady marks and a complete reply. Reasoning uses the same token
+// allowance as the reply, so too much of it can cut the scores off halfway.
+function getScoringModel() {
+  return (scoringModel ??= new ChatGroq({
+    apiKey:      process.env.GROQ_API_KEY,
+    model:       chatModel,
+    temperature: 0.2,
+    maxTokens:   2500,
+    ...(chatModel.startsWith('openai/gpt-oss') && { reasoningEffort: 'low' }),
+  }).withStructuredOutput(evaluationSchema, { name: 'evaluation' }));
+}
+
 // ─────────────────────────────────────────────────────────────────
 // STRUCTURED OUTPUT PARSERS  (real LangChain StructuredOutputParser + Zod)
 // ─────────────────────────────────────────────────────────────────
-const evaluationParser = StructuredOutputParser.fromZodSchema(
-  z.object({
-    score:                  z.number().min(0).max(100).describe('Overall score 0-100'),
-    clarity:                z.number().min(0).max(100),
-    depth:                  z.number().min(0).max(100),
-    relevance:              z.number().min(0).max(100),
-    conceptUnderstanding:   z.number().min(0).max(100),
-    communicationClarity:   z.number().min(0).max(100),
-    realWorldApplication:   z.number().min(0).max(100),
-    problemSolvingApproach: z.number().min(0).max(100),
-    sentiment:              z.enum(['Excellent','Good','Average','Needs Work','Poor']),
-    feedback:               z.string().describe('2-3 sentences of specific actionable feedback'),
-    strengths:              z.array(z.string()).describe('2-3 specific strengths'),
-    improvements:           z.array(z.string()).describe('2-3 actionable improvements'),
-    keywordsMatched:        z.array(z.string()),
-    keywordsMissed:         z.array(z.string()),
-    followUpQuestion:       z.string(),
-    modelAnswerHint:        z.string().describe('2-3 sentence hint, not a full answer'),
-    suggestedTopics:        z.array(z.string()).describe('2-4 topics to study'),
-  })
-);
+const evaluationSchema = z.object({
+  attemptsQuestion:       z.boolean().describe('false for random characters, nonsense, or text that says nothing about the question. true for any real attempt, even a wrong one'),
+  score:                  z.number().min(0).max(100).describe('Overall score 0-100'),
+  clarity:                z.number().min(0).max(100),
+  depth:                  z.number().min(0).max(100),
+  relevance:              z.number().min(0).max(100),
+  conceptUnderstanding:   z.number().min(0).max(100).describe('How correct and complete the ideas are'),
+  communicationClarity:   z.number().min(0).max(100).describe('How clear and well organised the answer is'),
+  realWorldApplication:   z.number().min(0).max(100).describe('How well it links to real use, such as an example or a use case'),
+  problemSolvingApproach: z.number().min(0).max(100).describe('How well it reasons, such as comparing options or explaining why'),
+  sentiment:              z.enum(['Excellent','Good','Average','Needs Work','Poor']),
+  feedback:               z.string().describe('2-3 sentences of specific actionable feedback'),
+  strengths:              z.array(z.string()).describe('2-3 specific strengths'),
+  improvements:           z.array(z.string()).describe('2-3 actionable improvements'),
+  keywordsMatched:        z.array(z.string()),
+  keywordsMissed:         z.array(z.string()),
+  followUpQuestion:       z.string(),
+  modelAnswerHint:        z.string().describe('2-3 sentence hint, not a full answer'),
+  suggestedTopics:        z.array(z.string()).describe('2-4 topics to study'),
+});
 
 const resumeParser = StructuredOutputParser.fromZodSchema(
   z.object({
@@ -238,39 +250,49 @@ export async function clearCoachMemory(userId) {
 // 1. EVALUATE ANSWER
 //    LCEL chain: ChatPromptTemplate | ChatGroq | StructuredOutputParser
 // ─────────────────────────────────────────────────────────────────
+// The model tends to give a few polite points for nonsense, so the zero is decided here.
+const MARKS = ['score', 'clarity', 'depth', 'relevance', 'conceptUnderstanding', 'communicationClarity', 'realWorldApplication', 'problemSolvingApproach'];
+const zeroMarks = { ...Object.fromEntries(MARKS.map(mark => [mark, 0])), sentiment: 'Poor', strengths: [], keywordsMatched: [] };
+
+// Pages join these points with semicolons.
+const withoutFullStop = point => point.trim().replace(/\.$/, '');
+
 export async function evaluateAnswer(question, answer, role, keyConcepts = []) {
   if (!answer || answer.trim().length < 10 || answer === '(Skipped)') {
     return skippedEval(keyConcepts);
   }
 
-  try {
-    const formatInstructions = evaluationParser.getFormatInstructions();
-
-    const prompt = ChatPromptTemplate.fromMessages([
-      ['system', `You are a senior technical interviewer evaluating a {role} candidate in a spoken interview.
+  const prompt = ChatPromptTemplate.fromMessages([
+    ['system', `You are a senior technical interviewer evaluating a {role} candidate in a spoken interview.
 Reward clear concise answers with real examples. 3-4 sentences + a concrete example = 85+ score.
 Scoring: 90-100=excellent+example+tradeoffs | 75-89=correct+clear | 60-74=vague+no example | 40-59=partial | 0-39=incorrect
-{format_instructions}`],
-      ['human', `QUESTION: "{question}"\nCANDIDATE'S ANSWER: "{answer}"\nKEY CONCEPTS EXPECTED: {concepts}`],
-    ]);
+Give every mark out of 100. Not every question tests every skill directly. In that case, judge the skill from what the answer does show, close to the overall score. A real attempt that is wrong still gets low marks, not 0.`],
+    ['human', `QUESTION: "{question}"\nCANDIDATE'S ANSWER: "{answer}"\nKEY CONCEPTS EXPECTED: {concepts}`],
+  ]);
+  const input = {
+    role,
+    question,
+    answer,
+    concepts: keyConcepts.length ? keyConcepts.join(', ') : 'general technical accuracy',
+  };
 
-    // Real LangChain LCEL: prompt | model | parser
-    const chain = RunnableSequence.from([prompt, getFastModel(), evaluationParser]);
-
-    const result = await chain.invoke({
-      role,
-      question,
-      answer,
-      concepts:             keyConcepts.length ? keyConcepts.join(', ') : 'general technical accuracy',
-      format_instructions:  formatInstructions,
-    });
-
-    return { ...result, modelUsed: `groq/${chatModel}`, evaluatedAt: new Date() };
-
-  } catch (err) {
-    logError('langchain.evaluate_failed', { message: err.message });
-    return evaluateAnswerFallback(question, answer, role, keyConcepts);
+  // LangChain repeats a busy or dropped request itself, but not a reply that was cut off or malformed.
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const { attemptsQuestion, ...result } = await RunnableSequence.from([prompt, getScoringModel()]).invoke(input);
+      return {
+        ...result,
+        strengths: result.strengths.map(withoutFullStop),
+        improvements: result.improvements.map(withoutFullStop),
+        ...(!attemptsQuestion && zeroMarks),
+        modelUsed: `groq/${chatModel}`, evaluatedAt: new Date(),
+      };
+    } catch (err) {
+      logError('langchain.evaluate_failed', { attempt, message: err.message });
+      if (err.status === 429) break; // asking again would only use up more of the limit
+    }
   }
+  return evaluateAnswerFallback(question, answer, role, keyConcepts);
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -525,6 +547,8 @@ function evaluateAnswerFallback(question, answer, role, keyConcepts = []) {
   if (hasStructure)   score += 10;
   if (matched.length) score += Math.min(20, matched.length * 7);
   score = Math.min(90, score);
+  // Real sentences contain everyday words. Random letters do not.
+  const isNonsense = !matched.length && !/\b(the|an?|is|are|was|to|and|or|of|in|on|it|i|we|you|for|with|that|this|when|can|use|used)\b/i.test(answer);
   const sentiment = score>=85?'Excellent':score>=70?'Good':score>=55?'Average':score>=40?'Needs Work':'Poor';
   return {
     score, clarity: Math.min(90,35+(hasStructure?20:0)+(!isTooShort?15:0)),
@@ -542,6 +566,7 @@ function evaluateAnswerFallback(question, answer, role, keyConcepts = []) {
     followUpQuestion: missed.length?`Explain ${missed[0]} with a real-world example`:'Describe a project where you applied this.',
     modelAnswerHint: keyConcepts.length?`A strong answer covers: ${keyConcepts.join(', ')} with a concrete example.`:'Include definition, importance, and a real example.',
     suggestedTopics: missed.slice(0,3), modelUsed:'rule-based-fallback', evaluatedAt: new Date(), _fallback:true,
+    ...(isNonsense && { ...zeroMarks, feedback: 'This doesn’t answer the question. Try again in full sentences.' }),
   };
 }
 
