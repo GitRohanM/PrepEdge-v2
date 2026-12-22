@@ -71,7 +71,7 @@ export function ProfilePhotoPicker({ value, onChange, name, square = false, titl
   return (
     <div className="rounded-2xl border border-slate-200 bg-slate-50/70 dark:bg-slate-900 dark:border-slate-700 p-4">
       <div className="flex items-center gap-4 mb-4">
-        <ProfileAvatar src={value} name={name} className="w-20 h-20 text-3xl shadow-sm" square={square} />
+        <ProfileAvatar src={value} name={name} className="w-20 h-20 flex-none text-3xl" square={square} />
         <div>
           <div className="font-bold text-slate-900 dark:text-slate-100">{title}</div>
           <p className="text-sm text-muted-foreground mt-1">{description}</p>

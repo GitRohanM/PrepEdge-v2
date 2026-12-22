@@ -37,7 +37,7 @@ These are sensible defaults, so work can start. Change any of them before the st
 
 ## The 3D design
 
-**Changed on 22 December 2026.** The first toon-style desk did not look 3D, so the homepage now uses one realistic blue interview room. Blue is always the room and yellow is always the candidate's voice. The views are still pictures rendered in advance from [room.py](../scratch/interview-room/README.md), so visitors download no 3D code. The notes below about cream, violet, toon materials and live scenes describe the earlier idea. The colours and type live in [design.css](../app/design.css), so the whole app shares them. The student sidebar, Overview, Resume, AI Coach, Study Plan, Analytics, History, Book Session, My Bookings, Job Board, Resources and Community are redesigned. The other dashboard pages have the new colours but still need their layouts improved, one group at a time.
+**Changed on 22 December 2026.** The first toon-style desk did not look 3D, so the homepage now uses one realistic blue interview room. Blue is always the room and yellow is always the candidate's voice. The views are still pictures rendered in advance from [room.py](../scratch/interview-room/README.md), so visitors download no 3D code. The notes below about cream, violet, toon materials and live scenes describe the earlier idea. The colours and type live in [design.css](../app/design.css), so the whole app shares them. The student sidebar, Overview, Resume, AI Coach, Study Plan, Analytics, History, Book Session, My Bookings, Job Board, Resources, Community, Profile, Billing and Notifications are redesigned. The other dashboard pages have the new colours but still need their layouts improved, one group at a time.
 
 ### Where 3D appears
 
@@ -269,8 +269,8 @@ At the last count, tests covered 33% of lines, and 39 of 55 API files had no cov
 | Company hiring | The applicant list has no page limit | Paged list, and candidates are told about changes |
 | Resources | Admins have no approval screen, so new links stay hidden. The API for it exists | An approval tab in admin |
 | Community | No way to remove a post | Delete and report |
-| Notifications | "View all" sends every role to the student page | Each role has a working list |
-| Profile photo | Uploads fail on Vercel without Cloudinary | A clear message, or initials instead |
+| Profile photo | Uploads need Cloudinary on Vercel. Without it, students see a clear message | Set the Cloudinary keys |
+| Elite plan | The advertised discount on expert sessions is not applied at checkout | Apply it, or stop advertising it |
 
 ## Before using any external service
 

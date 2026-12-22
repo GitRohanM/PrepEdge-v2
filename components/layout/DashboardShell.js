@@ -169,7 +169,7 @@ export default function DashboardShell({ children, navItems, roleName, accountTy
             {basePath === '/dashboard' && <Link href="/dashboard/billing" className="plan-link">{user.planSummary?.plan || 'Free'} plan</Link>}
             {topBarExtra}
             <AnimatedThemeToggler />
-            <NotificationBell />
+            <NotificationBell basePath={basePath} />
             <AccountMenu {...account} compact />
           </header>
           <main className="workspace-content">{children}</main>

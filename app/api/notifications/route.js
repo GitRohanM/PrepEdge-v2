@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/db';
 import { Notification } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { safeJson } from '@/lib/api';
+import { objectId } from '@/lib/admin/server';
 
 // GET — fetch user's notifications
 export async function GET(request) {
@@ -11,18 +12,21 @@ export async function GET(request) {
   await connectDB();
 
   const url = new URL(request.url);
-  const limit = Math.min(parseInt(url.searchParams.get('limit') || '20'), 50);
+  const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get('limit'), 10) || 20));
+  const page = Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1);
   const unreadOnly = url.searchParams.get('unread') === 'true';
 
   const query = { user: auth.userId };
   if (unreadOnly) query.isRead = false;
 
-  const notifications = await Notification.find(query)
-    .sort({ createdAt: -1 })
-    .limit(limit)
+  // One extra row shows whether an older page exists, without counting every notification.
+  const rows = await Notification.find(query)
+    .sort({ createdAt: -1, _id: -1 })
+    .skip((page - 1) * limit)
+    .limit(limit + 1)
     .lean();
 
-  return NextResponse.json({ success: true, notifications });
+  return NextResponse.json({ success: true, notifications: rows.slice(0, limit), pagination: { page, hasMore: rows.length > limit } });
 }
 
 // POST — create a notification (internal use)
@@ -58,14 +62,14 @@ export async function PUT(request) {
   await connectDB();
 
   const body = await safeJson(request);
-  const { notificationIds, markAllRead } = body;
+  const { notificationIds, markAllRead } = body || {};
 
   if (markAllRead) {
     await Notification.updateMany(
       { user: auth.userId, isRead: false },
       { isRead: true }
     );
-  } else if (notificationIds?.length) {
+  } else if (Array.isArray(notificationIds) && notificationIds.length && notificationIds.every(objectId)) {
     await Notification.updateMany(
       { _id: { $in: notificationIds }, user: auth.userId },
       { isRead: true }
@@ -84,9 +88,9 @@ export async function DELETE(request) {
   await connectDB();
 
   const body = await safeJson(request);
-  const { notificationId } = body;
+  const { notificationId } = body || {};
 
-  if (!notificationId) {
+  if (!objectId(notificationId)) {
     return NextResponse.json({ success: false, message: 'notificationId is required' }, { status: 400 });
   }
 

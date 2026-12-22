@@ -109,7 +109,7 @@ All 16 Mongoose models are in `lib/models.js`. Interview answers and community r
 
 ### Payments
 
-Amounts are always derived on the server. Subscriptions create a `pending` row with the order, then activate through either `/api/subscriptions/verify` or the Razorpay webhook, whose activation logic is duplicated and must stay in step. Bookings differ: the `Booking` row is created only after checkout, as `paid`, and the interviewer then confirms or declines it. Simulated booking checkout works only in development with both Razorpay keys unset. Subscriptions have no simulated mode.
+Amounts are always derived on the server. Subscriptions create a `pending` row with the order, then `/api/subscriptions/verify` and the Razorpay webhook both activate it through `lib/subscriptions.js`. Paying again for the same plan adds time; a different plan starts at once and replaces the time left. Bookings hold the slot and create a `pending_payment` row with the order, then the browser and the webhook both settle it through `lib/booking-payments.js`, and the interviewer confirms or declines it. Simulated booking checkout works only in development with both Razorpay keys unset. Subscriptions have no simulated mode.
 
 ### AI
 
