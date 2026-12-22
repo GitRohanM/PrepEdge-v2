@@ -201,3 +201,16 @@ section[id], div[id] { scroll-margin-top: calc(var(--nav-height) + 12px); }
 @keyframes breathe { to { opacity: .45; } }
 @keyframes fill-bar { from { transform: scaleX(0); } }
 @keyframes fill-arc { from { stroke-dashoffset: var(--circumference); } }
+
+/* Scores on the blue room */
+.score-bars { display: grid; gap: 20px; }
+.score-bars li { display: grid; grid-template-columns: 1fr auto; align-items: end; row-gap: 6px; font-size: 18px; font-weight: 600; }
+.score-bars b { font-stretch: 112%; font-weight: 800; font-size: 34px; line-height: 1; letter-spacing: -.03em; }
+.score-bars i { grid-column: 1 / -1; height: 26px; min-width: 4px; border-radius: 3px; background: var(--voice); }
+
+/* Confirmation */
+.practice-mask { position: fixed; inset: 0; z-index: 60; background: #03124299; }
+.room-theme.practice-dialog { position: fixed; top: 50%; left: 50%; z-index: 61; width: min(460px, 100vw - 40px); padding: 28px; border-radius: 6px; background: var(--panel); transform: translate(-50%, -50%); }
+.room-theme.practice-dialog h2 { font-size: 28px; }
+.practice-dialog p { margin: 12px 0 24px; }
+.practice-dialog div { display: flex; flex-wrap: wrap; gap: 10px; }

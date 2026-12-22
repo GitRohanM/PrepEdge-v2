@@ -1,405 +1,158 @@
 'use client';
-import { EmptyState } from '@/components/ui/empty-state';
-import { CountUp } from '@/components/ui/count-up';
+
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { handleUpgradeRequired } from '@/lib/handle-upgrade-required';
-import { Card } from '@/components/ui/PrepCard';
-import { GradientButton } from '@/components/ui/GradientButton';
-import { Pill } from '@/components/ui/Pill';
-import { ProgressBar } from '@/components/ui/ProgressBar';
-import { ProgressRing } from '@/components/ui/ProgressRing';
-import { Alert, AlertDesc } from '@/components/ui/alert';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ErrorCard } from '@/components/ui/error-card';
 import FileUpload from '@/components/ui/file-upload';
-import { motion } from 'framer-motion';
-import { Sparkles, FileText, Zap, ChevronLeft, AlertCircle } from 'lucide-react';
+import { SkeletonCard } from '@/components/ui/skeleton-card';
+import { useWorkspaceList } from '@/components/ui/use-workspace-list';
+import { ScoreBars } from '@/components/student/score-bars';
+import { handleUpgradeRequired } from '@/lib/handle-upgrade-required';
+import { PRACTICE_ZONE } from '@/lib/student-progress';
+import '../tools.css';
 
-const ROLES = [
-  'Full Stack Developer',
-  'Frontend Developer',
-  'Backend Engineer',
-  'Data Scientist',
-  'ML Engineer',
-  'DevOps Engineer',
-  'Android Developer',
-  'System Design'
+const ROLES = ['Full Stack Developer', 'Frontend Developer', 'Backend Engineer', 'Data Scientist', 'ML Engineer', 'DevOps Engineer', 'Android Developer', 'System Design'];
+const checks = [
+  ['Applicant tracking', 'Can hiring software read it, and does it use the words employers search for?'],
+  ['Skills', 'Do your skills match what the role needs?'],
+  ['Format', 'Is it consistent, well ordered and a sensible length?'],
+  ['Content', 'Do you show results, with numbers where you can?'],
 ];
+const sections = [['summary', 'Summary'], ['experience', 'Experience'], ['skills', 'Skills'], ['education', 'Education'], ['formatting', 'Formatting']];
+const dateLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: PRACTICE_ZONE });
+
+// When every AI attempt fails, the server returns zeros instead of a real score. Older ones are saved without a flag.
+const unscored = analysis => analysis._fallback || (!analysis.scores?.overall && /AI analysis is temporarily unavailable/.test(analysis.aiSummary));
+
+function List({ title, items }) {
+  if (!items?.length) return null;
+  return <section><h2>{title}</h2><ul className="plain-list">{items.map((item, i) => <li key={i}>{item}</li>)}</ul></section>;
+}
+
+function Result({ analysis, onBack }) {
+  const { scores = {}, sectionFeedback = {}, recommendations = [] } = analysis;
+  const missed = unscored(analysis);
+  const feedback = missed ? [] : sections.filter(([key]) => sectionFeedback[key]);
+  return (
+    <div className="tool-page">
+      <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={18} aria-hidden="true" /> Analyze another resume</button>
+      <section className="score-band">
+        <div>
+          <h1>{missed ? 'We couldn’t score this resume.' : <>Your resume scores {scores.overall ?? 0} out of 100.</>}</h1>
+          <p>{missed ? 'AI analysis was unavailable, so only the skill check below is complete. Please try again in a few minutes.' : analysis.aiSummary}</p>
+          {!missed && analysis.hiringRecommendation && <p>Would it get an interview? <b>{analysis.hiringRecommendation}.</b></p>}
+        </div>
+        {!missed && <ScoreBars label="Score for each part of your resume" scores={[
+          { name: 'Applicant tracking', score: scores.ats || 0 }, { name: 'Skills', score: scores.skills || 0 },
+          { name: 'Format', score: scores.format || 0 }, { name: 'Content', score: scores.content || 0 },
+        ]} />}
+      </section>
+      <div className="tool-columns">
+        <div>
+          {!missed && recommendations.length > 0 && (
+            <section><h2>Fix these first</h2><ol className="fix-list">{recommendations.map((item, i) => <li key={i}>{item}</li>)}</ol></section>
+          )}
+          {feedback.length > 0 && (
+            <section><h2>Section by section</h2>
+              <dl className="section-notes">{feedback.map(([key, name]) => <div key={key}><dt>{name}</dt><dd>{sectionFeedback[key]}</dd></div>)}</dl>
+            </section>
+          )}
+        </div>
+        <aside>
+          <List title={'Skills to add for ' + (analysis.targetRole || 'this role')} items={analysis.missingSkills} />
+          <List title="Skills we found" items={analysis.matchedSkills} />
+          {!missed && <List title="What works" items={analysis.topStrengths} />}
+          {!missed && <List title="Biggest gaps" items={analysis.criticalGaps} />}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function PastAnalyses({ onOpen }) {
+  const { items, loading, failed, retry } = useWorkspaceList('/api/resume/history', 'resumes');
+  if (!loading && !failed && !items.length) return null;
+  return (
+    <section className="past-analyses">
+      <h2>Past analyses</h2>
+      {loading ? <SkeletonCard label="Loading past analyses" /> : failed ? <ErrorCard compact message="We couldn’t load your past analyses." onRetry={retry} /> : (
+        <ul>
+          {items.map(item => (
+            <li key={item._id}>
+              <button type="button" onClick={() => onOpen(item)}>
+                <span><b>{item.originalFilename || 'Resume'}</b>{item.targetRole}, {dateLabel.format(new Date(item.createdAt))}</span>
+                <strong>{unscored(item) ? 'Not scored' : item.scores?.overall ?? 0}</strong><ArrowRight size={18} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 export default function ResumePage() {
   const router = useRouter();
   const [file, setFile] = useState(null);
-  const [targetRole, setTargetRole] = useState('Full Stack Developer');
+  const [targetRole, setTargetRole] = useState(ROLES[0]);
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(null);
+  const [analysis, setAnalysis] = useState(null);
   const [error, setError] = useState('');
 
-  const analyze = async () => {
-    if (!file) return;
+  function open(result) {
+    setAnalysis(result);
+    window.scrollTo?.({ top: 0 });
+  }
+
+  async function analyze(event) {
+    event.preventDefault();
+    if (!file || loading) return;
     setLoading(true);
     setError('');
-    setResult(null);
-    const fd = new FormData();
-    fd.append('resume', file);
-    fd.append('targetRole', targetRole);
+    const form = new FormData();
+    form.append('resume', file);
+    form.append('targetRole', targetRole);
     try {
-      const res = await fetch('/api/resume/analyze', {
-        method: 'POST',
-        credentials: 'include',
-        body: fd
-      });
-      const data = await res.json();
-      if (handleUpgradeRequired(res, data, router)) {
-        setLoading(false);
-        return;
-      }
-      if (data.success) setResult(data.analysis);
-      else setError(data.message || 'Analysis failed');
+      const response = await fetch('/api/resume/analyze', { method: 'POST', credentials: 'include', body: form });
+      const data = await response.json();
+      if (handleUpgradeRequired(response, data, router)) return;
+      if (data.success) open({ ...data.analysis, targetRole });
+      else setError(data.message || 'We couldn’t analyze that resume. Please try again.');
     } catch {
-      setError('Network error. Please try again.');
+      setError('We couldn’t connect. Check your internet and try again.');
     } finally {
       setLoading(false);
     }
-  };
+  }
 
-  const hrVariant = {
-    'Strong Yes': 'success',
-    'Yes': 'success',
-    'Maybe': 'warning',
-    'No': 'danger'
-  };
+  function choose(next) {
+    const readable = !next || ['application/pdf', 'text/plain'].includes(next.type);
+    setFile(readable ? next : null);
+    setError(readable ? '' : 'Choose a PDF or TXT file.');
+  }
 
+  if (analysis) return <Result analysis={analysis} onBack={() => { setAnalysis(null); setFile(null); }} />;
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.3 }}
-      className="space-y-6"
-    >
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-extrabold tracking-[-0.03em] text-[#0f172a] dark:text-white leading-tight">
-            Resume <span className="gradient-text">Analyzer</span>
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            Check how well your resume matches a role and see what to improve.
-          </p>
-        </div>
-
-        {result && (
-          <button
-            onClick={() => {
-              setResult(null);
-              setFile(null);
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold transition-all border border-transparent shadow-sm"
-          >
-            <ChevronLeft size={14} /> Analyze Another Resume
-          </button>
-        )}
+    <div className="tool-page">
+      <h1>Resume check</h1>
+      <p className="tool-lead">See how your resume fits a role, and what to fix first.</p>
+      <div className="resume-start">
+        <form onSubmit={analyze}>
+          <label className="tool-field">Target role
+            <select value={targetRole} disabled={loading} onChange={event => setTargetRole(event.target.value)}>{ROLES.map(role => <option key={role}>{role}</option>)}</select>
+          </label>
+          <FileUpload label="Choose your resume or drop it here" sublabel="PDF or TXT, up to 2 MB" disabled={loading} onFileSelect={choose} />
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <button type="submit" className="ink-button" disabled={!file || loading}>{loading ? 'Reading your resume…' : 'Analyze resume'}</button>
+          {loading && <p role="status">This can take up to a minute.</p>}
+        </form>
+        <section className="resume-checks" aria-labelledby="checks-title">
+          <h2 id="checks-title">What we check</h2>
+          <dl>{checks.map(([name, detail]) => <div key={name}><dt>{name}</dt><dd>{detail}</dd></div>)}</dl>
+        </section>
       </div>
-
-      {!result ? (
-        <div className="grid grid-cols-12 gap-6">
-          {/* Left panel: Upload Form */}
-          <div className="col-span-12 lg:col-span-8 space-y-5">
-            <Card className="!p-6 sm:!p-8">
-              <div className="space-y-6">
-                <div className="space-y-2">
-                  <label htmlFor="target-role" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">
-                    Target role
-                  </label>
-                  <select id="target-role" aria-label="Target role"
-                    className="w-full px-4 py-2.5 rounded-xl border text-sm font-semibold text-[#0f172a] bg-white dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-200"
-                    style={{ borderColor: 'rgba(0,0,0,0.07)' }}
-                    value={targetRole}
-                    onChange={(e) => setTargetRole(e.target.value)}
-                  >
-                    {ROLES.map((r) => (
-                      <option key={r}>{r}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <FileUpload
-                  accept=".pdf,.txt,application/pdf,text/plain"
-                  multiple={false}
-                  maxFiles={1}
-                  label="Choose a resume or drop it here" disabled={loading}
-                  sublabel="PDF or TXT files only"
-                  onFileSelect={(f) => {
-                    if (f && (f.type === 'application/pdf' || f.type === 'text/plain' || f.name.endsWith('.txt'))) {
-                      setFile(f);
-                      setError('');
-                    } else if (f) {
-                      setFile(null);
-                      setError('Please upload a PDF or TXT file.');
-                    } else {
-                      setFile(null);
-                    }
-                  }}
-                />
-
-                {error && (
-                  <Alert variant="destructive" className="rounded-xl border border-red-500/20 bg-red-500/5 text-negative">
-                    <AlertDesc className="flex items-center gap-2 font-bold text-xs">
-                      <AlertCircle size={14} /> {error}
-                    </AlertDesc>
-                  </Alert>
-                )}
-
-                <GradientButton onClick={analyze} disabled={!file || loading} fullWidth size="lg" className="h-12 shadow-lg shadow-blue-500/10">
-                  {loading ? (
-                    <span className="flex items-center gap-2">
-                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      Analyzing with AI...
-                    </span>
-                  ) : (
-                    'Analyze resume →'
-                  )}
-                </GradientButton>
-              </div>
-            </Card>
-          </div>
-
-          {/* Right panel: Static Info & Suggestions */}
-          <div className="col-span-12 lg:col-span-4 space-y-5">
-            <Card>
-              <h3 className="text-base font-bold text-[#0f172a] mb-3 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-purple-500" />
-                <span>Why ATS Analysis?</span>
-              </h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Most top companies use Applicant Tracking Systems (ATS) to filter resumes. Our analyzer scans your resume against core parameters to optimize your chances.
-              </p>
-            </Card>
-
-            <Card>
-              <h3 className="text-base font-bold text-[#0f172a] mb-4">
-                ATS Compatibility Tips
-              </h3>
-              <div className="space-y-3.5">
-                {[
-                  'Avoid complex tables, columns, or graphs which confuse parsers.',
-                  'Use standard, clean fonts (Arial, Times New Roman, Calibri).',
-                  'Incorporate exact keyword matches from the job description.',
-                  'Format experience with clear bold dates and bold company names.'
-                ].map((tip, idx) => (
-                  <div key={idx} className="flex gap-2.5 items-start">
-                    <span className="w-5 h-5 rounded-full bg-indigo-50 dark:bg-slate-800 text-indigo-500 flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">
-                      {idx + 1}
-                    </span>
-                    <span className="text-[13px] text-slate-600 dark:text-muted-foreground leading-relaxed font-semibold">
-                      {tip}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-12 gap-6">
-          {/* Left panel: Parsed Sections & Detailed feedback */}
-          <div className="col-span-12 lg:col-span-8 space-y-5">
-            {result._fallback && (
-              <div className="flex items-center gap-2 px-4 py-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs text-caution font-bold">
-                ⚡ Smart rule-based analysis (Groq AI temporarily unavailable)
-              </div>
-            )}
-
-            {/* Section-by-section Feedback */}
-            {result.sectionFeedback && Object.entries(result.sectionFeedback).filter(([, v]) => v).length > 0 ? (
-              Object.entries(result.sectionFeedback)
-                .filter(([, v]) => v)
-                .map(([sectionName, feedbackText]) => (
-                  <Card key={sectionName} className="relative">
-                    <h3 className="text-base font-bold text-[#0f172a] mb-2 capitalize flex items-center gap-2">
-                      <FileText size={16} className="text-indigo-400" />
-                      {sectionName} Section
-                    </h3>
-                    <p className="text-[13px] text-muted-foreground leading-relaxed font-semibold">
-                      {feedbackText}
-                    </p>
-                  </Card>
-                ))
-            ) : (
-              <EmptyState compact icon={FileText} title="No section feedback available" />
-            )}
-
-            {/* Skill Gap Detector */}
-            {(result.matchedSkills?.length > 0 || result.missingSkills?.length > 0) && (
-              <Card>
-                <h3 className="text-base font-bold text-[#0f172a] mb-4">
-                  Skill Gap Detector
-                </h3>
-                <div className="grid grid-cols-1 gap-4">
-                  {result.matchedSkills?.length > 0 && (
-                    <div>
-                      <div className="text-[11px] font-semibold uppercase text-positive tracking-wide mb-2">
-                        Matched Skills
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {result.matchedSkills.map((s) => (
-                          <span
-                            key={s}
-                            className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/20 text-positive border border-emerald-100 dark:border-emerald-900"
-                          >
-                            {s}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {result.missingSkills?.length > 0 && (
-                    <div>
-                      <div className="text-[11px] font-semibold uppercase text-negative tracking-wide mb-2">
-                        Missing Skills
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {result.missingSkills.map((s) => (
-                          <span
-                            key={s}
-                            className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-red-50 dark:bg-red-950/20 text-negative border border-red-100 dark:border-red-900"
-                          >
-                            {s}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </Card>
-            )}
-
-            {/* AI Suggestions / Recommendations */}
-            {result.recommendations?.length > 0 && (
-              <Card>
-                <h3 className="text-base font-bold text-[#0f172a] mb-3 flex items-center gap-1.5">
-                  <Zap className="w-4 h-4 text-caution animate-pulse" />
-                  <span>AI Suggestions</span>
-                </h3>
-                <ol className="space-y-2.5 list-decimal list-inside text-xs">
-                  {result.recommendations.map((r, i) => (
-                    <li key={i} className="text-[13px] text-muted-foreground leading-relaxed font-semibold">
-                      {r}
-                    </li>
-                  ))}
-                </ol>
-              </Card>
-            )}
-          </div>
-
-          {/* Right panel: Scores & Suggestions */}
-          <div className="col-span-12 lg:col-span-4 space-y-5">
-            {/* Overall Score */}
-            <Card className="flex flex-col items-center py-8 relative overflow-hidden">
-              {/* Subtle background glow */}
-              <div
-                className="absolute top-0 left-1/2 -translate-x-1/2 w-40 h-40 rounded-full blur-3xl opacity-20"
-                style={{
-                  background: (result.scores?.overall || 0) >= 70
-                    ? 'radial-gradient(circle, #3b82f6, #0b4cc4)'
-                    : (result.scores?.overall || 0) >= 45
-                      ? 'radial-gradient(circle, #f59e0b, #f97316)'
-                      : 'radial-gradient(circle, #ef4444, #f97316)'
-                }}
-              />
-              <ProgressRing
-                value={result.scores?.overall || 0}
-                max={100}
-                size={150}
-                strokeWidth={12}
-                color="gradient"
-                label="Overall Match Rating"
-                showGrade
-              />
-
-              {/* Top Strengths & Critical Gaps below the ring */}
-              {(result.topStrengths?.length > 0 || result.criticalGaps?.length > 0) && (
-                <div className="w-full mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                  {result.topStrengths?.length > 0 && (
-                    <div>
-                      <div className="text-[10px] font-bold uppercase text-positive tracking-wider mb-1.5 flex items-center gap-1">
-                        <span>💪</span> Top Strengths
-                      </div>
-                      {result.topStrengths.slice(0, 2).map((s, i) => (
-                        <p key={i} className="text-[12px] text-slate-600 dark:text-muted-foreground leading-relaxed font-medium ml-4">
-                          • {s}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                  {result.criticalGaps?.length > 0 && (
-                    <div>
-                      <div className="text-[10px] font-bold uppercase text-negative tracking-wider mb-1.5 flex items-center gap-1">
-                        <span>⚠️</span> Critical Gaps
-                      </div>
-                      {result.criticalGaps.slice(0, 2).map((g, i) => (
-                        <p key={i} className="text-[12px] text-slate-600 dark:text-muted-foreground leading-relaxed font-medium ml-4">
-                          • {g}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </Card>
-
-            {/* Hiring Recommendation */}
-            <Card>
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-[#0f172a] flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-purple-500" />
-                  <span>Hiring Verdict</span>
-                </h3>
-                <Pill variant={hrVariant[result.hiringRecommendation] || 'muted'} size="sm">
-                  {result.hiringRecommendation || 'Maybe'}
-                </Pill>
-              </div>
-              {result.aiSummary && (
-                <p className="text-xs text-muted-foreground leading-relaxed mt-3 font-semibold">
-                  {result.aiSummary}
-                </p>
-              )}
-            </Card>
-
-            {/* Section Scores */}
-            <Card>
-              <h3 className="text-base font-bold text-[#0f172a] dark:text-white mb-4">
-                Section Scores
-              </h3>
-              <div className="space-y-4">
-                {[
-                  { label: 'ATS Compatibility', value: result.scores?.ats || 0, color: 'var(--meter-blue)', icon: '🔍' },
-                  { label: 'Skills Match', value: result.scores?.skills || 0, color: 'var(--meter-purple)', icon: '🎯' },
-                  { label: 'Formatting & Style', value: result.scores?.format || 0, color: 'var(--meter-green)', icon: '📐' },
-                  { label: 'Content Quality', value: result.scores?.content || 0, color: 'var(--meter-amber)', icon: '✍️' }
-                ].map((s) => (
-                  <div key={s.label}>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-[13px] font-medium text-muted-foreground flex items-center gap-1.5">
-                        <span className="text-sm">{s.icon}</span>
-                        {s.label}
-                      </span>
-                      <span className="text-[13px] font-bold" style={{ color: s.color }}>
-                        <CountUp value={s.value} />%
-                      </span>
-                    </div>
-                    <ProgressBar label={s.label} value={s.value} color={s.color} height={6} />
-                    <p className="text-[11px] text-muted-foreground mt-1 font-medium">
-                      {s.value >= 80 ? 'Excellent — meets industry standards' :
-                       s.value >= 60 ? 'Good — minor improvements needed' :
-                       s.value >= 40 ? 'Needs work — review AI suggestions' :
-                       'Critical — significant improvements required'}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          </div>
-        </div>
-      )}
-    </motion.div>
+      <PastAnalyses onOpen={open} />
+    </div>
   );
 }

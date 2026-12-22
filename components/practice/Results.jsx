@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { Plus } from 'lucide-react';
+import { ScoreBars } from '@/components/student/score-bars';
 import { downloadReport, isEstimate, skillAverages, wasSkipped } from './round';
 
 export function Results({ round, onAgain }) {
@@ -33,9 +34,7 @@ export function Results({ round, onAgain }) {
             </div>
           </div>
           {scored && (
-            <ul className="practice-skills" aria-label="Average score for each skill">
-              {skills.map(({ key, name, score }) => <li key={key}><span>{name}</span><b>{score}</b><i style={{ width: score + '%' }} /></li>)}
-            </ul>
+            <ScoreBars scores={skills} label="Average score for each skill" />
           )}
         </section>
 

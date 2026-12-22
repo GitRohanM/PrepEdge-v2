@@ -86,10 +86,6 @@
 .practice-outcome > div > div { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 .room-theme .practice-plain { background: transparent; box-shadow: inset 0 0 0 2px #fff; }
 .room-theme .practice-plain:not(:disabled):hover { background: #ffffff26; box-shadow: inset 0 0 0 2px #fff; }
-.practice-skills { display: grid; gap: 20px; }
-.practice-skills li { display: grid; grid-template-columns: 1fr auto; align-items: end; row-gap: 6px; font-size: 18px; font-weight: 600; }
-.practice-skills b { font-stretch: 112%; font-weight: 800; font-size: 34px; line-height: 1; letter-spacing: -.03em; }
-.practice-skills i { grid-column: 1 / -1; height: 26px; min-width: 4px; border-radius: 3px; background: var(--voice); }
 .practice-review { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 48px 6%; padding-block: 64px 88px; }
 .room-theme .practice-review h2 { font-size: clamp(26px, 2.6vw, 36px); margin-bottom: 18px; }
 .practice-review details { border-top: 1px solid var(--rule); }
@@ -103,13 +99,6 @@
 .practice-review blockquote { padding: 14px 16px; border-radius: 6px; background: var(--lavender); }
 .practice-review aside h3 { margin: 22px 0 6px; font-family: inherit; font-size: 17px; font-weight: 700; letter-spacing: 0; }
 .practice-review aside li { padding-block: 8px; border-top: 1px solid var(--rule); }
-
-/* Confirmation */
-.practice-mask { position: fixed; inset: 0; z-index: 60; background: #03124299; }
-.room-theme.practice-dialog { position: fixed; top: 50%; left: 50%; z-index: 61; width: min(460px, 100vw - 40px); padding: 28px; border-radius: 6px; background: var(--panel); transform: translate(-50%, -50%); }
-.room-theme.practice-dialog h2 { font-size: 28px; }
-.practice-dialog p { margin: 12px 0 24px; }
-.practice-dialog div { display: flex; flex-wrap: wrap; gap: 10px; }
 
 @media (max-width: 900px) {
   .practice-setup { grid-template-columns: minmax(0, 1fr); }

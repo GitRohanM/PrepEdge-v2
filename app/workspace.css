@@ -129,7 +129,7 @@
 .admin-metric .text-slate-400 { color: var(--copy); }
 
 .upload-drop { padding: 20px; text-wrap: balance; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; width: 100%; min-height: 240px; border: 2px dashed var(--grape); color: var(--copy); background: var(--lavender); font-size: 14px; border-radius: 6px; }
-.upload-drop .sticker { background: var(--sun); margin-bottom: 12px; }
+.upload-drop .sticker { background: var(--grape); color: var(--paper); margin-bottom: 12px; }
 .upload-drop:hover, .upload-drop[data-dragging=true] { background: var(--paper); }
 .upload-drop b { color: var(--ink); font: 700 20px var(--display-font); }
 .upload-item { display: flex; align-items: center; gap: 10px; font-size: 14px; margin-top: 16px; }
