@@ -36,7 +36,7 @@ function QuestionEditor({ question: q, onSaved }) {
 }
 
 export function Questions() {
-  return <Collection endpoint="questions" title="Question bank" description="Manage the questions used in mock interviews."
+  return <Collection endpoint="questions" title="Question bank" description="Questions used in mock interviews."
     action={onSaved => <QuestionEditor onSaved={onSaved} />}
     search="Search question bank" empty="No matching questions"
     initial={{ status: 'active' }} filters={[
@@ -60,7 +60,7 @@ export function Questions() {
 }
 
 export function Jobs() {
-  return <Collection endpoint="jobs" title="Job moderation" description="Review published roles across companies. Drafts stay private."
+  return <Collection endpoint="jobs" title="Jobs" description="Published jobs from every company. Drafts stay private."
     search="Search jobs or companies" empty="No matching listings"
     filters={[[ 'status', 'Listing status', [['', 'All listings'], ['active', 'Active'], ['closed', 'Closed']] ]]}
     columns={['Job', 'Company', 'Status', 'Applicants', 'Details']}

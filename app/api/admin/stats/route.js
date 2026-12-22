@@ -1,4 +1,4 @@
-import { AdminEvent, User, Session, Resume, Question, JobListing } from '@/lib/models';
+import { AdminEvent, User, Session, Resume, Resource, Question, JobListing } from '@/lib/models';
 import { adminRoute, ok } from '@/lib/admin/server';
 import { publishedJobs } from '@/lib/admin/listings';
 import { chartRange, chartRows, dateGroup, percentage } from '@/lib/admin/metrics';
@@ -20,11 +20,12 @@ export const GET = adminRoute(async (request, auth, params) => {
   const range = { $gte: start, $lt: end };
   const pending = { accountType: 'interviewer', isActive: true, isVerified: true, isApprovedInterviewer: { $ne: true } };
   const [
-    roles, pendingCount, queue, totalSessions, totalResumes, totalQuestions, activeJobs,
+    roles, pendingCount, pendingResources, queue, totalSessions, totalResumes, totalQuestions, activeJobs,
     scores, joins, completions, engagement, events,
   ] = await Promise.all([
     User.aggregate([{ $group: { _id: '$accountType', count: { $sum: 1 } } }]),
     User.countDocuments(pending),
+    Resource.countDocuments({ isApproved: false }),
     User.find(pending).sort({ createdAt: 1, _id: 1 }).limit(3).select('name expertise createdAt').lean(),
     Session.countDocuments({ status: 'completed' }),
     Resume.countDocuments(),
@@ -58,7 +59,7 @@ export const GET = adminRoute(async (request, auth, params) => {
     stats: {
       totalUsers: roles.reduce((sum, row) => sum + row.count, 0),
       students: count('student'), interviewers: count('interviewer'), companies: count('company'),
-      totalSessions, totalQuestions, totalResumes, activeJobs, pendingCount,
+      totalSessions, totalQuestions, totalResumes, activeJobs, pendingCount, pendingResources,
       avgScore: scores.length ? Math.round(scores[0].average) : null, scoredSessions: scores[0]?.count ?? 0,
     },
     period: { learners, started, finished, inProgress, abandoned, completion: percentage(finished, started) },

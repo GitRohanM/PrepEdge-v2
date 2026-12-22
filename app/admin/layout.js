@@ -1,7 +1,8 @@
 'use client';
 import { Suspense } from 'react';
 import './admin.css';
-import { LayoutGrid, Users, HelpCircle, Briefcase, Settings, Shield, UserCheck, ChartColumn, History } from 'lucide-react';
+import { LayoutGrid, Users, HelpCircle, Briefcase, Settings, UserCheck, ChartColumn, History, Library, MessagesSquare } from 'lucide-react';
+import { SkeletonCard } from '@/components/ui/skeleton-card';
 import DashboardShell from '@/components/layout/DashboardShell';
 
 const NAV = [
@@ -10,18 +11,12 @@ const NAV = [
   { path: '/admin?tab=approvals', label: 'Approvals', icon: UserCheck, group: 'Administration' },
   { path: '/admin?tab=questions', icon: HelpCircle, label: 'Questions', group: 'Administration' },
   { path: '/admin?tab=jobs',     icon: Briefcase,  label: 'Jobs',       group: 'Administration' },
+  { path: '/admin?tab=resources', icon: Library, label: 'Resources', group: 'Administration' },
+  { path: '/admin?tab=community', icon: MessagesSquare, label: 'Community', group: 'Administration' },
   { path: '/admin?tab=analytics', label: 'Analytics', icon: ChartColumn, group: 'Platform' },
   { path: '/admin?tab=activity', label: 'Activity log', icon: History, group: 'Platform' },
   { path: '/admin?tab=settings', icon: Settings,    label: 'Settings',  group: 'Platform' },
 ];
-
-function AdminBadge() {
-  return (
-    <span className="plan-link inline-flex items-center gap-1">
-      <Shield size={10} /> Admin
-    </span>
-  );
-}
 
 function AdminLayoutInner({ children }) {
   return (
@@ -30,7 +25,6 @@ function AdminLayoutInner({ children }) {
       roleName="Admin"
       basePath="/admin"
       accountTypeCheck={user => user.isAdmin === true}
-      topBarExtra={<AdminBadge />}
     >
       {children}
     </DashboardShell>
@@ -39,18 +33,7 @@ function AdminLayoutInner({ children }) {
 
 export default function AdminLayout({ children }) {
   return (
-    <Suspense fallback={
-      <div className="loading-root">
-        <div className="loading-brand">
-          <div className="loading-logo">
-            <Shield size={16} color="white" />
-          </div>
-          <span className="loading-name">PrepEdge</span>
-        </div>
-        <div className="loading-spinner" />
-        <span className="loading-text">Loading admin panel…</span>
-      </div>
-    }>
+    <Suspense fallback={<SkeletonCard label="Loading admin" />}>
       <AdminLayoutInner>{children}</AdminLayoutInner>
     </Suspense>
   );

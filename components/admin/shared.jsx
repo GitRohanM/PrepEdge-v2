@@ -46,7 +46,7 @@ export function Heading({ title, description, state, children }) {
     <div><h1>{title}</h1><p>{description}</p></div>
     <div className="adm-actions">{children}
       <button type="button" className="outline-button" disabled={state.loading} onClick={state.retry}>
-        <RefreshCw size={15} /> Refresh
+        <RefreshCw size={16} aria-hidden="true" /> Refresh
       </button>
     </div>
   </header>;
@@ -81,16 +81,15 @@ export function Modal({ title, trigger, label, primary, endpoint, method, onSave
   }}>
     <Dialog.Trigger className={primary ? 'ink-button small' : 'outline-button'} aria-label={label}>{trigger}</Dialog.Trigger>
     <Dialog.Portal>
-      <Dialog.Overlay className="adm-overlay">
-        <Dialog.Content className="adm-dialog" aria-describedby={undefined}>
-          <div className="adm-between">
-            <Dialog.Title>{title}</Dialog.Title>
-            <Dialog.Close className="icon-action" disabled={busy} aria-label="Close dialog"><X size={18} /></Dialog.Close>
-          </div>
-          {children({ save, busy, close: () => setOpen(false) })}
-          {error && <p role="alert">{error}</p>}
-        </Dialog.Content>
-      </Dialog.Overlay>
+      <Dialog.Overlay className="practice-mask" />
+      <Dialog.Content className="room-theme adm-dialog" aria-describedby={undefined}>
+        <div className="adm-dialog-title">
+          <Dialog.Title>{title}</Dialog.Title>
+          <Dialog.Close className="icon-action" disabled={busy} aria-label="Close dialog"><X size={20} /></Dialog.Close>
+        </div>
+        {children({ save, busy, close: () => setOpen(false) })}
+        {error && <p className="form-error" role="alert">{error}</p>}
+      </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;
 }
@@ -99,10 +98,10 @@ export function Confirm({ action, children, busy, onConfirm, onCancel, danger = 
   return <div className="adm-confirm">
     <p>{children}</p>
     <div className="adm-actions">
-      <button className="outline-button" disabled={busy} onClick={onCancel}>Cancel</button>
       <button className="ink-button small" data-danger={danger} disabled={busy} onClick={onConfirm}>
         {busy ? 'Saving…' : action}
       </button>
+      <button className="outline-button" disabled={busy} onClick={onCancel}>Cancel</button>
     </div>
   </div>;
 }
@@ -133,9 +132,9 @@ export function Collection({ endpoint, listKey = endpoint, title, description, s
   return <>
     <Heading title={title} description={description} state={state}>{action?.(onSaved)}</Heading>
     {children}
-    <section className="card-base adm-collection" aria-label={title}>
+    <section className="adm-collection" aria-label={title}>
       <div className="adm-filters">
-        <label><Search size={17} /><input type="search" aria-label={search} placeholder={search}
+        <label><Search size={19} aria-hidden="true" /><input type="search" aria-label={search} placeholder={search}
           value={term} maxLength={100} onChange={e => { setNotice(null); setTerm(e.target.value); }} /></label>
         {filters.map(([key, name, options]) =>
           <select key={key} aria-label={name} value={query[key] ?? ''}
