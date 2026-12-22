@@ -134,6 +134,7 @@ test('applications ignore client scores, default to private and average only com
     { summary: { avgScore: 0, answeredQuestions: 1 } },
     { summary: { avgScore: 0, answeredQuestions: 0 } },
     { summary: { avgScore: null } },
+    { summary: { avgScore: 90, answeredQuestions: 2 }, answers: [{ evaluation: { modelUsed: 'groq/test' } }, { evaluation: { modelUsed: 'rule-based-fallback' } }] },
   ]));
   await apply(req({ jobId: id, shareScore: true, mockScore: 100 }));
   expect(Session.find).toHaveBeenCalledWith({ user: 'owner', status: 'completed' });

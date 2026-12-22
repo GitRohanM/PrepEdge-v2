@@ -36,7 +36,7 @@ function Job({ job, when, children, action }) {
   );
 }
 
-function Apply({ job, average, applied, onApplied }) {
+function Apply({ job, average, rounds, applied, onApplied }) {
   const [message, setMessage] = useState('');
   const [shareScore, setShareScore] = useState(false);
   async function send() {
@@ -51,7 +51,7 @@ function Apply({ job, average, applied, onApplied }) {
       </label>
       {average != null && (
         <label className="check-field"><input type="checkbox" checked={shareScore} onChange={event => setShareScore(event.target.checked)} />
-          <span><b>Share my practice average, {average}%</b> Only this number is shared, and you can hide it later.</span>
+          <span><b>Share my practice average, {average}%</b> {rounds > 0 && `From ${rounds} ${rounds === 1 ? 'interview' : 'interviews'} scored by AI. `}Only this number is shared, and you can hide it later.</span>
         </label>
       )}
     </FormDialog>
@@ -106,7 +106,7 @@ function Openings({ applications }) {
           <ul className="connect-list">
             {list.items.map(job => (
               <Job key={job._id} job={job} when={listingAge(job)}
-                action={!applications.loading && <Apply job={job} average={applications.data?.mockScore} applied={applied.has(job._id)} onApplied={saved => applications.setItems(all => [saved, ...all])} />} />
+                action={!applications.loading && <Apply job={job} average={applications.data?.mockScore} rounds={applications.data?.scoredRounds} applied={applied.has(job._id)} onApplied={saved => applications.setItems(all => [saved, ...all])} />} />
             ))}
           </ul>
           <LoadMore list={list} label="Show more jobs" />

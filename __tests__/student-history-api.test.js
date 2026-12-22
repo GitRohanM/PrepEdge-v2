@@ -27,6 +27,20 @@ test('skipped rounds never lower analytics averages, and the trend holds more th
   expect(data.stats).toMatchObject({ totalSessions: 14, passRate: 8 });
 });
 
+test('rounds with basic estimates are marked, and answers scored as skips are left out of the skills', async () => {
+  const models = jest.requireMock('@/lib/models');
+  const answer = (modelUsed, communicationClarity) => ({ userAnswer: 'Yes', evaluation: { modelUsed, communicationClarity } });
+  const round = { ...done('Backend', 35), answers: [answer('rule-based-fallback', 35), answer('skipped', 0)] };
+  Session.find.mockReturnValue(list([round, done('Frontend', 80)]));
+  models.Resume.find.mockReturnValue(list([]));
+  models.User.findById.mockReturnValue({ lean: async () => ({}) });
+  const data = await (await analytics(new Request('http://test/api/analytics/overview'))).json();
+  expect(data.stats.estimatedSessions).toBe(1);
+  expect(data.recentSessions.map(session => session.estimated)).toEqual([true, false]);
+  expect([data.dimensions.communicationClarity, data.studentProgress.dimensions.communicationClarity]).toEqual([35, 35]);
+  expect((await (await history(new Request('http://test/api/interviews/sessions'))).json()).sessions[0].estimated).toBe(true);
+});
+
 test('a history search treats special characters as text and stays with the signed-in student', async () => {
   Session.find.mockReturnValue(list([done('C++ Developer', 70)]));
   const data = await (await history(new Request('http://test/api/interviews/sessions?status=completed&search=C%2B%2B'))).json();

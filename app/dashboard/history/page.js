@@ -29,7 +29,7 @@ function Session({ session, open, onToggle }) {
   const answered = summary.answeredQuestions ?? session.answeredCount;
   const date = new Date(completedAt || createdAt);
   const bars = score === null ? [] : skills.filter(([, key]) => Number.isFinite(summary[key])).map(([name, key]) => ({ name, score: summary[key] }));
-  const facts = [Number.isFinite(date.getTime()) && dateLabel.format(date), difficulty, total > 0 && `${answered ?? 0} of ${total} answered`].filter(Boolean).join(', ');
+  const facts = [Number.isFinite(date.getTime()) && dateLabel.format(date), difficulty, total > 0 && `${answered ?? 0} of ${total} answered`, session.estimated && 'includes basic estimates'].filter(Boolean).join(', ');
   return (
     <li>
       <button type="button" className="history-row" aria-expanded={open} onClick={onToggle}>

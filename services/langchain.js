@@ -26,6 +26,7 @@ import { HumanMessage, SystemMessage }        from '@langchain/core/messages';
 import { z }                                  from 'zod';
 import { CoachMemory as CoachMemoryModel }    from '@/lib/models';
 import { logError }                           from '@/lib/logger';
+import { MIN_ANSWER, SKIPPED }                from '@/lib/practice-answers';
 
 // ─────────────────────────────────────────────────────────────────
 // MODELS  (ChatGroq — real LangChain class)
@@ -258,7 +259,7 @@ const zeroMarks = { ...Object.fromEntries(MARKS.map(mark => [mark, 0])), sentime
 const withoutFullStop = point => point.trim().replace(/\.$/, '');
 
 export async function evaluateAnswer(question, answer, role, keyConcepts = []) {
-  if (!answer || answer.trim().length < 10 || answer === '(Skipped)') {
+  if (!answer || answer.trim().length < MIN_ANSWER || answer === SKIPPED) {
     return skippedEval(keyConcepts);
   }
 

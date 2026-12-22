@@ -7,6 +7,7 @@ import { Confirm } from './Confirm';
 import { VoiceMeter } from './VoiceMeter';
 import { canShowLiveWords } from './live-words';
 import { useRecorder } from './use-recorder';
+import { SKIPPED } from '@/lib/practice-answers';
 import { MAX_ANSWER, SUGGESTED_SECONDS, isEstimate, liveWordsWanted, readDraft, retryDraft, saveDraft, saveLiveWordsWanted, wasSkipped } from './round';
 
 const clock = seconds => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
@@ -142,7 +143,7 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, o
             </div>
           ) : !(scored && last) && (
             <div className="practice-more">
-              {!scored && <button type="button" className="practice-link" disabled={!answering || recording} onClick={() => onSubmit('(Skipped)', elapsed)}>Skip question</button>}
+              {!scored && <button type="button" className="practice-link" disabled={!answering || recording} onClick={() => onSubmit(SKIPPED, elapsed)}>Skip question</button>}
               <button type="button" className="practice-link" disabled={recording || !(answering || phase === 'feedback')} onClick={() => setEnding(true)}>Finish now</button>
             </div>
           )}

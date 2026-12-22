@@ -36,7 +36,7 @@ test('feedback loads only on demand and retries the same report', async () => {
   fetch.mockResolvedValueOnce(response({ success: false })).mockResolvedValueOnce(response({
     success: true, session: { answers: [{
       userAnswer: 'I would cache it.', questionText: 'How would you reduce latency?',
-      evaluation: { score: 78, feedback: 'Mention invalidation.' },
+      evaluation: { score: 78, feedback: 'Mention invalidation.', modelUsed: 'rule-based-fallback' },
     }] },
   }));
   render(<RecentInterviews sessions={[session]} />);
@@ -44,6 +44,7 @@ test('feedback loads only on demand and retries the same report', async () => {
   fireEvent.click(screen.getByRole('button', { name: /View feedback for Backend Engineer/ }));
   fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
   expect(await screen.findByText('Mention invalidation.')).toBeVisible();
+  expect(screen.getByText(/basic estimate/)).toBeVisible();
   expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/report?sessionId=second', '/api/report?sessionId=second']);
   fireEvent.click(screen.getByRole('button', { name: 'Close feedback' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

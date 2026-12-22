@@ -41,7 +41,7 @@ export default function PrivacyPage() {
         <Section title="3. Data Sharing">
           <p>We do not sell your personal data. We share data only with:</p>
           <ul>
-            <li><strong>Hiring companies:</strong> Applying sends the employer your name, email and cover note. You can also share your mock interview average for that application. The company sees the score at the time you share it. You can stop sharing in the Applications tab of the Job Board.</li>
+            <li><strong>Hiring companies:</strong> Applying sends the employer your name, email and cover note. You can also share your mock interview average for that application. It uses only interviews scored by AI. The company sees the score at the time you share it. You can stop sharing in the Applications tab of the Job Board.</li>
             <li><strong>AI provider (Groq):</strong> Your interview answers, voice recordings, resume text and coach messages are sent to Groq to be read or turned into text. PrepEdge does not store your voice recordings.</li>
             <li><strong>Live speech services (Deepgram, or your browser&apos;s own):</strong> While &ldquo;Show my words while I speak&rdquo; is on, the sound of your answer goes to Deepgram to be turned into text. We ask Deepgram not to use it for training. If Deepgram can&apos;t be reached, your browser&apos;s own speech service may be used instead, such as Google&apos;s in Chrome. You can turn this off before you record.</li>
             <li><strong>Cloud storage (Cloudinary):</strong> Profile photos only.</li>

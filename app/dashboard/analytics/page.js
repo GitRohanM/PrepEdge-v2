@@ -87,12 +87,14 @@ export default function AnalyticsPage() {
   const progress = data?.studentProgress;
   const focus = focusSkill(progress?.dimensions);
   const passRate = data?.stats.passRate;
+  const estimated = data?.stats.estimatedSessions;
 
   return (
     <div className="overview student-overview analytics-page">
       <header>
         <h1>Analytics</h1>
         {progress && progress.average !== null && <p>You average {progress.average}% across your scored interviews{Number.isFinite(passRate) && <>, and {passRate}% of them reached the pass mark of 60</>}.</p>}
+        {estimated > 0 && <p>{estimated} {estimated === 1 ? 'interview includes' : 'interviews include'} basic estimates, because AI scoring was unavailable. They are left out of the average you can share with companies.</p>}
       </header>
       {failed ? <ErrorCard message="We couldn’t load your analytics." onRetry={() => { setFailed(false); setAttempt(n => n + 1); }} />
         : !data ? <SkeletonCard label="Loading your analytics" />
