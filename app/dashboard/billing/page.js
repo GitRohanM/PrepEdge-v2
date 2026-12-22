@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { usePlanCheckout } from '@/components/billing/use-plan-checkout';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
@@ -69,7 +70,8 @@ export default function BillingPage() {
   const user = useWorkspaceUser();
   const [billing, setBilling] = useState(null);
   const [failed, setFailed] = useState(false);
-  const [cycle, setCycle] = useState('monthly');
+  const chosen = useSearchParams().get('cycle'); // from the pricing page
+  const [cycle, setCycle] = useState(chosen === 'annual' ? 'annual' : 'monthly');
   const [switching, setSwitching] = useState('');
   const [active, setActive] = useState(''); // the plan that was just paid for
   const [unconfirmed, setUnconfirmed] = useState(null); // { orderId, message }

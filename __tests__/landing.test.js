@@ -1,19 +1,23 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useSearchParams } from 'next/navigation';
+import toast from 'react-hot-toast';
 import HomePage from '@/app/page';
 import SignupPage from '@/app/signup/page';
+import LoginPage from '@/app/login/page';
 import PricingPage from '@/app/pricing/page';
 import { Progress } from '@/components/landing/Progress';
 import { rounds } from '@/components/landing/sampleRounds';
 import { PLANS, PLAN_LIMITS } from '@/lib/plans';
 
+const mockPush = jest.fn();
 jest.mock('next/navigation', () => ({
   usePathname: () => '/',
   useSearchParams: jest.fn(),
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => ({ push: mockPush }),
 }));
 jest.mock('next-auth/react', () => ({ signIn: jest.fn() }));
-beforeEach(() => { window.scrollTo = jest.fn(); });
+jest.mock('react-hot-toast', () => ({ error: jest.fn() }));
+beforeEach(() => { window.scrollTo = jest.fn(); mockPush.mockClear(); });
 
 test('pricing navigation opens the homepage comparison and keeps checkout accessible', () => {
   fetch.mockResolvedValueOnce({ ok: false });
@@ -85,6 +89,50 @@ test('the pricing page switches every plan between monthly and yearly prices', (
   fireEvent.click(screen.getByRole('button', { name: /Annual/ }));
   for (const { price } of Object.values(PLANS)) expect(plans.getByText('₹' + Math.round(price.annual / 12))).toBeVisible();
   expect(plans.getByText('₹4,788 paid once per year')).toBeVisible();
+});
+
+describe('choosing a paid plan', () => {
+  const visit = async user => {
+    fetch.mockReset();
+    fetch.mockResolvedValue(user ? { ok: true, json: async () => ({ success: true, user }) } : { ok: false });
+    render(<PricingPage />);
+    if (user) await screen.findByRole('link', { name: 'Dashboard' });
+  };
+
+  test('takes a student to Billing with the chosen period, and orders nothing by itself', async () => {
+    await visit({ accountType: 'student' });
+    fireEvent.click(screen.getByRole('button', { name: 'Get Pro' }));
+    fireEvent.click(screen.getByRole('button', { name: /Annual/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Get Elite' }));
+    expect(mockPush.mock.calls).toEqual([['/dashboard/billing'], ['/dashboard/billing?cycle=annual']]);
+    expect(fetch.mock.calls.some(([url]) => url.includes('subscriptions'))).toBe(false);
+  });
+
+  test('is only for students', async () => {
+    await visit({ accountType: 'company' });
+    fireEvent.click(screen.getByRole('button', { name: 'Get Pro' }));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('student accounts only'));
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  test('continues on Billing after logging in, but no other address is followed', async () => {
+    await visit();
+    fireEvent.click(screen.getByRole('button', { name: /Annual/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Get Pro' }));
+    const [[login]] = mockPush.mock.calls;
+    expect(login).toBe('/login?next=%2Fdashboard%2Fbilling%3Fcycle%3Dannual');
+    for (const [address, destination] of [[login, '/dashboard/billing?cycle=annual'], ['/login?next=https://example.com/dashboard/billing', '/dashboard'], ['/login', '/dashboard']]) {
+      cleanup();
+      mockPush.mockClear();
+      useSearchParams.mockReturnValue(new URL(address, 'http://test').searchParams);
+      fetch.mockResolvedValue({ json: async () => ({ success: true, user: { accountType: 'student' } }) });
+      render(<LoginPage />);
+      fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'asha@example.com' } });
+      fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Any!Pass1' } });
+      fireEvent.submit(screen.getByLabelText('Email address').closest('form'));
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith(destination));
+    }
+  });
 });
 
 test.each(['student', 'interviewer', 'company'])('the %s signup link selects an editable role', type => {

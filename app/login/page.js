@@ -37,7 +37,9 @@ function LoginForm() {
         return;
       }
       localStorage.setItem('user', JSON.stringify(d.user));
-      router.push(params.get('next') === '/pricing' ? '/pricing' : dashboardPath(d.user));
+      // Someone who chose a plan goes straight on to pay for it.
+      const next = params.get('next');
+      router.push(next?.startsWith('/dashboard/billing') ? next : dashboardPath(d.user));
     } catch {
       setErr('Connection error. Please try again.');
     } finally {

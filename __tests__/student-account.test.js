@@ -7,6 +7,9 @@ import { planSummaryFor } from '@/lib/plans';
 const mockUser = { name: 'Asha', email: 'asha@example.com', phone: '9', role: 'Full Stack Developer', skills: 'React' };
 jest.mock('@/components/layout/DashboardShell', () => ({ useWorkspaceUser: () => mockUser }));
 
+let mockSearch = '';
+jest.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(mockSearch) }));
+
 const json = data => ({ json: async () => data });
 const sent = method => fetch.mock.calls.filter(([, options]) => options?.method === method).map(([url, options]) => [url, JSON.parse(options.body)]);
 
@@ -84,6 +87,44 @@ describe('billing', () => {
     expect(sent('POST')).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Pay ₹499 for Pro' }));
     await waitFor(() => expect(sent('POST')).toEqual([['/api/subscriptions/order', { plan: 'pro', billingCycle: 'monthly' }]]));
+  });
+
+  test('a payment window that fails or stalls can be tried again without a refresh', async () => {
+    const Checkout = window.Razorpay;
+    delete window.Razorpay;
+    const scripts = () => document.querySelectorAll('script[src*="checkout.razorpay.com"]');
+    server();
+    render(<BillingPage />);
+    const pay = await screen.findByRole('button', { name: 'Pay ₹499 for Pro' });
+
+    fireEvent.click(pay);
+    fireEvent.error(scripts()[0]);
+    expect(await screen.findByRole('alert')).toHaveTextContent('couldn’t open the payment window');
+    expect(scripts()).toHaveLength(0);
+
+    jest.useFakeTimers();
+    fireEvent.click(pay);
+    expect(pay).toHaveTextContent('Opening payment…');
+    await act(async () => { jest.advanceTimersByTime(20000); });
+    jest.useRealTimers();
+    expect(screen.getByRole('alert')).toHaveTextContent('couldn’t open the payment window');
+    expect(pay).toBeEnabled();
+
+    fireEvent.click(pay);
+    expect(scripts()).toHaveLength(1);
+    expect(sent('POST')).toEqual([]); // nothing is ordered until the window can open
+    window.Razorpay = Checkout;
+    fireEvent.load(scripts()[0]);
+    await waitFor(() => expect(checkout?.open).toHaveBeenCalledTimes(1));
+    scripts()[0].remove();
+  });
+
+  test('the yearly choice from the pricing page is kept', async () => {
+    mockSearch = 'cycle=annual';
+    server();
+    render(<BillingPage />);
+    expect(await screen.findByRole('button', { name: 'Pay ₹4,788 for Pro' })).toBeVisible();
+    mockSearch = '';
   });
 
   test('a refused order and a closed checkout both leave paying possible', async () => {
