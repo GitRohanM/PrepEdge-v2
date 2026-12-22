@@ -153,6 +153,15 @@ describe('request limits', () => {
   });
 });
 
+test('a database problem never shows its details to the visitor', async () => {
+  jest.spyOn(User, 'findOne').mockImplementation(() => { throw new Error('connect ECONNREFUSED 127.0.0.1:27017'); });
+  const response = await login(request({ email: 'asha@example.com', password: 'Any!Pass1' }));
+  expect(response.status).toBe(500);
+  const { message } = await response.json();
+  expect(message).toMatch(/couldn’t log you in right now/);
+  expect(message).not.toMatch(/ECONNREFUSED|27017/);
+});
+
 describe('renewing a login', () => {
   let user;
   const renew = token => {

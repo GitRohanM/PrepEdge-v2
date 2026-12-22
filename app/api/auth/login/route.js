@@ -66,6 +66,6 @@ export async function POST(request) {
     return response;
   } catch (err) {
     logError('auth.login_error', { ...getRequestMeta(request), message: err.message });
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: 'We couldn’t log you in right now. Please try again in a few minutes.' }, { status: 500 });
   }
 }
