@@ -55,6 +55,12 @@
 .practice-voice button:not(:disabled):hover { background: #ffd152; }
 .voice-meter { display: flex; align-items: center; gap: 4px; height: 44px; margin-top: 4px; }
 .voice-meter i { flex: none; width: 4px; height: 100%; border-radius: 2px; background: var(--voice); transform: scaleY(.08); }
+.practice-voice > div { min-width: 0; }
+.live-words { width: fit-content; max-width: 34em; margin-top: 10px; padding: 12px 18px; border-radius: 6px; background: #06122fe0; color: var(--voice); font-size: 21px; line-height: 1.4; }
+.live-words p { max-height: 4.2em; overflow-y: auto; scrollbar-width: none; overflow-wrap: anywhere; } /* the last three lines */
+.live-choice { display: flex; align-items: flex-start; gap: 10px; margin-top: 10px; font-size: 16px; font-weight: 600; cursor: pointer; }
+.live-choice input { flex: none; width: 20px; height: 20px; margin-top: 2px; accent-color: var(--voice); }
+.live-choice small { display: block; font-size: 15px; font-weight: 450; }
 .practice-sheet { grid-column: 2; grid-row: 1 / -1; display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 22px 24px 14px; border-radius: 6px; background: var(--panel); color: var(--ink); box-shadow: 0 24px 50px #03124259; }
 .practice-sheet-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 700; }
 .practice-sheet textarea { flex: 1; min-height: 150px; width: 100%; resize: none; border-bottom: 2px solid var(--rule); background: transparent; color: var(--ink); font-size: 19px; line-height: 1.5; }

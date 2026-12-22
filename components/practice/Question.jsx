@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Mic, Square } from 'lucide-react';
 import { Confirm } from './Confirm';
 import { VoiceMeter } from './VoiceMeter';
+import { canShowLiveWords } from './live-words';
 import { useRecorder } from './use-recorder';
-import { MAX_ANSWER, SUGGESTED_SECONDS, isEstimate, readDraft, saveDraft, wasSkipped } from './round';
+import { MAX_ANSWER, SUGGESTED_SECONDS, isEstimate, liveWordsWanted, readDraft, saveDraft, saveLiveWordsWanted, wasSkipped } from './round';
 
 const clock = seconds => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 
@@ -29,7 +30,10 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish }) {
   const [hint, setHint] = useState(false);
   const [ending, setEnding] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [canShowWords] = useState(canShowLiveWords);
+  const [showWords, setShowWords] = useState(liveWordsWanted);
   const heading = useRef(null);
+  const words = useRef(null);
   const feedback = useRef(null);
   const voice = config.answerMode === 'voice';
   const answering = phase === 'question';
@@ -42,12 +46,14 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish }) {
     saveDraft(sessionId, index, next);
   }
 
-  const recorder = useRecorder({ onText: spoken => write(text ? text.trimEnd() + ' ' + spoken : spoken) });
+  const recorder = useRecorder({ live: canShowWords && showWords, onText: spoken => write(text ? text.trimEnd() + ' ' + spoken : spoken) });
   const listening = recorder.status === 'recording';
   const recording = recorder.status !== 'idle';
 
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => { if (scored) feedback.current?.focus({ preventScroll: true }); }, [scored]);
+  // Keep the newest words in view.
+  useEffect(() => { if (words.current) words.current.scrollTop = words.current.scrollHeight; }, [recorder.words]);
   useEffect(() => {
     if (!answering) return;
     const timer = setInterval(() => setElapsed(now => now + 1), 1000);
@@ -84,7 +90,12 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish }) {
               onClick={listening ? recorder.stop : recorder.start}>
               {listening ? <Square size={26} fill="currentColor" aria-hidden="true" /> : <Mic size={30} aria-hidden="true" />}
             </button>
-            <div><p role={listening ? undefined : 'status'}>{status}</p><VoiceMeter live={listening} level={recorder.level} /></div>
+            <div><p role={listening ? undefined : 'status'}>{status}</p><VoiceMeter live={listening} level={recorder.level} />
+              {recorder.words ? <div className="live-words"><p ref={words}>{recorder.words}</p></div> : canShowWords && !recording && (
+                <label className="live-choice"><input type="checkbox" checked={showWords} onChange={event => { setShowWords(event.target.checked); saveLiveWordsWanted(event.target.checked); }} />
+                  <span>Show my words while I speak <small>Your browser may send the sound to its own speech service.</small></span></label>
+              )}
+            </div>
           </div>
         )}
 
@@ -102,7 +113,7 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish }) {
             </div>
             <textarea id="answer" value={text} maxLength={MAX_ANSWER} disabled={!answering} onChange={event => write(event.target.value)}
               placeholder={voice ? 'Your words appear here when you stop. You can edit them.' : 'Type your answer. Include a real example.'} />
-            {recorder.error && <p className="form-error" role="alert">{recorder.error}{recorder.retry && <> <button type="button" onClick={recorder.retry}>Try that recording again</button></>}</p>}
+            {recorder.error && <p className="form-error" role="alert">{recorder.error}{recorder.retry && <> <button type="button" onClick={recorder.retry}>Try that recording again</button></>}{recorder.keepWords && <> <button type="button" onClick={recorder.keepWords}>Use the words on screen</button></>}</p>}
             {hint && <p className="practice-hint">{skill?.tip || 'Describe the situation, your task, what you did and the result.'}</p>}
           </>}
           {error && <p className="form-error" role="alert">{error}</p>}

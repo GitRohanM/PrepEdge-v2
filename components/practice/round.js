@@ -129,3 +129,13 @@ export function downloadReport({ questions, summary, config }) {
   link.click();
   URL.revokeObjectURL(url);
 }
+
+const LIVE_WORDS_KEY = 'prepedge:live-words';
+
+/** Live words are on until the student turns them off in this browser. */
+export function liveWordsWanted() {
+  try { return localStorage.getItem(LIVE_WORDS_KEY) !== 'off'; } catch { return false; }
+}
+export function saveLiveWordsWanted(wanted) {
+  try { localStorage.setItem(LIVE_WORDS_KEY, wanted ? 'on' : 'off'); } catch { /* The choice still holds for this question. */ }
+}

@@ -131,7 +131,7 @@ The site is live and the repository is public, so this comes before any visual w
 **Build after the redesign, in this order**
 
 1. **Keep the last answer after a refresh.** Built in the new practice page: the text is saved in the browser and comes back with **Resume interview**. Confirm it on the live site after release. It does not follow the student to another device.
-2. **Show words live while speaking.** Today the words appear only after recording stops. Use the browser's free speech recognition for a live preview, then replace it with the accurate transcript. Keep today's behaviour in browsers without it, and say that some browsers send the sound to their own speech service.
+2. **Show words live while speaking.** Built. Desktop Chrome, Edge and Firefox can read the recorder's own microphone track, so they show a rough preview that the accurate transcript replaces. Safari and phones would open the microphone twice and could spoil the recording, so they keep the earlier behaviour. Students can turn it off, and the page says that some browsers send the sound to their own speech service. Still to confirm with a real voice.
 3. **Try a question again and compare both answers** (items 2 and 3 below), with the 3D score blocks.
 
 This is the heart of the product and of your demo.

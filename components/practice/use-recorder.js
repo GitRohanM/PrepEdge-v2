@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { listenForWords } from './live-words';
 
 const MAX_SECONDS = 300;
 // Safari records MP4. Chrome, Edge and Firefox record WebM.
@@ -9,20 +10,23 @@ const FORMATS = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
 /**
  * Records one spoken answer and turns it into text.
  * status: idle → asking → recording → transcribing → idle
+ * `words` is a rough live preview, when `live` is on. The transcript replaces it.
  */
-export function useRecorder({ onText }) {
+export function useRecorder({ onText, live = false }) {
   const [status, setStatus] = useState('idle');
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState('');
   const [failedAudio, setFailedAudio] = useState(null);
-  const active = useRef(null); // { stream, recorder, context, analyser }
+  const [words, setWords] = useState('');
+  const active = useRef(null); // { stream, recorder, context, analyser, hush }
   const alive = useRef(true);
   const upload = useRef(null);
   const latest = useRef(onText);
   useEffect(() => { latest.current = onText; });
 
   const release = useCallback(() => {
-    const { stream, context } = active.current || {};
+    const { stream, context, hush } = active.current || {};
+    hush?.();
     stream?.getTracks().forEach(track => track.stop());
     context?.close().catch(() => {});
     active.current = null;
@@ -40,6 +44,7 @@ export function useRecorder({ onText }) {
       if (!alive.current) return;
       if (!data.success || !data.text) throw new Error(data.message);
       setFailedAudio(null);
+      setWords('');
       latest.current(data.text);
     } catch (problem) {
       if (!alive.current || problem.name === 'AbortError') return;
@@ -56,6 +61,7 @@ export function useRecorder({ onText }) {
   async function start() {
     setError('');
     setFailedAudio(null);
+    setWords('');
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setError('This browser can’t record sound. Type your answer instead.');
       return;
@@ -94,12 +100,21 @@ export function useRecorder({ onText }) {
       recorder.start(250);
       setSeconds(0);
       setStatus('recording');
+      if (live) active.current.hush = listenForWords(stream.getAudioTracks()[0], setWords);
     } catch {
       stream.getTracks().forEach(track => track.stop());
       active.current = null;
       setStatus('idle');
       setError('Recording didn’t start. Try again, or type your answer.');
     }
+  }
+
+  /** Uses the live preview when the recording could not be transcribed. */
+  function keepWords() {
+    setError('');
+    setFailedAudio(null);
+    setWords('');
+    latest.current(words);
   }
 
   /** Loudness from 0 to 1, read by the voice meter while recording. */
@@ -132,5 +147,5 @@ export function useRecorder({ onText }) {
     };
   }, [release]);
 
-  return { status, seconds, error, start, stop, level, retry: failedAudio && (() => transcribe(failedAudio)) };
+  return { status, seconds, error, words, keepWords: failedAudio && words ? keepWords : null, start, stop, level, retry: failedAudio && (() => transcribe(failedAudio)) };
 }
