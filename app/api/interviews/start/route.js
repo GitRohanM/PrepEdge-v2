@@ -6,6 +6,7 @@ import { generateQuestions } from '@/services/langchain';
 import { applyRouteRateLimit, clampNumber, safeJson } from '@/lib/api';
 import { consumeUsage, releaseUsage } from '@/lib/usage';
 import { getEffectivePlan } from '@/lib/plans';
+import { practiceRole, roleNames } from '@/lib/practice-roles';
 import { upgradeRequired } from '@/lib/upgrade-required';
 import { logError } from '@/lib/logger';
 
@@ -26,7 +27,7 @@ export async function POST(request) {
     .lean();
   const body = await safeJson(request);
   if (!body) return NextResponse.json({ success: false, message: 'Invalid request body' }, { status: 400 });
-  const role = body.role || 'Full Stack Developer';
+  const role = practiceRole(body.role || 'Full Stack Developer');
   const difficulty = body.difficulty || 'Mixed';
   const count = clampNumber(body.count || 5, 1, 10) || 5;
   const questionType = body.questionType || 'Mixed';
@@ -44,7 +45,7 @@ export async function POST(request) {
 
   try {
     let questions = [];
-    const query = { role, isActive: true };
+    const query = { role: { $in: roleNames(role) }, isActive: true };
     if (difficulty !== 'Mixed') query.difficulty = difficulty;
     if (questionType !== 'Mixed') query.category = questionType;
 
@@ -53,16 +54,21 @@ export async function POST(request) {
     if (dbQs.length >= count) {
       questions = dbQs.sort(() => Math.random() - 0.5).slice(0, count);
     } else {
-      const needed        = count - dbQs.length;
-      const existingTopics = dbQs.map(q => q.text.substring(0, 50));
-      const aiQs          = await generateQuestions(
-        role,
-        difficulty === 'Mixed' ? 'Medium' : difficulty,
-        needed,
-        existingTopics,
-        questionType
-      );
-      questions = [...dbQs, ...aiQs.map(q => ({ ...q, _id: null, isAIGenerated: true }))];
+      const needed = count - dbQs.length;
+      questions = [...dbQs, ...await generateQuestions(role, difficulty, needed, dbQs.map(q => q.text), questionType)];
+    }
+
+    if (questions.length < count) {
+      // Another role or level would not be what was asked for. Say what is ready, and give the interview back.
+      const ready = questions.length;
+      await releaseUsage(auth.userId, 'interviews');
+      return NextResponse.json({
+        success: false,
+        message: (ready >= 3
+          ? `Only ${ready} questions like that are ready right now. Choose ${ready} questions, or try again in a few minutes.`
+          : `We can’t prepare ${role} questions right now. Try again in a few minutes, or choose Behavioral questions.`)
+          + ' This didn’t use up an interview.',
+      }, { status: 503 });
     }
 
     const session = await Session.create({
@@ -74,6 +80,7 @@ export async function POST(request) {
         questionText: q.text,
         category:     q.category,
         difficulty:   q.difficulty,
+        keyConcepts:  q.keyConcepts || [],
         userAnswer:   '',
         skipped:      false,
       })),

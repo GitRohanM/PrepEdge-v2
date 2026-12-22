@@ -99,6 +99,6 @@ test('a behavioural mock still uses behavioural questions when generation is off
   const questions = await generateQuestions('Frontend Engineer', 'Medium', 3, [], 'Behavioural');
   expect(new Set(questions.map(q => q.text)).size).toBe(3);
   for (const question of questions) {
-    expect(question).toMatchObject({ category: 'Behavioural', difficulty: 'Medium', _fallback: true });
+    expect(question).toMatchObject({ category: 'Behavioural', difficulty: 'Medium', isAIGenerated: false });
   }
 });

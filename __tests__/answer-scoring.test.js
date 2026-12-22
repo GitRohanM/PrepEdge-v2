@@ -59,6 +59,14 @@ test('a wrong but real attempt keeps its low mark', async () => {
   expect((await score('Block means the page is blocked.')).score).toBe(15);
 });
 
+test('an estimate does not give a short answer a top mark for using the expected words', async () => {
+  fetchMock.mockImplementation(async () => reply('Sorry'));
+  const thin = 'First I choose a metric and work out the sample size. For example, I show the page to a random half of visitors, because weekends differ.';
+  const { score: marks, keywordsMatched } = await evaluateAnswer('Design an A/B test.', thin, 'Data Scientist', ['sample size', 'metric', 'random', 'significance']);
+  expect(keywordsMatched).toHaveLength(3);
+  expect(marks).toBeLessThan(80);
+});
+
 test('an estimate gives nonsense zero too, but not a short real answer', async () => {
   fetchMock.mockImplementation(async () => reply('Sorry'));
   expect(await score(nonsense)).toMatchObject({ ...zero, modelUsed: 'rule-based-fallback' });
