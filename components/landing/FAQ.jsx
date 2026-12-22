@@ -20,10 +20,9 @@ export function QuestionList({ items }) {
 
 export function FAQ() {
   return (
-    <section id="faq" className="wrap section-block faq-layout">
+    <section id="faq" className="wrap home-block faq-layout">
       <div>
-        <span className="kicker">FAQ</span>
-        <h2>Got <em>questions?</em></h2>
+        <h2>Questions before you sit down?</h2>
         <p>We’re here to help. <Link className="text-link" href="/contact">Get in touch</Link></p>
       </div>
       <QuestionList items={questions} />

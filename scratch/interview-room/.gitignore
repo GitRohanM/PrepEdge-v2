@@ -1,0 +1,7 @@
+node_modules/
+package-lock.json
+set.min.js
+*.ttf
+*.png
+j-*.json
+venv/

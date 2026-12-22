@@ -1,9 +1,10 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useCallback } from 'react';
-import { Check, ShieldCheck, Sprout, Zap, Crown } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PLANS, PLAN_LIMITS, PLAN_FEATURES } from '@/lib/plans';
 import { Navbar, useVisitor } from '@/components/landing/Navbar';
@@ -12,15 +13,15 @@ import { QuestionList } from '@/components/landing/FAQ';
 
 const plans = [
   {
-    ...PLANS.free, Icon: Sprout, color: '#b0eecb', cta: 'Get started free',
+    ...PLANS.free, cta: 'Get started free',
     features: PLAN_FEATURES.free,
   },
   {
-    ...PLANS.pro, Icon: Zap, color: '#ffdc73', cta: 'Get Pro',
+    ...PLANS.pro, cta: 'Get Pro',
     features: ['Everything in Free', ...PLAN_FEATURES.pro],
   },
   {
-    ...PLANS.elite, Icon: Crown, color: '#e2c5ff', cta: 'Get Elite',
+    ...PLANS.elite, cta: 'Get Elite',
     features: ['Everything in Pro', ...PLAN_FEATURES.elite],
   },
 ];
@@ -120,7 +121,7 @@ export default function PricingPage() {
             email: me.email || "",
             contact: me.phone || "",
           },
-          theme: { color: "#743cdd" },
+          theme: { color: "#0b4cc4" },
           modal: {
             ondismiss: () => setBusyPlan(null),
           },
@@ -169,43 +170,43 @@ export default function PricingPage() {
 
 
   return (
-    <>
+    <div className="room-theme">
       <Navbar user={me} />
-      <main className="wrap price-page">
-        <div className="section-heading">
-          <span className="kicker">Pricing</span>
-          <h1 className="public-title">Choose your <em>practice plan.</em></h1>
-          <p className="public-lead">Start free. Upgrade when you need more practice or expert help.</p>
-          <div className="billing-cycle" role="group" aria-label="Billing period">
-            <button aria-pressed={!annual} onClick={() => setAnnual(false)}>Monthly</button>
-            <button aria-pressed={annual} onClick={() => setAnnual(true)}>Annual <small>Save 20%</small></button>
+      <main>
+        <section className="price-hero">
+          <Image src="/landing/room/seat.webp" width={1920} height={1080} alt="" unoptimized loading="eager" />
+          <div className="wrap">
+            <h1>Choose your practice plan.</h1>
+            <p>Start free. Upgrade when you need more practice or expert help.</p>
+            <div className="billing-cycle" role="group" aria-label="Billing period">
+              <button type="button" aria-pressed={!annual} onClick={() => setAnnual(false)}>Monthly</button>
+              <button type="button" aria-pressed={annual} onClick={() => setAnnual(true)}>Annual <small>Save 20%</small></button>
+            </div>
           </div>
-        </div>
-        <div className="plan-grid">
-          {plans.map(({ id, name, color, Icon, price, features, cta }) => (
-            <article key={id} className="paper-card">
-              <div className="flex items-center gap-4">
-                <span className="sticker" style={{ background: color }}><Icon size={22} /></span>
+        </section>
+        <section className="wrap home-block price-page-plans" aria-label="Plans">
+          <div className="price-columns">
+            {plans.map(({ id, name, price, features, cta }) => (
+              <article key={id}>
                 <h2>{name}</h2>
-                {id === 'pro' && <small>Unlimited practice</small>}
-              </div>
-              <div className="plan-cost">₹{annual ? Math.round(price.annual / 12) : price.monthly}<span> / month</span></div>
-              <p>{id === 'free' ? 'No card needed' : annual ? '₹' + price.annual.toLocaleString('en-IN') + ' paid once per year' : 'One payment for 30 days'}</p>
-              <button className={'ink-button' + (id !== 'pro' ? ' outline-button' : '')}
-                onClick={() => handleCheckout(id)} disabled={isCurrent(id) || !!busyPlan}>
-                {isCurrent(id) ? 'Current plan' : busyPlan === id ? 'Opening checkout…' : id === 'free' && me ? 'Manage plan' : cta}
-              </button>
-              <ul>{features.map(feature => <li key={feature}><Check size={18} /> {feature}</li>)}</ul>
-            </article>
-          ))}
-        </div>
-        <p className="payment-note"><ShieldCheck size={19} /> Payments via Razorpay. No automatic renewals.</p>
-        <section className="section-block faq-layout">
-          <div><h2>Billing <em>questions?</em></h2><Link href="/contact" className="text-link">Contact support</Link></div>
+                <div className="price"><b>₹{annual ? Math.round(price.annual / 12) : price.monthly}</b> a month</div>
+                <p>{id === 'free' ? 'No card needed' : annual ? '₹' + price.annual.toLocaleString('en-IN') + ' paid once per year' : 'One payment for 30 days'}</p>
+                <button type="button" className={'ink-button' + (id !== 'pro' ? ' outline-button' : '')}
+                  onClick={() => handleCheckout(id)} disabled={isCurrent(id) || !!busyPlan}>
+                  {isCurrent(id) ? 'Current plan' : busyPlan === id ? 'Opening checkout…' : id === 'free' && me ? 'Manage plan' : cta}
+                </button>
+                <ul>{features.map(feature => <li key={feature}>{feature}</li>)}</ul>
+              </article>
+            ))}
+          </div>
+          <p className="payment-note"><ShieldCheck size={19} aria-hidden="true" /> Payments via Razorpay. No automatic renewals.</p>
+        </section>
+        <section className="wrap home-block faq-layout">
+          <div><h2>Billing questions?</h2><Link href="/contact" className="text-link">Contact support</Link></div>
           <QuestionList items={faqs.map(({ q, a }) => [q, a])} />
         </section>
       </main>
       <Footer />
-    </>
+    </div>
   );
 }

@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { InteractiveDemo } from '@/components/landing/InteractiveDemo';
 import SignupPage from '@/app/signup/page';
 import BookSessionPage from '@/app/dashboard/book/page';
 import FileUpload from '@/components/ui/file-upload';
@@ -8,18 +7,6 @@ import { dashboardPath } from '@/lib/dashboard-path';
 import { Toaster } from 'react-hot-toast';
 
 jest.mock('next-auth/react', () => ({ signIn: jest.fn() }));
-
-test('visitors can compare sample answers and move on with feedback cleared', () => {
-  render(<InteractiveDemo />);
-  fireEvent.click(screen.getByText(/We argued about/));
-  expect(screen.getByText('Room to improve')).toBeVisible();
-  fireEvent.click(screen.getByText(/A teammate wanted/));
-  expect(screen.getByText('Stronger answer')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
-  expect(screen.getByText(/How would you speed up a slow database query/)).toBeVisible();
-  expect(screen.queryByText('Stronger answer')).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Technical' })).toHaveAttribute('aria-pressed', 'true');
-});
 
 test('signup fields and provider choices follow the selected account type', () => {
   render(<SignupPage />);

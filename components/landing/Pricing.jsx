@@ -1,40 +1,27 @@
 import Link from 'next/link';
-import { ArrowRight, Check, Sprout, Zap } from 'lucide-react';
-import { LANDING_PRICES, PLANS, PLAN_FEATURES } from '@/lib/plans';
+import { ArrowRight } from 'lucide-react';
+import { PLANS, PLAN_FEATURES } from '@/lib/plans';
 import { dashboardPath } from '@/lib/dashboard-path';
+
+const includes = { free: 'No credit card needed', pro: 'Everything in Free, plus', elite: 'Everything in Pro, plus' };
 
 export function Pricing({ user }) {
   return (
-    <section id="pricing" className="landing-pricing section-block" aria-labelledby="pricing-title">
-      <div className="wrap">
-        <div className="section-heading">
-          <span className="kicker">Student pricing</span>
-          <h2 id="pricing-title">Start free. <em>Practice more with Pro.</em></h2>
-          <p>Example monthly prices in INR. <Link className="text-link" href="/pricing">See current prices and all plans</Link></p>
-        </div>
-        <div className="plan-grid">
-          {['free', 'pro'].map(id => {
-            const paid = id === 'pro';
-            const Icon = paid ? Zap : Sprout;
-            const href = paid ? '/pricing' : user ? dashboardPath(user) : '/signup?type=student';
-            return (
-              <article className="paper-card" key={id}>
-                <header>
-                  <span className="sticker"><Icon size={21} aria-hidden="true" /></span>
-                  <h3>{PLANS[id].name}</h3>
-                </header>
-                <div className="plan-cost">₹{LANDING_PRICES[id].toLocaleString('en-IN')}<span> / month</span></div>
-                <p>{paid ? 'Includes everything in Free' : 'No credit card needed'}</p>
-                <ul>
-                  {PLAN_FEATURES[id].map(item => <li key={item}><Check size={17} aria-hidden="true" /> {item}</li>)}
-                </ul>
-                <Link className={'ink-button' + (paid ? '' : ' outline-button')} href={href}>
-                  {paid ? 'Explore Pro' : user ? 'Go to dashboard' : 'Get started free'} <ArrowRight size={17} />
-                </Link>
-              </article>
-            );
-          })}
-        </div>
+    <section id="pricing" className="wrap home-block prices" aria-labelledby="pricing-title">
+      <h2 id="pricing-title">Start free. Upgrade when you need more practice.</h2>
+      <p>Monthly prices in INR. <Link className="text-link" href="/pricing">Compare plans and yearly prices</Link></p>
+      <div className="price-columns">
+        {Object.values(PLANS).map(({ id, name, price }) => (
+          <article key={id}>
+            <h3>{name}</h3>
+            <div className="price"><b>₹{price.monthly.toLocaleString('en-IN')}</b> a month</div>
+            <p>{includes[id]}</p>
+            <ul>{PLAN_FEATURES[id].map(item => <li key={item}>{item}</li>)}</ul>
+            {id === 'free'
+              ? <Link className="ink-button" href={user ? dashboardPath(user) : '/signup?type=student'}>{user ? 'Go to dashboard' : 'Get started free'}</Link>
+              : <Link className="price-link" href="/pricing">Explore {name} <ArrowRight size={17} aria-hidden="true" /></Link>}
+          </article>
+        ))}
       </div>
     </section>
   );

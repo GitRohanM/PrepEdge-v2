@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowRight, ArrowLeft, GraduationCap, Mic, Building2, MailCheck } from 'lucide-react';
+import { ArrowRight, ArrowLeft, MailCheck } from 'lucide-react';
 import { AuthLayout, SocialLogin, PasswordField, PASSWORD_RULES, ResendEmail } from '@/components/layout/AuthLayout';
 
 const ROLES = [
@@ -20,9 +20,9 @@ const ROLES = [
 ];
 
 const types = [
-  { type: 'student', icon: GraduationCap, name: 'Student', detail: 'Practice interviews and prepare for a new role.', color: '#dabaff' },
-  { type: 'interviewer', icon: Mic, name: 'Interviewer', detail: 'Host mock interviews and coach candidates.', color: '#ffdb75' },
-  { type: 'company', icon: Building2, name: 'Company', detail: 'Post jobs and meet qualified candidates.', color: '#a7edc4' },
+  { type: 'student', name: 'Student', detail: 'Practice interviews and prepare for a new role.' },
+  { type: 'interviewer', name: 'Interviewer', detail: 'Host mock interviews and coach candidates.' },
+  { type: 'company', name: 'Company', detail: 'Post jobs and meet qualified candidates.' },
 ];
 
 export default function SignupPage() {
@@ -69,9 +69,8 @@ export default function SignupPage() {
   if (step === 0) return (
     <AuthLayout step="Step 1 of 2" title="Join PrepEdge" subtitle="How will you use PrepEdge?">
       <div className="role-options">
-        {types.map(({ type, icon: Icon, color, name, detail }) => (
+        {types.map(({ type, name, detail }) => (
           <button key={type} onClick={() => pickType(type)}>
-            <span className="sticker" style={{ background: color }}><Icon size={23} /></span>
             <span><b>{name}</b><small>{detail}</small></span>
             <ArrowRight size={19} />
           </button>

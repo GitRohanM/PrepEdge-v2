@@ -1,8 +1,10 @@
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource-variable/archivo/wdth.css';
 import './globals.css';
 import './design.css';
 import './public.css';
+import './room.css';
 import './workspace.css';
 import Providers from './providers';
 import { ErrorBoundary } from '@/components/ui/error-boundary';

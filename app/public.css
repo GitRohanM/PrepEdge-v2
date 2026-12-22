@@ -1,19 +1,9 @@
 .section-block { padding-block: clamp(66px, 7.4vw, 106px); }
-.section-heading { text-align: center; margin-bottom: 46px; }
 .kicker { display: block; font-weight: 800; color: var(--grape); font-size: 13px; text-transform: uppercase; letter-spacing: .12em; margin-bottom: 13px; }
-.section-block h2, .final-invite h2, .public-title { font-size: clamp(36px, 4vw, 58px); letter-spacing: -.052em; }
+.section-block h2, .public-title { font-size: clamp(36px, 4vw, 58px); letter-spacing: -.052em; }
 .section-block em, .public-title em { color: var(--grape); font-style: normal; }
 .section-block p, .question-list p, .public-lead { color: var(--copy); line-height: 1.65; }
-.final-invite, .paper-card {
-  border: 1.75px solid var(--ink); border-radius: 20px; background: var(--panel); padding: clamp(24px, 2.3vw, 36px);
-}
 .sticker { display: inline-grid; place-items: center; border: 2px solid var(--stroke); color: var(--stroke); width: 54px; height: 54px; border-radius: 16px; box-shadow: 2px 2px var(--stroke); transform: rotate(-6deg); }
-.reviews { display: grid; justify-items: center; gap: 20px; text-align: center; border-bottom: 1px solid var(--rule); }
-.reviews > svg { color: var(--grape); }
-.reviews blockquote { max-width: 830px; font: 650 clamp(24px, 2.7vw, 38px)/1.23 var(--display-font); letter-spacing: -.035em; text-wrap: balance; }
-.reviews figcaption { margin-top: 24px; color: var(--copy); }
-.reviews > div { display: flex; align-items: center; gap: 14px; font-size: 14px; }
-.reviews button { border: 1px solid var(--ink); }
 .faq-layout { display: grid; grid-template-columns: 4fr 5fr; align-items: start; gap: 8%; }
 .faq-layout h2 { margin-bottom: 16px; }
 .text-link { font-weight: 720; color: var(--grape); }
@@ -25,10 +15,6 @@
 .question-list summary svg { flex-shrink: 0; transition: transform .2s; }
 .question-list details[open] svg { transform: rotate(45deg); }
 .question-list p { padding: 0 32px 22px 0; }
-.final-invite { text-align: center; background: var(--lavender); position: relative; padding-block: 46px; margin-bottom: var(--section-space); }
-.final-invite > svg { position: absolute; top: 17%; left: 6%; stroke: var(--stroke); stroke-width: 1.2; }
-.final-invite > svg:last-child { top: auto; bottom: 12%; left: auto; right: 9%; }
-.final-invite h2 { font-size: clamp(32px, 3.4vw, 48px); margin-bottom: 26px; }
 .site-footer { background: var(--panel); border-top: 1px solid var(--rule); color: var(--copy); font-size: 14.5px; }
 .footer-grid { padding-block: 56px; display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 32px; }
 .footer-grid > div { display: flex; align-items: flex-start; flex-direction: column; gap: 10px; }
@@ -42,9 +28,6 @@
   .faq-layout { grid-template-columns: 1fr; gap: 32px; }
   .footer-grid { grid-template-columns: repeat(3, 1fr); gap: 26px 16px; font-size: 13px; }
   .footer-grid > div:first-child { grid-column: 1/-1; }
-  .final-invite > svg { display: none; }
-  .final-invite { margin-bottom: 54px; padding-block: 46px; }
-  .section-heading { margin-bottom: 26px; }
   .question-list summary { font-size: 16px; }
 }
 @media (max-width: 580px) {
@@ -117,38 +100,20 @@ h1 + .form-stack { margin-top: 25px; }
   .role-options small { font-size: 13px; }
 }
 
-.price-page { padding-top: 64px; }
-.price-page .public-lead { margin-block: 16px 24px; }
 .billing-cycle { display: inline-flex; background: var(--panel); padding: 4px; border: 1.5px solid var(--ink); border-radius: 13px; font-weight: 680; font-size: 15px; }
 .billing-cycle button { border-radius: 9px; padding: 9px 20px; }
 .billing-cycle button[aria-pressed=true] { color: var(--panel); background: var(--ink); }
-.billing-cycle small, .plan-grid small { background: var(--mint); color: #123220; font-size: 12px; font-weight: 700; border-radius: 8px; padding: 3px 8px; margin-left: 5px; }
-.plan-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-.plan-grid article { padding: clamp(22px,2.1vw,32px); }
-.plan-grid article:nth-child(2) { background: var(--lavender); box-shadow: 4px 5px var(--stroke); }
-.plan-grid .sticker { width: 42px; height: 42px; border-radius: 12px; }
-.plan-grid h2 { font-size: 28px; }
-.plan-grid small { margin-left: auto; background: var(--sun); text-align: center; }
-.plan-cost { font: 760 48px var(--display-font); letter-spacing: -.05em; margin-top: 24px; }
-.plan-cost span, .plan-grid p, .payment-note { font: 500 14px var(--body-font); color: var(--copy); letter-spacing: 0; }
-.plan-grid .ink-button { font-size: 15px; width: 100%; margin-block: 25px; min-height: 48px; }
-.plan-grid li, .payment-note, .contact-page li, .inquiry-types button { display: flex; align-items: center; gap: 9px; }
-.plan-grid li { font-size: 15px; line-height: 1.4; padding-block: 7px; }
-.plan-grid li svg, .contact-page li svg { color: var(--grape); flex-shrink: 0; }
+.billing-cycle small { background: var(--mint); color: #123220; font-size: 12px; font-weight: 700; border-radius: 8px; padding: 3px 8px; margin-left: 5px; }
+.payment-note { font: 500 14px var(--body-font); color: var(--copy); letter-spacing: 0; }
+.payment-note, .contact-page li, .inquiry-types button { display: flex; align-items: center; gap: 9px; }
+.contact-page li svg { color: var(--grape); flex-shrink: 0; }
 .payment-note { justify-content: center; margin-top: 32px; text-align: center; }
-.contact-page { display: grid; grid-template-columns: 4fr 6fr; gap: 7%; align-items: start; max-width: 1120px; }
-.contact-page p { margin-block: 20px 32px; font-size: 18px; overflow-wrap: anywhere; }
 .contact-page li { margin-bottom: 18px; font-size: 15px; gap: 14px; }
 .contact-page li svg { width: 19px; }
-.contact-page .paper-card { min-width: 0; box-shadow: 5px 5px var(--stroke); }
 .inquiry-types { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .inquiry-types button { padding: 12px; border-radius: 10px; border: 1.5px solid var(--rule); font-size: 14px; font-weight: 650; }
 .inquiry-types button[aria-pressed=true], .inquiry-types button:hover { background: var(--lavender); border-color: var(--grape); color: var(--grape); }
-@media (max-width: 920px) {
-  .contact-page, .plan-grid { grid-template-columns: 1fr; gap: 30px; max-width: 600px; margin-inline: auto; }
-}
 @media (max-width: 550px) {
-  .contact-page .paper-card { padding: 19px; }
   .inquiry-types { gap: 7px; }
   .inquiry-types button { padding: 12px 5px; font-size: 12px; gap: 5px; justify-content: center; }
   .billing-cycle button { padding: 8px 12px; }

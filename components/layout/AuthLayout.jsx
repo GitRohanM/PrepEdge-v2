@@ -26,7 +26,7 @@ const GitHubIcon = () => (
 
 export function AuthLayout({ title, subtitle, children, back, step }) {
   return (
-    <main className="account-layout">
+    <main className="room-theme account-layout">
       <div className="account-main">
         <header><Logo size={36}/><AnimatedThemeToggler /></header>
         <section className="account-form">
@@ -39,8 +39,8 @@ export function AuthLayout({ title, subtitle, children, back, step }) {
         <footer><Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy policy</Link> · <Link href="/contact">Help</Link></footer>
       </div>
       <aside className="account-visual">
-        <Image alt="" src="/landing/interview-coach.webp" width={1402} height={1122} unoptimized />
-        <h2>Practice makes <em>progress.</em></h2>
+        <Image alt="" src="/landing/room/seat.webp" width={1920} height={1080} unoptimized />
+        <h2>Your seat is ready.</h2>
         <p>One question, one answer, one step closer.</p>
       </aside>
     </main>

@@ -4,7 +4,7 @@
 
 **The signature idea: the 3D Interview Studio.** The flat illustration on the homepage becomes a small 3D interview desk. The same desk appears when a student practises, where the microphone reacts to their real voice. At the end, their skills become a 3D sculpture that grows when they improve an answer. The 3D always shows something about the interview, so it is more than decoration.
 
-**Status, 22 December 2026.** Step 1 is built and tested locally. It still needs the owner actions listed in that step and a release. Steps 2–9 have not started. The [baseline report](redesign-baseline.md) records what was tested before this plan. This version replaces the earlier browser-only prototype plan, which stays in [Git history](https://github.com/GitRohanM/PrepEdge-v2/blob/3fcdeab/docs/redesign-plan.md). The P0–P6 labels in the baseline belong to that version.
+**Status, 22 December 2026.** Step 1 is released. It still needs the owner actions listed in that step. The Step 3 homepage is built on a branch with a new look, described below. The other steps have not started. The [baseline report](redesign-baseline.md) records what was tested before this plan. This version replaces the earlier browser-only prototype plan, which stays in [Git history](https://github.com/GitRohanM/PrepEdge-v2/blob/3fcdeab/docs/redesign-plan.md). The P0–P6 labels in the baseline belong to that version.
 
 [What "production-ready" means](#what-production-ready-means-here) · [Decisions](#decisions-already-made) · [3D design](#the-3d-design) · [Steps](#delivery-plan) · [Features](#feature-checklist) · [Costs](#before-using-any-external-service) · [Interview kit](#what-to-say-in-interviews)
 
@@ -36,6 +36,8 @@ These are sensible defaults, so work can start. Change any of them before the st
 | Companies, interviewers and admin | Working and consistent, with little 3D | They show role-based design without taking over |
 
 ## The 3D design
+
+**Changed on 22 December 2026.** The first toon-style desk did not look 3D, so the homepage now uses one realistic blue interview room. Blue is always the room and yellow is always the candidate's voice. The views are still pictures rendered in advance from [room.py](../scratch/interview-room/README.md), so visitors download no 3D code. The notes below about cream, violet, toon materials and live scenes describe the earlier idea. The look lives in [room.css](../app/room.css), and every public and sign-in page uses it. The dashboards still use the old style until Step 7.
 
 ### Where 3D appears
 
@@ -148,8 +150,8 @@ This is the heart of the product and of your demo.
 1. Read the lazy-loading guide in `node_modules/next/dist/docs/`, then build a small trial: one outlined microphone on a test page. Measure download size and phone performance **before** building the full scene.
 2. Build the desk from simple shapes in `components/studio/`. Do not reuse the glass shape in `scratch/`. It says nothing about interviews.
 3. Render the still image from the finished scene and use it as the first thing visitors see.
-4. Rebuild the [hero](../components/landing/Hero.jsx) around the desk. Keep the headline and both buttons as HTML, above the scene on phones.
-5. Connect the four scroll beats to the existing [sample interview](../components/landing/InteractiveDemo.jsx). Picking the stronger answer visibly changes the scene.
+4. Rebuild the [hero](../components/landing/InterviewRoom.jsx) around the desk. Keep the headline and both buttons as HTML, above the scene on phones.
+5. Connect the four scroll beats to the existing [sample questions](../components/landing/sampleRounds.js). Picking the stronger answer visibly changes the scene.
 6. Replace the placeholder testimonials with something true, such as a sample comparison or a short "how it was built" section.
 7. Let public pages be pre-built by removing the site-wide `force-dynamic` setting from the [root layout](../app/layout.js). Pages such as signup that read the address bar will need a `Suspense` wrapper. Delete the unused 2.9 MB `hero-interview.png`.
 
