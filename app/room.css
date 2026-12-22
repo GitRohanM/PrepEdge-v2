@@ -45,6 +45,7 @@
 .room-theme .light-button, .room-theme .light-button:not(:disabled):hover { background: #fff; color: var(--night-ink); }
 .room-theme .light-button { padding-inline: 30px; font-size: 18px; }
 .room-theme .light-button:not(:disabled):hover { background: #dfe9ff; }
+.room-theme :is(input, textarea, select) { font-family: inherit; }
 .room-theme .wrap { width: min(1360px, 100% - 80px); }
 .home-block { padding-block: clamp(60px, 7vw, 104px); }
 .room-theme .kicker { font-size: 16px; font-weight: 600; letter-spacing: 0; text-transform: none; }
