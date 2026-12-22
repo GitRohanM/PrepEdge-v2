@@ -117,7 +117,7 @@ All chat-model calls live in `services/langchain.js` (Groq through LangChain, mo
 
 ### Dates and shared rules
 
-Booking dates and times are stored as IST strings (`YYYY-MM-DD`, `HH:MM`). Use `lib/booking-time.js` rather than parsing them with `new Date()`. Student progress and admin charts also use IST. Job stages, job types and the 15-day listing window are in `lib/hiring.js`. Interviewers are public only when they match `publicInterviewer` in `lib/interviewer-visibility.js`.
+Booking dates and times are stored as IST strings (`YYYY-MM-DD`, `HH:MM`). Use `lib/booking-time.js` rather than parsing them with `new Date()`. Open times for one expert are saved one request at a time (`inTurn` in `app/api/slots/route.js`), so they cannot overlap. Student progress and admin charts also use IST. Job stages, job types and the 15-day listing window are in `lib/hiring.js`. Interviewers are public only when they match `publicInterviewer` in `lib/interviewer-visibility.js`.
 
 ### Frontend
 

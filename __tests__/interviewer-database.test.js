@@ -43,6 +43,30 @@ test('times cannot overlap, but can touch or belong to another expert', async ()
   expect(await TimeSlot.countDocuments({ interviewer: coach._id })).toBe(3);
 });
 
+test('times saved at the same moment cannot overlap', async () => {
+  const save = (...slots) => as(coach, addSlots, { slots });
+  const same = await Promise.all([1, 2, 3].map(() => save(time('10:00', '11:00'))));
+  expect(same.map(reply => reply.status).sort()).toEqual([201, 409, 409]);
+  const partly = await Promise.all([save(time('14:00', '15:00')), save(time('14:30', '15:30'))]);
+  expect(partly.map(reply => reply.status).sort()).toEqual([201, 409]);
+  const apart = await Promise.all([save(time('16:00', '17:00')), save(time('17:00', '18:00'))]);
+  expect(apart.map(reply => reply.status)).toEqual([201, 201]);
+  expect(await TimeSlot.countDocuments()).toBe(4);
+});
+
+test('a save that was cut off does not block the expert for long', async () => {
+  await User.updateOne({ _id: coach._id }, { slotsLockedUntil: new Date(Date.now() + 300) });
+  expect((await as(coach, addSlots, { slots: [time('10:00', '11:00')] })).status).toBe(201);
+  expect((await User.findById(coach._id).select('+slotsLockedUntil').lean()).slotsLockedUntil).toBeUndefined();
+});
+
+test('the database itself refuses a second copy of one time', async () => {
+  const row = { ...time('10:00', '11:00'), interviewer: coach._id };
+  await TimeSlot.create(row);
+  await expect(TimeSlot.create(row)).rejects.toMatchObject({ code: 11000 });
+  await TimeSlot.create({ ...row, interviewer: other._id });
+});
+
 test('past, impossible and malformed times are refused', async () => {
   for (const slots of [[time('10:00', '11:00', '2020-01-01')], [time('11:00', '10:00')], [time('10:00', '25:00')], [time('10:00', '11:00', '2035-02-31')], [], 'x', undefined]) {
     expect((await as(coach, addSlots, { slots })).status).toBe(400);
