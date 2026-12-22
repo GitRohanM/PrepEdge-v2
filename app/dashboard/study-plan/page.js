@@ -7,6 +7,7 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { coversToday } from '@/lib/student-progress';
 import { resourceUrl } from '@/lib/study-resources';
+import { fetchWithSession } from '@/lib/fetch-with-session';
 import '../tools.css';
 
 const ROLES = [
@@ -94,7 +95,7 @@ export default function StudyPlanPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/users/study-plan?checkOnly=true', { credentials: 'include', signal: controller.signal })
+    fetchWithSession('/api/users/study-plan?checkOnly=true', { credentials: 'include', signal: controller.signal })
       .then(async response => ({ locked: response.status === 402, data: await response.json() }))
       .then(({ locked, data }) => {
         if (controller.signal.aborted) return;
@@ -115,7 +116,7 @@ export default function StudyPlanPage() {
     setView('creating');
     setError('');
     try {
-      const response = await fetch('/api/users/study-plan?role=' + encodeURIComponent(nextRole), { credentials: 'include' });
+      const response = await fetchWithSession('/api/users/study-plan?role=' + encodeURIComponent(nextRole), { credentials: 'include' });
       const data = await response.json();
       if (response.status === 402) return setView('locked');
       if (!data.success || !data.plan) throw new Error(data.message);

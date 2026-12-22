@@ -8,9 +8,10 @@ import { Question } from '@/components/practice/Question';
 import { Results } from '@/components/practice/Results';
 import { initialRound, roundReducer, saveDraft } from '@/components/practice/round';
 import { handleUpgradeRequired } from '@/lib/handle-upgrade-required';
+import { fetchWithSession } from '@/lib/fetch-with-session';
 import './practice.css';
 
-const post = (url, body) => fetch(url, {
+const post = (url, body) => fetchWithSession(url, {
   method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 });
 
@@ -61,7 +62,7 @@ export default function InterviewPage() {
       dispatch({ type: 'configure', config: pending.current.settings });
     }
     const controller = new AbortController();
-    fetch('/api/interviews/sessions?status=in_progress', { credentials: 'include', signal: controller.signal })
+    fetchWithSession('/api/interviews/sessions?status=in_progress', { credentials: 'include', signal: controller.signal })
       .then(response => response.json())
       .catch(() => null)
       .then(result => { if (!controller.signal.aborted) finishCheck(result); });
@@ -70,7 +71,7 @@ export default function InterviewPage() {
 
   const discard = () => once(async () => {
     try {
-      const response = await fetch('/api/interviews/sessions?sessionId=' + round.open._id, { method: 'DELETE', credentials: 'include' });
+      const response = await fetchWithSession('/api/interviews/sessions?sessionId=' + round.open._id, { method: 'DELETE', credentials: 'include' });
       const data = await response.json();
       if (!data.success) throw new Error(data.message);
       saveDraft();

@@ -165,6 +165,25 @@ describe('voice answers', () => {
     await waitFor(() => expect(screen.getByLabelText('Your answer')).toHaveValue('second time'));
   });
 
+  test('a login that runs out while speaking is renewed, and the recording is not lost', async () => {
+    const calls = server();
+    const answer = fetch.getMockImplementation();
+    let expired = true;
+    fetch.mockImplementation(async (url, options) => {
+      const reply = await answer(url, options);
+      if (url.endsWith('/refresh')) { expired = false; return { ok: true, status: 200 }; }
+      if (!url.endsWith('/transcribe')) return reply;
+      return expired ? json({ success: false, message: 'Please log in again.' }, 401) : json({ success: true, text: 'still here' });
+    });
+    render(<InterviewPage />);
+    await record();
+    press('Stop recording');
+    await waitFor(() => expect(screen.getByLabelText('Your answer')).toHaveValue('still here'));
+    expect(calls('transcribe')).toHaveLength(2);
+    expect(calls('refresh')).toHaveLength(1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   test('leaving turns the microphone off without sending anything', async () => {
     const calls = server();
     const page = render(<InterviewPage />);

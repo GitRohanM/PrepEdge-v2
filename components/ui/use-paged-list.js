@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { fetchWithSession } from '@/lib/fetch-with-session';
 
 const none = { items: [], total: 0, hasMore: false, page: 0 };
 
@@ -16,7 +17,7 @@ export function usePagedList(url, key) {
     const { signal } = active.current = new AbortController();
     setStatus(page === 1 ? 'loading' : 'adding');
     try {
-      const response = await fetch(url + (url.includes('?') ? '&' : '?') + 'page=' + page, { credentials: 'include', signal });
+      const response = await fetchWithSession(url + (url.includes('?') ? '&' : '?') + 'page=' + page, { credentials: 'include', signal });
       const data = await response.json();
       if (signal.aborted) return;
       if (!data.success || !Array.isArray(data[key])) throw new Error();

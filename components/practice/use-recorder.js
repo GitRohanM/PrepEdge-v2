@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { listenForWords } from './live-words';
+import { fetchWithSession } from '@/lib/fetch-with-session';
 
 const MAX_SECONDS = 300;
 // Safari records MP4. Chrome, Edge and Firefox record WebM.
@@ -39,7 +40,7 @@ export function useRecorder({ onText, live = false }) {
     try {
       const form = new FormData();
       form.append('audio', audio, audio.type.startsWith('audio/mp4') ? 'recording.mp4' : 'recording.webm');
-      const response = await fetch('/api/interviews/transcribe', { method: 'POST', credentials: 'include', body: form, signal: upload.current.signal });
+      const response = await fetchWithSession('/api/interviews/transcribe', { method: 'POST', credentials: 'include', body: form, signal: upload.current.signal });
       const data = await response.json();
       if (!alive.current) return;
       if (!data.success || !data.text) throw new Error(data.message);

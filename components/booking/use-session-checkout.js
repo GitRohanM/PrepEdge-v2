@@ -2,8 +2,9 @@
 
 import { useRef, useState } from 'react';
 import { loadRazorpay } from '@/lib/load-razorpay';
+import { fetchWithSession } from '@/lib/fetch-with-session';
 
-const post = (url, body) => fetch(url, {
+const post = (url, body) => fetchWithSession(url, {
   method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 });
 

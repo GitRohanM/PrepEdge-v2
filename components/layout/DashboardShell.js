@@ -13,6 +13,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { dashboardPath } from '@/lib/dashboard-path';
 import { DRAFT_KEY } from '@/components/practice/round';
 import Loading from '@/app/loading';
+import { fetchWithSession } from '@/lib/fetch-with-session';
 
 const UserContext = createContext(null);
 export const useWorkspaceUser = () => useContext(UserContext);
@@ -114,7 +115,7 @@ export default function DashboardShell({ children, navItems, roleName, accountTy
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/users/me', { cache: 'no-store', signal: controller.signal })
+    fetchWithSession('/api/users/me', { cache: 'no-store', signal: controller.signal })
       .then(r => r.json())
       .then(data => {
         if (!data.success || !data.user) return router.replace('/login');

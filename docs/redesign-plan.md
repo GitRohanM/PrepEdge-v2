@@ -256,7 +256,7 @@ At the last count, tests covered 33% of lines, and 39 of 55 API files had no cov
 
 | Feature | Gap today | Finished when |
 | --- | --- | --- |
-| Sign-up, email, reset | No browser test. A password reset leaves old sessions signed in | Each email link works once, and a reset signs out other devices |
+| Sign-up, email, reset | No browser test. After a password reset, another device can stay signed in for up to 12 hours, but cannot renew | Each email link works once, and a reset signs out other devices |
 | Google and GitHub sign-in | Sign-out does not fully end the session | Signing out on a shared computer is final |
 | Mock interview | See Step 2 | See Step 2 |
 | History and analytics | Loads all sessions with full answers | Pages load a limited list, and charts match reports |

@@ -10,6 +10,7 @@ import { useWorkspaceList } from '@/components/ui/use-workspace-list';
 import { ScoreBars } from '@/components/student/score-bars';
 import { handleUpgradeRequired } from '@/lib/handle-upgrade-required';
 import { PRACTICE_ZONE } from '@/lib/student-progress';
+import { fetchWithSession } from '@/lib/fetch-with-session';
 import '../tools.css';
 
 const ROLES = ['Full Stack Developer', 'Frontend Developer', 'Backend Engineer', 'Data Scientist', 'ML Engineer', 'DevOps Engineer', 'Android Developer', 'System Design'];
@@ -114,7 +115,7 @@ export default function ResumePage() {
     form.append('resume', file);
     form.append('targetRole', targetRole);
     try {
-      const response = await fetch('/api/resume/analyze', { method: 'POST', credentials: 'include', body: form });
+      const response = await fetchWithSession('/api/resume/analyze', { method: 'POST', credentials: 'include', body: form });
       const data = await response.json();
       if (handleUpgradeRequired(response, data, router)) return;
       if (data.success) open({ ...data.analysis, targetRole });

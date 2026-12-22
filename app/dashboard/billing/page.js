@@ -8,6 +8,7 @@ import { Confirm } from '@/components/practice/Confirm';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { cycleDurationDays, PLAN_FEATURES, PLANS, priceFor } from '@/lib/plans';
+import { fetchWithSession } from '@/lib/fetch-with-session';
 import '../connect.css';
 import '../account.css';
 
@@ -77,7 +78,7 @@ export default function BillingPage() {
   const load = useCallback(async () => {
     setFailed(false);
     try {
-      const data = await (await fetch('/api/subscriptions/me', { credentials: 'include', cache: 'no-store' })).json();
+      const data = await (await fetchWithSession('/api/subscriptions/me', { credentials: 'include', cache: 'no-store' })).json();
       if (!data.success || !data.plan) throw new Error();
       setBilling(data);
       return data;
@@ -91,7 +92,7 @@ export default function BillingPage() {
   async function activated(name) {
     setActive(name);
     setUnconfirmed(null);
-    const data = await fetch('/api/users/me', { credentials: 'include', cache: 'no-store' }).then(response => response.json()).catch(() => null);
+    const data = await fetchWithSession('/api/users/me', { credentials: 'include', cache: 'no-store' }).then(response => response.json()).catch(() => null);
     if (data?.success) window.dispatchEvent(new CustomEvent('prepedge:user-updated', { detail: data.user }));
   }
 

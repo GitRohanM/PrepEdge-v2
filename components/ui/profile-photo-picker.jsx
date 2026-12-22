@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ProfileAvatar } from '@/components/ui/profile-avatar'
+import { fetchWithSession } from '@/lib/fetch-with-session';
 
 export function ProfilePhotoPicker({ value, onChange, name, square = false, title = 'Profile Photo', description = 'Upload an image from your device.' }) {
   const inputRef = useRef(null)
@@ -12,7 +13,7 @@ export function ProfilePhotoPicker({ value, onChange, name, square = false, titl
 
   const removePhoto = () => {
     setUploading(true)
-    fetch('/api/users/profile', {
+    fetchWithSession('/api/users/profile', {
       method: 'PUT',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -47,7 +48,7 @@ export function ProfilePhotoPicker({ value, onChange, name, square = false, titl
     const formData = new FormData()
     formData.append('file', file)
 
-    fetch('/api/users/profile-photo', {
+    fetchWithSession('/api/users/profile-photo', {
       method: 'POST',
       credentials: 'include',
       body: formData,

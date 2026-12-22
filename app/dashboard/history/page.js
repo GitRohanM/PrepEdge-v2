@@ -10,6 +10,7 @@ import { AnswerFeedback } from '@/components/student/recent-interviews';
 import { usePracticeRound } from '@/components/student/interview-request';
 import { ScoreBars } from '@/components/student/score-bars';
 import { PRACTICE_ZONE, sessionScore } from '@/lib/student-progress';
+import { fetchWithSession } from '@/lib/fetch-with-session';
 import '../overview.css';
 import '../analytics/analytics.css';
 
@@ -68,7 +69,7 @@ export default function HistoryPage() {
     const params = new URLSearchParams({ status: 'completed', page: request.page, limit: PER_PAGE });
     if (request.search) params.set('search', request.search);
     setFailed(false);
-    fetch('/api/interviews/sessions?' + params, { credentials: 'include', signal: controller.signal })
+    fetchWithSession('/api/interviews/sessions?' + params, { credentials: 'include', signal: controller.signal })
       .then(response => response.json())
       .then(data => {
         if (controller.signal.aborted) return;

@@ -10,12 +10,13 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { RichText } from '@/components/student/rich-text';
 import { handleUpgradeRequired } from '@/lib/handle-upgrade-required';
+import { fetchWithSession } from '@/lib/fetch-with-session';
 import '../tools.css';
 
 const MAX_MESSAGE = 2000;
 const topics = ['Explain closures', 'Explain the event loop', 'Explain useEffect', 'Explain JWT', 'How do I use the STAR method?', 'Help me start a system design answer'];
 
-const post = body => fetch('/api/users/coach', {
+const post = body => fetchWithSession('/api/users/coach', {
   method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 });
 
@@ -36,7 +37,7 @@ export default function CoachPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/users/coach', { credentials: 'include', signal: controller.signal })
+    fetchWithSession('/api/users/coach', { credentials: 'include', signal: controller.signal })
       .then(response => response.json())
       .then(data => {
         if (controller.signal.aborted) return;

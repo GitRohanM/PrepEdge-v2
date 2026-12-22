@@ -11,6 +11,7 @@ import { useNow } from '@/components/ui/use-now';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
 import { formatBooking, startOfSession } from '@/lib/booking-time';
 import { meetingUrl } from '@/lib/interviewer-agenda';
+import { fetchWithSession } from '@/lib/fetch-with-session';
 import '../book/booking.css';
 
 const contact = '/contact?subject=' + encodeURIComponent('Help with a booked session');
@@ -48,7 +49,7 @@ function RateSession({ booking, onRated }) {
     setSaving(true);
     setError('');
     try {
-      const response = await fetch('/api/bookings/rate', {
+      const response = await fetchWithSession('/api/bookings/rate', {
         method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bookingId: booking._id, rating }),
       });
       const data = await response.json();
