@@ -161,10 +161,10 @@ test('availability starts tomorrow in IST, keeps a valid end time and shows why 
   render(<SlotsPage />);
   expect(screen.getByLabelText('Date')).toHaveValue('2026-12-20');
   expect(await screen.findByText('Booked')).toBeVisible();
-  expect(screen.queryByText(/longest service/)).toBeNull();
+  expect(screen.queryByText(/Too short for/)).toBeNull();
   fireEvent.change(screen.getByLabelText('From'), { target: { value: '20:30' } });
   expect(screen.getByLabelText('To')).toHaveValue('21:00');
-  expect(screen.getByText(/longest service is 60 minutes/)).toBeVisible();
+  expect(screen.getByText('Too short for System design (60 minutes).')).toBeVisible();
   fetch.mockResolvedValueOnce(response({ success: false, message: 'This overlaps your 8:00 PM to 9:00 PM time.' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add time' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('overlaps');

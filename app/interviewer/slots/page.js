@@ -7,12 +7,11 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
-import { dateKey, formatDay, formatTime } from '@/lib/booking-time';
+import { dateKey, formatDay, formatTime, sessionFits } from '@/lib/booking-time';
 import { sendJson } from '@/lib/send-json';
 
 // Every half hour from 8:00 AM to 9:00 PM
 const times = Array.from({ length: 27 }, (_, index) => `${String(8 + Math.floor(index / 2)).padStart(2, '0')}:${index % 2 ? '30' : '00'}`);
-const minutes = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 const option = time => <option key={time} value={time}>{formatTime(time)}</option>;
 const tomorrow = () => dateKey(Date.now() + 86400000);
 
@@ -26,7 +25,8 @@ export default function SlotsPage() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const longest = Math.max(0, ...services.items.map(service => Number(service.duration) || 0));
+
+  const tooLong = services.items.filter(service => !sessionFits({ date, startTime: start, endTime: end }, service.duration));
 
   function startAt(next) {
     setStart(next);
@@ -73,7 +73,7 @@ export default function SlotsPage() {
           <label className="tool-field">To<select value={end} onChange={event => setEnd(event.target.value)}>{times.filter(time => time > start).map(option)}</select></label>
           <button type="submit" className="ink-button">{saving ? 'Adding…' : 'Add time'}</button>
         </fieldset>
-        {longest > minutes(end) - minutes(start) && <p>Your longest service is {longest} minutes, so a student could book past this end time.</p>}
+        {date && tooLong.length > 0 && <p>Too short for {tooLong.map(service => `${service.type} (${service.duration} minutes)`).join(', ')}.</p>}
       </form>
       {error && <p className="form-error" role="alert">{error}</p>}
       <p className="connect-notice" role="status">{notice}</p>

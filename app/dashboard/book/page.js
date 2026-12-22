@@ -9,7 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
-import { formatBooking, formatDay, formatTime } from '@/lib/booking-time';
+import { formatBooking, formatDay, formatTime, sessionFits } from '@/lib/booking-time';
 import { sessionPrice } from '@/lib/plans';
 import './booking.css';
 
@@ -81,8 +81,10 @@ function Session({ expert, onBack, onSettled }) {
   const [slotId, setSlotId] = useState('');
   const [notes, setNotes] = useState('');
   const heading = useRef(null);
-  const slot = slots.find(item => item._id === slotId);
-  const days = [...new Set(slots.map(item => item.date))];
+  const open = service ? slots.filter(item => sessionFits(item, service.duration)) : slots;
+  // A chosen time stops counting if the student then picks a session that doesn't fit in it.
+  const slot = open.find(item => item._id === slotId);
+  const days = [...new Set(open.map(item => item.date))];
   const { pay, paying, notice, quote, clear } = useSessionCheckout({ user, onSettled: outcome => onSettled({ ...outcome, expert, service, slot }) });
 
   const price = service && (quote ?? sessionPrice(service.price, limits));
@@ -124,12 +126,13 @@ function Session({ expert, onBack, onSettled }) {
             <legend>Choose a time <small>All times are in IST</small></legend>
             {loading ? <SkeletonCard label="Loading open times" />
               : failed ? <ErrorCard compact message="We couldn’t load the open times." onRetry={retry} />
+              : slots.length > 0 && !days.length ? <EmptyState compact icon={Calendar} title={`No open times fit ${service.duration} minutes`} description="Try a shorter session, or another expert." />
               : !days.length ? <EmptyState compact icon={Calendar} title="No open times right now" description="Try another expert, or check again soon." />
               : days.map(day => (
                 <div key={day}>
                   <p id={'day-' + day}>{formatDay(day)}</p>
                   <div role="group" aria-labelledby={'day-' + day}>
-                    {slots.filter(item => item.date === day).map(item => (
+                    {open.filter(item => item.date === day).map(item => (
                       <label key={item._id}><input type="radio" name="slot" checked={slotId === item._id} onChange={() => setSlotId(item._id)} /><span>{formatTime(item.startTime)}</span></label>
                     ))}
                   </div>

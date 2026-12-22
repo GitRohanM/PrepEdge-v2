@@ -2,7 +2,7 @@ import { publicInterviewer } from '@/lib/interviewer-visibility';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Booking, User, InterviewerService, TimeSlot } from '@/lib/models';
-import { dateKey, startOfSession } from '@/lib/booking-time';
+import { dateKey, sessionFits, startOfSession } from '@/lib/booking-time';
 import { openSlotFilter } from '@/lib/booking-payments';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +23,7 @@ export async function GET(request) {
 
   const [services, openSlots, reviews] = await Promise.all([
     InterviewerService.find({ interviewer: { $in: interviewerIds }, isActive: true }).lean(),
-    TimeSlot.find({ interviewer: { $in: interviewerIds }, ...openSlotFilter(), date: { $gte: dateKey(now) } }).select('interviewer date startTime').lean(),
+    TimeSlot.find({ interviewer: { $in: interviewerIds }, ...openSlotFilter(), date: { $gte: dateKey(now) } }).select('interviewer date startTime endTime').lean(),
     // Ratings come only from finished sessions. New accounts have a placeholder rating that must not be shown.
     Booking.aggregate([
       { $match: { interviewer: { $in: interviewerIds }, status: 'completed', rating: { $gt: 0 } } },
@@ -39,7 +39,8 @@ export async function GET(request) {
   }, {});
 
   const reviewsOf = new Map(reviews.map(review => [String(review._id), review]));
-  const openSlotCounts = openSlots.filter(slot => startOfSession(slot) > now).reduce((acc, slot) => {
+  const openSlotCounts = openSlots.filter(slot => startOfSession(slot) > now
+    && servicesByInterviewer[String(slot.interviewer)]?.some(service => sessionFits(slot, service.duration))).reduce((acc, slot) => {
     const key = String(slot.interviewer);
     acc[key] = (acc[key] || 0) + 1;
     return acc;

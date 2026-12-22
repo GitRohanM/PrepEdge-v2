@@ -9,7 +9,7 @@ const elite = { planSummary: { name: 'Elite', limits: { expertSessionDiscountPct
 const json = data => ({ json: async () => data });
 const services = [{ _id: 'service', type: 'Mock interview', duration: 60, price: 1500 }, { _id: 'other', type: 'Resume review', duration: 30, price: 500 }];
 const expert = { _id: 'expert', name: 'Meera', expertise: 'System Design', services, openSlotCount: 1, minPrice: 500, rating: null, ratingCount: 0 };
-const slot = { _id: 'slot', date: '2035-05-01', startTime: '10:00' };
+const slot = { _id: 'slot', date: '2035-05-01', startTime: '10:00', endTime: '11:00' };
 
 describe('booking an expert', () => {
   let posts, checkout;
@@ -115,6 +115,26 @@ describe('booking an expert', () => {
     expect(await screen.findByText('No open times right now')).toBeVisible();
     expect(screen.getByRole('radio', { name: /Mock interview/ })).toBeChecked();
     expect(screen.getByRole('button', { name: 'Choose a session and time' })).toBeDisabled();
+  });
+
+  test('only times long enough for the chosen session can be booked', async () => {
+    const short = { _id: 'short', date: '2035-05-02', startTime: '15:00', endTime: '15:30' };
+    let open = [slot, short];
+    server({ slots: () => ({ success: true, slots: open }) });
+    const { unmount } = render(<BookSessionPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'See times with Meera' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Resume review/ }));
+    fireEvent.click(await screen.findByRole('radio', { name: '3:00 PM' }));
+    expect(screen.getByRole('button', { name: 'Pay ₹500' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('radio', { name: /Mock interview/ }));
+    expect(screen.queryByRole('radio', { name: '3:00 PM' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose a session and time' })).toBeDisabled();
+    unmount();
+    open = [short];
+    render(<BookSessionPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'See times with Meera' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Mock interview/ }));
+    expect(await screen.findByText('No open times fit 60 minutes')).toBeVisible();
   });
 
   test('a failed list offers retry, and ratings are never invented', async () => {

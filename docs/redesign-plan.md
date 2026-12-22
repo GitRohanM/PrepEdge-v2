@@ -270,7 +270,6 @@ At the last count, tests covered 33% of lines, and 39 of 55 API files had no cov
 | Resources | Admins have no approval screen, so new links stay hidden. The API for it exists | An approval tab in admin |
 | Community | No way to remove a post | Delete and report |
 | Profile photo | Uploads need Cloudinary on Vercel. Without it, students see a clear message | Set the Cloudinary keys |
-| Session length | A student can book a service that is longer than the expert's open time. Experts see a warning | Offer only times that fit the chosen service |
 | Elite plan | The student's discount is applied and saved on the booking. Who pays for it is undecided | Decide what experts are paid for discounted sessions |
 
 ## Before using any external service
