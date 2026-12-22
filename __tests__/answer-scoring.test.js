@@ -5,7 +5,7 @@ jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
 
 const marks = {
   score: 82, clarity: 80, depth: 75, relevance: 90, conceptUnderstanding: 85, communicationClarity: 80, realWorldApplication: 70, problemSolvingApproach: 78,
-  sentiment: 'Good', feedback: 'Correct and clear.', strengths: ['Accurate'], improvements: ['Add an example'], keywordsMatched: ['block'], keywordsMissed: [],
+  sentiment: 'Good', feedback: 'Correct and clear.', strengths: ['Accurate'], improvements: ['Add an example.'], keywordsMatched: ['block'], keywordsMissed: [],
   followUpQuestion: 'And flex?', modelAnswerHint: 'Compare all three.', suggestedTopics: ['Layout'],
 };
 const reply = (content, finish_reason = 'stop') => Response.json({ id: '1', object: 'chat.completion', model: 'x', choices: [{ index: 0, finish_reason, message: { role: 'assistant', content } }], usage: {} });
@@ -24,7 +24,7 @@ const score = () => evaluateAnswer('Block or inline?', answer, 'Frontend Enginee
 
 test('the exact reply format is required, and reasoning is kept short', async () => {
   fetchMock.mockResolvedValueOnce(reply(JSON.stringify(marks)));
-  expect(await score()).toMatchObject({ score: 82, modelUsed: 'groq/openai/gpt-oss-120b' });
+  expect(await score()).toMatchObject({ score: 82, improvements: ['Add an example'], modelUsed: 'groq/openai/gpt-oss-120b' });
   const body = JSON.parse(fetchMock.mock.calls[0][1].body);
   expect(body).toMatchObject({ reasoning_effort: 'low', response_format: { type: 'json_schema', json_schema: { strict: true } } });
   expect(body.response_format.json_schema.schema.required).toEqual(Object.keys(marks));

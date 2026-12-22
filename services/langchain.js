@@ -75,10 +75,10 @@ const evaluationSchema = z.object({
   clarity:                z.number().min(0).max(100),
   depth:                  z.number().min(0).max(100),
   relevance:              z.number().min(0).max(100),
-  conceptUnderstanding:   z.number().min(0).max(100),
-  communicationClarity:   z.number().min(0).max(100),
-  realWorldApplication:   z.number().min(0).max(100),
-  problemSolvingApproach: z.number().min(0).max(100),
+  conceptUnderstanding:   z.number().min(0).max(100).describe('How correct and complete the ideas are'),
+  communicationClarity:   z.number().min(0).max(100).describe('How clear and well organised the answer is'),
+  realWorldApplication:   z.number().min(0).max(100).describe('How well it links to real use, such as an example or a use case'),
+  problemSolvingApproach: z.number().min(0).max(100).describe('How well it reasons, such as comparing options or explaining why'),
   sentiment:              z.enum(['Excellent','Good','Average','Needs Work','Poor']),
   feedback:               z.string().describe('2-3 sentences of specific actionable feedback'),
   strengths:              z.array(z.string()).describe('2-3 specific strengths'),
@@ -249,6 +249,9 @@ export async function clearCoachMemory(userId) {
 // 1. EVALUATE ANSWER
 //    LCEL chain: ChatPromptTemplate | ChatGroq | StructuredOutputParser
 // ─────────────────────────────────────────────────────────────────
+// Pages join these points with semicolons.
+const withoutFullStop = point => point.trim().replace(/\.$/, '');
+
 export async function evaluateAnswer(question, answer, role, keyConcepts = []) {
   if (!answer || answer.trim().length < 10 || answer === '(Skipped)') {
     return skippedEval(keyConcepts);
@@ -258,7 +261,7 @@ export async function evaluateAnswer(question, answer, role, keyConcepts = []) {
     ['system', `You are a senior technical interviewer evaluating a {role} candidate in a spoken interview.
 Reward clear concise answers with real examples. 3-4 sentences + a concrete example = 85+ score.
 Scoring: 90-100=excellent+example+tradeoffs | 75-89=correct+clear | 60-74=vague+no example | 40-59=partial | 0-39=incorrect
-Give every mark out of 100.`],
+Give every mark out of 100. Not every question tests every skill directly. In that case, judge the skill from what the answer does show, close to the overall score. Give 0 only when the answer is empty or unrelated.`],
     ['human', `QUESTION: "{question}"\nCANDIDATE'S ANSWER: "{answer}"\nKEY CONCEPTS EXPECTED: {concepts}`],
   ]);
   const input = {
@@ -272,7 +275,12 @@ Give every mark out of 100.`],
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const result = await RunnableSequence.from([prompt, getScoringModel()]).invoke(input);
-      return { ...result, modelUsed: `groq/${chatModel}`, evaluatedAt: new Date() };
+      return {
+        ...result,
+        strengths: result.strengths.map(withoutFullStop),
+        improvements: result.improvements.map(withoutFullStop),
+        modelUsed: `groq/${chatModel}`, evaluatedAt: new Date(),
+      };
     } catch (err) {
       logError('langchain.evaluate_failed', { attempt, message: err.message });
       if (err.status === 429) break; // asking again would only use up more of the limit
