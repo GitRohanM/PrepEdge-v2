@@ -5,6 +5,7 @@ import { requireAuth } from '@/lib/middleware';
 
 // Mock dependencies
 jest.mock('@/lib/auth', () => ({
+  ...jest.requireActual('@/lib/auth'),
   verifyAccessToken: jest.fn()
 }));
 
@@ -65,6 +66,26 @@ describe('Auth Middleware', () => {
       const result = await requireAuth(mockRequest);
       expect(result.error.status).toBe(403);
       expect(result.userId).toBeUndefined();
+    });
+
+    it('refuses a login from before a password reset, but accepts one made after it', async () => {
+      const loginsValidFrom = new Date('2026-12-01T10:00:00.500Z');
+      const reset = loginsValidFrom.getTime();
+      mockCookies.get.mockReturnValue({ value: 'token' });
+      require('@/lib/models').User.findById.mockReturnValue({
+        select: () => ({ lean: async () => ({ _id: 'user123', isActive: true, loginsValidFrom }) }),
+      });
+      const check = token => {
+        require('@/lib/auth').verifyAccessToken.mockReturnValue({ id: 'user123', ...token });
+        return requireAuth(mockRequest, { includeUser: true });
+      };
+      const seconds = Math.floor(reset / 1000);
+      // The second token was made in the same second as the reset. The last is from an older release.
+      for (const old of [{ iat: seconds - 60, at: reset - 60000 }, { iat: seconds, at: reset - 1 }, { iat: seconds - 60 }]) {
+        expect((await check(old)).error.status).toBe(401);
+      }
+      expect((await check({ iat: seconds, at: reset + 1 })).user).toEqual({ _id: 'user123', isActive: true });
+      expect((await check({ iat: seconds + 60 })).userId).toBe('user123');
     });
 
     it('validates token from cookie and loads the user when requested', async () => {

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { applyRouteRateLimit, jsonError } from '@/lib/api';
-import { setAuthCookies, verifyRefreshToken } from '@/lib/auth';
+import { loginStillValid, setAuthCookies, verifyRefreshToken } from '@/lib/auth';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
 import { logError } from '@/lib/logger';
@@ -23,9 +23,7 @@ export async function POST(request) {
 
     await connectDB();
     const user = await User.findById(login.id).select('isActive loginsValidFrom').lean();
-    if (!user?.isActive) return expired();
-    // Token times are whole seconds.
-    if (user.loginsValidFrom && login.iat < Math.floor(user.loginsValidFrom.getTime() / 1000)) return expired();
+    if (!user?.isActive || !loginStillValid(login, user)) return expired();
 
     const response = NextResponse.json({ success: true });
     setAuthCookies(response, user._id);
