@@ -27,6 +27,9 @@ import { z }                                  from 'zod';
 import { CoachMemory as CoachMemoryModel }    from '@/lib/models';
 import { logError }                           from '@/lib/logger';
 import { MIN_ANSWER, SKIPPED }                from '@/lib/practice-answers';
+import { BEHAVIOURAL_QUESTIONS,
+         TECHNICAL_QUESTIONS }                from '@/lib/built-in-questions';
+import { practiceRole }                       from '@/lib/practice-roles';
 
 // ─────────────────────────────────────────────────────────────────
 // MODELS  (ChatGroq — real LangChain class)
@@ -386,6 +389,7 @@ IMPORTANT RULES:
 // 3. GENERATE QUESTIONS
 //    LCEL chain: ChatPromptTemplate | fastModel | StructuredOutputParser
 // ─────────────────────────────────────────────────────────────────
+/** Gives `count` questions that fit the request, or fewer when the AI is unavailable and too few are built in. */
 export async function generateQuestions(role, difficulty, count, existingQuestions = [], questionType = 'Mixed') {
   const typeMap = {
     Technical:   'technical / coding / system design',
@@ -406,18 +410,20 @@ Make questions practical. Mix conceptual and scenario-based.
 
     const chain = RunnableSequence.from([prompt, getFastModel(), questionsParser]);
 
-    return await chain.invoke({
+    const questions = await chain.invoke({
       count,
       role,
-      difficulty,
+      difficulty:          difficulty === 'Mixed' ? 'a mix of Easy, Medium and Hard' : difficulty,
       type:                typeMap[questionType] || 'mixed',
-      existing:            existingQuestions.slice(0, 8).join(' | ') || 'none',
+      existing:            existingQuestions.slice(0, 8).map(text => text.slice(0, 50)).join(' | ') || 'none',
       format_instructions: formatInstructions,
     });
 
+    if (questions.length < count) throw new Error(`The model sent ${questions.length} of ${count} questions`);
+    return questions.slice(0, count).map(question => ({ ...question, isAIGenerated: true }));
   } catch (err) {
     logError('langchain.questions_failed', { message: err.message });
-    return generateQuestionsFallback(role, difficulty, count, questionType);
+    return generateQuestionsFallback(role, difficulty, count, questionType, existingQuestions);
   }
 }
 
@@ -546,7 +552,8 @@ function evaluateAnswerFallback(question, answer, role, keyConcepts = []) {
   if (isDetailed)     score += 10;
   if (hasExample)     score += 20;
   if (hasStructure)   score += 10;
-  if (matched.length) score += Math.min(20, matched.length * 7);
+  // Using the right words does not prove the answer is right, so they count for little.
+  score += Math.min(10, matched.length * 3);
   score = Math.min(90, score);
   // Real sentences contain everyday words. Random letters do not.
   const isNonsense = !matched.length && !/\b(the|an?|is|are|was|to|and|or|of|in|on|it|i|we|you|for|with|that|this|when|can|use|used)\b/i.test(answer);
@@ -616,44 +623,24 @@ function analyzeResumeEmergencyFallback(resumeText, targetRole, requiredSkills) 
   };
 }
 
-function generateQuestionsFallback(role, difficulty, count, questionType) {
-  if (questionType === 'Behavioural') {
-    const prompts = [
-      'Tell me about a time you explained a technical decision to a teammate with a different background.',
-      'Describe a project where you had to balance two conflicting requirements. How did you decide?',
-      'Walk me through a mistake you made on a project. What changed as a result?',
-      'Tell me about a time feedback changed your approach to a task.',
-      'How did you help a teammate who was stuck? Give a specific example.',
-      'Describe a time you had to push back on an unrealistic deadline.',
-      'Tell me about a time you took ownership of a problem outside your usual responsibilities.',
-      'Describe a disagreement with a colleague. How did you find a way forward?',
-      'Give an example of a change you made after hearing from a user. How did you measure the outcome?',
-      'Tell me about a time you had to learn a new skill quickly to complete a project.',
-    ];
-    return prompts.sort(() => Math.random() - 0.5).slice(0, count).map(text => ({
-      text, category: questionType, difficulty, keyConcepts: ['situation', 'task', 'action', 'result'],
-      isAIGenerated: false, _fallback: true,
-    }));
-  }
+/**
+ * Built-in questions that fit the role, level and type. It never offers another role or level
+ * instead, so there may be fewer than `count`, or none. `taken` holds questions already in the round.
+ */
+function generateQuestionsFallback(role, difficulty, count, questionType, taken) {
+  const shuffled = list => list.map(item => [Math.random(), item]).sort(([a], [b]) => a - b).map(([, item]) => item);
+  const mixedLevels = difficulty === 'Mixed';
+  const technical = shuffled(TECHNICAL_QUESTIONS[practiceRole(role)] || [])
+    .filter(([level, , text]) => (mixedLevels || level === difficulty) && !taken.includes(text))
+    .map(([level, category, text, keyConcepts]) => ({ text, category, difficulty: level, keyConcepts, isAIGenerated: false }));
+  const behavioural = shuffled(BEHAVIOURAL_QUESTIONS).filter(text => !taken.includes(text)).map(text => ({
+    text, category: 'Behavioural', difficulty: mixedLevels ? 'Medium' : difficulty,
+    keyConcepts: ['situation', 'task', 'action', 'result'], isAIGenerated: false,
+  }));
 
-  const BANK = {
-    'Full Stack Developer':[
-      {text:'What is CORS and how do you handle it?',category:'Web',difficulty:'Medium',keyConcepts:['CORS','headers','preflight','middleware'],followUp:'How do you handle preflight requests?'},
-      {text:'Explain JWT authentication flow.',category:'Auth',difficulty:'Medium',keyConcepts:['JWT','header','payload','signature','httpOnly'],followUp:'What is the difference between access and refresh tokens?'},
-      {text:'SQL vs NoSQL — when would you choose each?',category:'Databases',difficulty:'Medium',keyConcepts:['SQL','NoSQL','schema','ACID','scalability'],followUp:'Why did you choose MongoDB for your project?'},
-      {text:'What is SSR vs CSR?',category:'Architecture',difficulty:'Medium',keyConcepts:['SSR','CSR','SEO','hydration'],followUp:'When would SSR hurt performance?'},
-      {text:'How do you optimize React performance?',category:'React',difficulty:'Hard',keyConcepts:['useMemo','useCallback','lazy loading','code splitting'],followUp:'What is the difference between useMemo and useCallback?'},
-      {text:'Explain the event loop in JavaScript.',category:'JavaScript',difficulty:'Hard',keyConcepts:['call stack','microtasks','macrotasks','async'],followUp:'What is the difference between setTimeout and Promise.resolve()?'},
-      {text:'What is Docker and why use it?',category:'DevOps',difficulty:'Medium',keyConcepts:['container','image','Dockerfile','portability'],followUp:'How does Docker differ from a VM?'},
-      {text:'What is a REST API?',category:'APIs',difficulty:'Easy',keyConcepts:['REST','stateless','HTTP methods','resources'],followUp:'What is the difference between PUT and PATCH?'},
-      {text:'Explain microservices vs monolithic.',category:'Architecture',difficulty:'Hard',keyConcepts:['microservices','monolith','decoupling','API gateway'],followUp:'What are the downsides of microservices?'},
-      {text:'How does async/await work?',category:'JavaScript',difficulty:'Medium',keyConcepts:['async','await','Promise','event loop'],followUp:'How do you run multiple async calls in parallel?'},
-    ],
-  };
-  const pool = (BANK[role] || BANK['Full Stack Developer']).sort(()=>Math.random()-0.5);
-  const result = [];
-  while (result.length < count) result.push(...pool.slice(0, count - result.length));
-  return result.slice(0, count).map(q=>({...q, isAIGenerated:false, _fallback:true}));
+  if (questionType === 'Behavioural') return behavioural.slice(0, count);
+  if (questionType === 'Technical' || !technical.length) return technical.slice(0, count);
+  return shuffled([...technical.slice(0, Math.ceil(count / 2)), ...behavioural].slice(0, count));
 }
 
 function coachFallback(message) {

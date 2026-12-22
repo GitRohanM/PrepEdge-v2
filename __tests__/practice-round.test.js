@@ -1,6 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import InterviewPage from '@/app/dashboard/interview/page';
+import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { DRAFT_KEY, initialRound, roundReducer, skillAverages } from '@/components/practice/round';
+
+jest.mock('@/components/layout/DashboardShell', () => ({ useWorkspaceUser: jest.fn() }));
 
 const evaluation = { score: 72, feedback: 'Clear answer.', strengths: ['Good example'], improvements: ['Name a trade-off'], conceptUnderstanding: 80, communicationClarity: 60, problemSolvingApproach: 70, realWorldApplication: 90, modelUsed: 'groq/test' };
 const questions = [{ text: 'What is a closure?', category: 'Technical', difficulty: 'Easy' }, { text: 'What is hoisting?', category: 'Technical', difficulty: 'Easy' }];
@@ -46,6 +49,17 @@ test('a round goes from setup to feedback, the next question and results', async
   expect(calls('answer').map(([, body]) => [body.questionIndex, body.answer])).toEqual([[0, 'A function that remembers its scope.'], [1, '(Skipped)']]);
   expect(calls('complete')).toHaveLength(1);
 });
+
+test.each([['Data Scientist', 'Data Scientist'], ['Frontend Developer', 'Frontend Engineer'], ['Product Manager', 'Product Manager'], [undefined, 'Frontend Engineer']])(
+  'setup starts with the profile role %s', async (role, chosen) => {
+    useWorkspaceUser.mockReturnValueOnce({ role });
+    const calls = server({ start: { success: false, message: 'Only 3 questions like that are ready right now.' } });
+    render(<InterviewPage />);
+    expect(await screen.findByLabelText('Role')).toHaveValue(chosen);
+    press('Take a seat');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Only 3 questions like that are ready right now.');
+    expect(calls('start')[0][1].role).toBe(chosen);
+  });
 
 test('fast double clicks start one round and submit one answer', async () => {
   const calls = server();

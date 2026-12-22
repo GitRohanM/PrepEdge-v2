@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler';
+import { PRACTICE_ROLES } from '@/lib/practice-roles';
 import { Confirm } from './Confirm';
 
-const ROLES = ['Frontend Engineer', 'Backend Engineer', 'Full Stack Developer', 'Data Scientist', 'ML Engineer', 'DevOps Engineer', 'Android Developer', 'System Design'];
 const CHOICES = [
   ['questionType', 'Questions', [['Technical', 'Technical'], ['Behavioural', 'Behavioral'], ['Mixed', 'Mixed']]],
   ['difficulty', 'Difficulty', [['Easy', 'Easy'], ['Medium', 'Medium'], ['Hard', 'Hard'], ['Mixed', 'Mixed']]],
@@ -55,8 +55,8 @@ export function Setup({ round, onConfigure, onStart, onResume, onDiscard }) {
             <form onSubmit={event => { event.preventDefault(); onStart(); }}>
               <label className="practice-role">Role
                 <select value={config.role} onChange={event => onConfigure({ role: event.target.value })}>
-                  {!ROLES.includes(config.role) && <option>{config.role}</option>}
-                  {ROLES.map(role => <option key={role}>{role}</option>)}
+                  {!PRACTICE_ROLES.includes(config.role) && <option>{config.role}</option>}
+                  {PRACTICE_ROLES.map(role => <option key={role}>{role}</option>)}
                 </select>
               </label>
               {CHOICES.map(([name, label, options]) => <Choice key={name} name={name} label={label} options={options} value={config[name]} onChange={onConfigure} />)}

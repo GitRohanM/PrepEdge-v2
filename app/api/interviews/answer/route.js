@@ -65,9 +65,9 @@ export async function POST(request) {
       return NextResponse.json({ success: false, message: TOO_SHORT }, { status: 400 });
     }
 
-    // Fetch key concepts for richer evaluation
-    let keyConcepts = [];
-    if (answerDoc.questionId) {
+    // Fetch key concepts for richer evaluation. Older rounds only have them on the bank's question.
+    let keyConcepts = answerDoc.keyConcepts || [];
+    if (!keyConcepts.length && answerDoc.questionId) {
       const q = await Question.findById(answerDoc.questionId).lean();
       if (q) keyConcepts = q.keyConcepts || [];
     }

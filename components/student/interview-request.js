@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from 'react';
 import { useRouter } from 'next/navigation';
+import { practiceRole } from '@/lib/practice-roles';
 
 // A one-use request lives only in this dashboard layout. Refreshes and shared
 // interview URLs can never spend an interview credit.
@@ -14,7 +15,7 @@ export function usePracticeRound() {
   return ({ role, difficulty, questionType, totalQuestions }, skill) => {
     request.current = {
       settings: {
-        role: role || 'Full Stack Developer',
+        role: practiceRole(role) || 'Full Stack Developer',
         difficulty: difficulty || 'Mixed',
         questionType: questionType || 'Mixed',
         count: totalQuestions || 5,

@@ -2,12 +2,14 @@
 
 import { useContext, useEffect, useEffectEvent, useReducer, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { InterviewRequest } from '@/components/student/interview-request';
 import { Setup } from '@/components/practice/Setup';
 import { Question } from '@/components/practice/Question';
 import { Compare } from '@/components/practice/Compare';
 import { Results } from '@/components/practice/Results';
 import { MIN_ANSWER, SKIPPED, TOO_SHORT } from '@/lib/practice-answers';
+import { practiceRole } from '@/lib/practice-roles';
 import { draftedRetry, initialRound, roundReducer, saveDraft } from '@/components/practice/round';
 import { handleUpgradeRequired } from '@/lib/handle-upgrade-required';
 import { fetchWithSession } from '@/lib/fetch-with-session';
@@ -17,9 +19,13 @@ const post = (url, body) => fetchWithSession(url, {
   method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 });
 
+// The role in the student's profile is chosen first.
+const roundFor = user => ({ ...initialRound, config: { ...initialRound.config, role: practiceRole(user?.role) || initialRound.config.role } });
+
 export default function InterviewPage() {
   const router = useRouter();
-  const [round, dispatch] = useReducer(roundReducer, initialRound);
+  const user = useWorkspaceUser();
+  const [round, dispatch] = useReducer(roundReducer, user, roundFor);
   const request = useContext(InterviewRequest);
   const pending = useRef(null);
   const busy = useRef(false);
