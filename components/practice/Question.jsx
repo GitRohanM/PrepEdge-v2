@@ -7,7 +7,7 @@ import { Confirm } from './Confirm';
 import { VoiceMeter } from './VoiceMeter';
 import { canShowLiveWords } from './live-words';
 import { useRecorder } from './use-recorder';
-import { MAX_ANSWER, SUGGESTED_SECONDS, isEstimate, liveWordsWanted, readDraft, saveDraft, saveLiveWordsWanted, wasSkipped } from './round';
+import { MAX_ANSWER, SUGGESTED_SECONDS, isEstimate, liveWordsWanted, readDraft, retryDraft, saveDraft, saveLiveWordsWanted, wasSkipped } from './round';
 
 const clock = seconds => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 
@@ -23,10 +23,12 @@ function Feedback({ question }) {
 }
 
 /** One question, from the candidate's chair. Mount it with a new key for each question. */
-export function Question({ round, onMode, onSubmit, onNext, onFinish }) {
-  const { phase, sessionId, questions, index, config, skill, error } = round;
+export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, onKeep }) {
+  const { phase, sessionId, questions, index, config, skill, error, retrying } = round;
   const question = questions[index];
-  const [text, setText] = useState(() => readDraft(sessionId, index));
+  const draft = retrying ? retryDraft(index) : index;
+  const advice = retrying && (question.retry || question).evaluation.improvements;
+  const [text, setText] = useState(() => readDraft(sessionId, draft));
   const [hint, setHint] = useState(false);
   const [ending, setEnding] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -37,13 +39,13 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish }) {
   const feedback = useRef(null);
   const voice = config.answerMode === 'voice';
   const answering = phase === 'question';
-  const scored = Boolean(question.evaluation);
+  const scored = Boolean(question.evaluation) && !retrying;
   const last = index === questions.length - 1;
 
   function write(value) {
     const next = value.slice(0, MAX_ANSWER);
     setText(next);
-    saveDraft(sessionId, index, next);
+    saveDraft(sessionId, draft, next);
   }
 
   const recorder = useRecorder({ live: canShowWords && showWords, onText: spoken => write(text ? text.trimEnd() + ' ' + spoken : spoken) });
@@ -110,9 +112,10 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish }) {
             </div>
           ) : <>
             <div className="practice-sheet-top">
-              <label htmlFor="answer">Your answer</label>
+              <label htmlFor="answer">{retrying ? 'Your new answer' : 'Your answer'}</label>
               <button type="button" className="practice-link" disabled={recording || !answering} onClick={() => onMode(voice ? 'text' : 'voice')}>{voice ? 'Just type' : 'Use my voice'}</button>
             </div>
+            {advice?.length > 0 && <div className="practice-hint"><b>Advice from last time</b><ul>{advice.slice(0, 2).map(item => <li key={item}>{item}</li>)}</ul></div>}
             <textarea id="answer" value={text} maxLength={MAX_ANSWER} disabled={!answering} onChange={event => write(event.target.value)}
               placeholder={voice ? 'Your words appear here when you stop. You can edit them.' : 'Type your answer. Include a real example.'} />
             {recorder.error && <p className="form-error" role="alert">{recorder.error}{recorder.retry && <> <button type="button" onClick={recorder.retry}>Try that recording again</button></>}{recorder.keepWords && <> <button type="button" onClick={recorder.keepWords}>Use the words on screen</button></>}</p>}
@@ -120,16 +123,21 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish }) {
           </>}
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="practice-actions">
-            {scored ? (
+            {scored ? <>
               <button type="button" className="ink-button" disabled={phase === 'finishing'} onClick={last ? onFinish : onNext}>
                 {phase === 'finishing' ? 'Preparing your results…' : last ? 'See your results' : 'Next question'} <ArrowRight size={18} aria-hidden="true" />
               </button>
-            ) : <>
+              {!wasSkipped(question) && <button type="button" className="ink-button outline-button" disabled={phase === 'finishing'} onClick={onRetry}>Try again</button>}
+            </> : <>
               <button type="button" className="ink-button" disabled={!answering || recording || !text.trim()} onClick={() => onSubmit(text, elapsed)}>{phase === 'submitting' ? 'Reading your answer…' : 'Submit'}</button>
               <button type="button" className="ink-button outline-button" aria-pressed={hint} onClick={() => setHint(!hint)}>Hint</button>
             </>}
           </div>
-          {!(scored && last) && (
+          {retrying ? (
+            <div className="practice-more">
+              <button type="button" className="practice-link" disabled={!answering || recording} onClick={onKeep}>Go back without a new answer</button>
+            </div>
+          ) : !(scored && last) && (
             <div className="practice-more">
               {!scored && <button type="button" className="practice-link" disabled={!answering || recording} onClick={() => onSubmit('(Skipped)', elapsed)}>Skip question</button>}
               <button type="button" className="practice-link" disabled={recording || !(answering || phase === 'feedback')} onClick={() => setEnding(true)}>Finish now</button>

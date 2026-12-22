@@ -6,7 +6,7 @@ import { Plus } from 'lucide-react';
 import { ScoreBars } from '@/components/student/score-bars';
 import { downloadReport, isEstimate, skillAverages, wasSkipped } from './round';
 
-export function Results({ round, onAgain }) {
+export function Results({ round, onAgain, onRetry, onCompare }) {
   const { questions, summary, config } = round;
   const heading = useRef(null);
   const skills = skillAverages(questions);
@@ -54,6 +54,10 @@ export function Results({ round, onAgain }) {
                     {answered && evaluation.improvements?.length > 0 && <p><b>Try next:</b> {evaluation.improvements.join('; ')}</p>}
                     {evaluation?.modelAnswerHint && <p><b>A strong answer:</b> {evaluation.modelAnswerHint}</p>}
                     {answered && isEstimate(evaluation) && <p>This score is a basic estimate.</p>}
+                    {answered && <p className="practice-again">
+                      {question.retry && <button type="button" className="practice-link" onClick={() => onCompare(i)}>Compare your two answers</button>}
+                      <button type="button" className="practice-link" onClick={() => onRetry(i)}>Try this question again</button>
+                    </p>}
                     {!evaluation && <p>You finished the round before this question.</p>}
                   </div>
                 </details>

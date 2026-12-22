@@ -39,7 +39,7 @@ export function AnswerFeedback({ id }) {
   if (!feedback.length) return <EmptyState compact title="No feedback available" description="This interview has no evaluated answers." />;
   return (
     <ol className="answer-feedback">
-      {feedback.map(({ _id, questionText, userAnswer, evaluation }, i) => (
+      {feedback.map(({ _id, questionText, userAnswer, evaluation, retry }, i) => (
         <li key={_id || i}>
           <div className="panel-title">
             <h3>{questionText}</h3>
@@ -49,6 +49,7 @@ export function AnswerFeedback({ id }) {
           <p>{evaluation.feedback || 'No written feedback for this answer.'}</p>
           {evaluation.strengths?.length > 0 && <p><b>What worked</b> {evaluation.strengths.join('; ')}</p>}
           {evaluation.improvements?.length > 0 && <p><b>Try next</b> {evaluation.improvements.join('; ')}</p>}
+          {retry?.evaluation && <details><summary>Your second try, {retry.evaluation.score}%{retry.evaluation.modelUsed === 'rule-based-fallback' && ' (basic estimate)'}</summary><p>{retry.userAnswer}</p><p>{retry.evaluation.feedback}</p></details>}
         </li>
       ))}
     </ol>

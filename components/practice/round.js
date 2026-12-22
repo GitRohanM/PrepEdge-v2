@@ -6,17 +6,20 @@ export const SUGGESTED_SECONDS = 120;
 export const defaultConfig = { role: 'Frontend Engineer', difficulty: 'Medium', count: 5, questionType: 'Mixed', answerMode: 'text' };
 
 export const initialRound = {
-  phase: 'checking', // checking → setup → starting → question ⇄ submitting → feedback → finishing → results
+  phase: 'checking', // checking → setup → starting → question ⇄ submitting → feedback or compare → finishing → results
+  retrying: false, // answering a question again; the first answer stays
   config: defaultConfig,
   open: null, // an unfinished round found on the server
   sessionId: null,
-  questions: [], // { text, category, difficulty, answer, evaluation }
+  questions: [], // { text, category, difficulty, answer, evaluation, retry: { answer, evaluation } }
   index: 0,
   skill: null,
   summary: null,
   error: '',
 };
 
+// Where a question that already has feedback belongs.
+const reviewPhase = question => question.retry ? 'compare' : 'feedback';
 const nextUnanswered = questions => questions.findIndex(question => !question.evaluation);
 
 /** Every change to a practice round goes through here, so two steps can never be active at once. */
@@ -34,25 +37,36 @@ export function roundReducer(state, action) {
       return { ...state, phase: 'setup', error: action.error || '' };
     case 'resume': {
       const { open } = state;
-      const questions = open.questions.map(({ questionText, category, difficulty, answer, evaluation }) => ({ text: questionText, category, difficulty, answer, evaluation }));
+      const questions = open.questions.map(({ questionText, category, difficulty, answer, evaluation, retry }) => ({ text: questionText, category, difficulty, answer, evaluation, retry }));
       const next = nextUnanswered(questions);
+      const retrying = Boolean(questions[action.retry]?.evaluation); // a second try was cut short
       return {
         ...state, open: null, error: '', sessionId: open._id, questions,
         config: { ...state.config, role: open.role || state.config.role, difficulty: open.difficulty || state.config.difficulty },
         // Every question can be answered while the round itself was never finished.
-        index: next === -1 ? questions.length - 1 : next,
-        phase: next === -1 ? 'feedback' : 'question',
+        retrying,
+        index: retrying ? action.retry : next === -1 ? questions.length - 1 : next,
+        phase: next === -1 && !retrying ? reviewPhase(questions.at(-1)) : 'question',
       };
     }
     case 'discarded':
       return { ...state, open: null, error: '' };
     case 'submitting':
       return state.phase === 'question' ? { ...state, phase: 'submitting', error: '' } : state;
-    case 'evaluated':
+    case 'evaluated': {
+      const { answer, evaluation } = action;
       return {
-        ...state, phase: 'feedback', error: '',
-        questions: state.questions.map((question, i) => i === action.index ? { ...question, answer: action.answer, evaluation: action.evaluation } : question),
+        ...state, phase: state.retrying ? 'compare' : 'feedback', retrying: false, error: '',
+        questions: state.questions.map((question, i) => i !== action.index ? question
+          : state.retrying ? { ...question, retry: { answer, evaluation } } : { ...question, answer, evaluation }),
       };
+    }
+    case 'retry':
+      return { ...state, phase: 'question', index: action.index ?? state.index, retrying: true, error: '' };
+    case 'compare':
+      return { ...state, phase: 'compare', index: action.index, error: '' };
+    case 'review': // leave a second try, or the comparison
+      return { ...state, phase: state.summary ? 'results' : reviewPhase(state.questions[state.index]), retrying: false, error: '' };
     case 'submit-failed':
       return { ...state, phase: 'question', error: action.error };
     case 'next':
@@ -62,7 +76,7 @@ export function roundReducer(state, action) {
     case 'finished':
       return { ...state, phase: 'results', summary: action.summary, error: '' };
     case 'finish-failed':
-      return { ...state, phase: state.questions[state.index].evaluation ? 'feedback' : 'question', error: action.error };
+      return { ...state, phase: state.questions[state.index].evaluation ? reviewPhase(state.questions[state.index]) : 'question', error: action.error };
     case 'error':
       return { ...state, error: action.error };
     case 'reset':
@@ -84,8 +98,31 @@ export function skillAverages(questions) {
   }));
 }
 
+/** What changed between the two tries. An AI score and a basic estimate use different rules, so they are not compared. */
+export function compareAttempts({ evaluation, retry }) {
+  const had = new Set((evaluation.keywordsMatched || []).map(word => word.toLowerCase()));
+  return {
+    fair: !isEstimate(evaluation) && !isEstimate(retry.evaluation),
+    change: retry.evaluation.score - evaluation.score,
+    skills: skills.map(({ key, name }) => ({ key, name, before: evaluation[key] || 0, after: retry.evaluation[key] || 0 })),
+    added: (retry.evaluation.keywordsMatched || []).filter(word => !had.has(word.toLowerCase())),
+  };
+}
+
 // One unfinished answer is kept in the browser, so a refresh or a crash cannot lose it.
 export const DRAFT_KEY = 'prepedge-practice-draft';
+
+export const retryDraft = index => 'retry-' + index;
+
+/** The question whose second try was cut short, if there is one. */
+export function draftedRetry(sessionId) {
+  try {
+    const draft = JSON.parse(localStorage.getItem(DRAFT_KEY));
+    return draft?.sessionId === sessionId && /^retry-\d+$/.test(draft.index) ? Number(draft.index.slice(6)) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export function readDraft(sessionId, index) {
   try {
@@ -121,6 +158,7 @@ export function downloadReport({ questions, summary, config }) {
     if (evaluation.strengths?.length) lines.push(`What worked: ${evaluation.strengths.join('; ')}`);
     if (evaluation.improvements?.length) lines.push(`Try next: ${evaluation.improvements.join('; ')}`);
     if (evaluation.modelAnswerHint) lines.push(`Hint: ${evaluation.modelAnswerHint}`);
+    if (question.retry) lines.push(`Second try: ${question.retry.answer}`, `Second score: ${question.retry.evaluation.score}/100${isEstimate(question.retry.evaluation) ? ' (basic estimate, AI was unavailable)' : ''}, for practice only`);
   });
   const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/plain' }));
   const link = document.createElement('a');

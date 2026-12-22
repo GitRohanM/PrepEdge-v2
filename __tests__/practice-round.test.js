@@ -119,6 +119,71 @@ test('skipped questions do not pull down the skill averages', () => {
   expect(skillAverages([skipped])).toEqual([]);
 });
 
+describe('trying a question again', () => {
+  const better = { ...evaluation, score: 90, feedback: 'Much stronger.', conceptUnderstanding: 95, communicationClarity: 55, keywordsMatched: ['Scope'] };
+  const replies = (second = better) => ({ answer: calls => ({ success: true, evaluation: calls.at(-1)[1].retry ? second : evaluation }) });
+  async function answerTwice(second) {
+    const calls = server(replies(second));
+    render(<InterviewPage />);
+    await takeSeat();
+    type('My first answer.');
+    press('Submit');
+    await screen.findByText('Clear answer.');
+    press('Try again');
+    expect(screen.getByText('Name a trade-off')).toBeVisible(); // the advice to work on
+    expect(screen.getByLabelText('Your new answer')).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('Your new answer'), { target: { value: 'My second answer.' } });
+    press('Submit');
+    await screen.findByText('Much stronger.');
+    return calls;
+  }
+
+  test('both answers are compared, and the round carries on from the first', async () => {
+    const calls = await answerTwice();
+    expect(calls('answer').map(([, body]) => body.retry)).toEqual([undefined, true]);
+    expect(screen.getByRole('heading', { name: 'Up 18 points.' })).toHaveFocus();
+    expect(screen.getByText('My first answer.')).toBeVisible();
+    expect(screen.getByText('My second answer.')).toBeVisible();
+    expect(screen.getByText('80 before, 95 now')).toBeVisible();
+    expect(screen.getByText('−5')).toBeVisible();
+    expect(screen.getByText('Scope')).toBeVisible();
+    press('Next question');
+    press('Skip question');
+    fireEvent.click(await screen.findByRole('button', { name: 'See your results' }));
+    await screen.findByRole('heading', { name: 'You scored 72 out of 100.' });
+
+    fireEvent.click(screen.getByText('Compare your two answers'));
+    press('Back to your results');
+    fireEvent.click(screen.getByText('Try this question again'));
+    press('Go back without a new answer');
+    expect(screen.getByRole('heading', { name: 'You scored 72 out of 100.' })).toBeVisible();
+    expect(calls('complete')).toHaveLength(1);
+  });
+
+  test('a lower score is shown honestly, and an estimate is not compared', async () => {
+    await answerTwice({ ...better, score: 71 });
+    expect(screen.getByRole('heading', { name: 'Down 1 point.' })).toBeVisible();
+    cleanup();
+    await answerTwice({ ...better, modelUsed: 'rule-based-fallback' });
+    expect(screen.getByRole('heading', { name: 'Two answers, side by side.' })).toBeVisible();
+    expect(screen.queryByRole('list', { name: 'Change in each skill' })).not.toBeInTheDocument();
+  });
+
+  test('a second try survives a refresh', async () => {
+    const open = { _id: 's1', role: 'Backend Engineer', answeredCount: 1, totalQuestions: 2, questions: [{ questionText: 'One', answer: 'Done', evaluation }, { questionText: 'Two' }] };
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ sessionId: 's1', index: 'retry-0', text: 'Half a second try' }));
+    server({ sessions: { success: true, sessions: [open] } });
+    render(<InterviewPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume interview' }));
+    expect(screen.getByRole('heading', { name: 'One' })).toBeVisible();
+    expect(screen.getByLabelText('Your new answer')).toHaveValue('Half a second try');
+    press('Go back without a new answer');
+    expect(screen.getByText('Clear answer.')).toBeVisible();
+    press('Next question');
+    expect(screen.getByLabelText('Your answer')).toHaveValue('');
+  });
+});
+
 describe('voice answers', () => {
   let track;
   beforeEach(() => {

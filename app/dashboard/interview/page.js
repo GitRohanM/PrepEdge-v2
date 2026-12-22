@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation';
 import { InterviewRequest } from '@/components/student/interview-request';
 import { Setup } from '@/components/practice/Setup';
 import { Question } from '@/components/practice/Question';
+import { Compare } from '@/components/practice/Compare';
 import { Results } from '@/components/practice/Results';
-import { initialRound, roundReducer, saveDraft } from '@/components/practice/round';
+import { draftedRetry, initialRound, roundReducer, saveDraft } from '@/components/practice/round';
 import { handleUpgradeRequired } from '@/lib/handle-upgrade-required';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 import './practice.css';
@@ -82,10 +83,10 @@ export default function InterviewPage() {
   });
 
   const submit = (answer, timeSpent) => once(async () => {
-    const { sessionId, index } = round;
+    const { sessionId, index, retrying } = round;
     dispatch({ type: 'submitting' });
     try {
-      const response = await post('/api/interviews/answer', { sessionId, questionIndex: index, answer, timeSpent });
+      const response = await post('/api/interviews/answer', { sessionId, questionIndex: index, answer, timeSpent, ...(retrying && { retry: true }) });
       const data = await response.json();
       if (!data.success) throw new Error(data.message);
       saveDraft();
@@ -108,13 +109,22 @@ export default function InterviewPage() {
     }
   });
 
-  if (round.phase === 'results') return <Results round={round} onAgain={() => dispatch({ type: 'reset' })} />;
+  const retry = index => dispatch({ type: 'retry', index });
+  const next = () => dispatch({ type: 'next' });
+  const review = () => { saveDraft(); dispatch({ type: 'review' }); };
+
+  if (round.phase === 'results') return (
+    <Results round={round} onAgain={() => dispatch({ type: 'reset' })} onRetry={retry} onCompare={index => dispatch({ type: 'compare', index })} />
+  );
+  if (round.phase === 'compare' || (round.phase === 'finishing' && round.questions[round.index].retry)) return (
+    <Compare round={round} onRetry={() => retry()} onNext={next} onFinish={finish} onBack={review} />
+  );
   if (round.questions.length) return (
-    <Question key={round.sessionId + round.index} round={round} onSubmit={submit} onFinish={finish}
-      onMode={answerMode => dispatch({ type: 'configure', config: { answerMode } })} onNext={() => dispatch({ type: 'next' })} />
+    <Question key={round.sessionId + round.index + round.retrying} round={round} onSubmit={submit} onFinish={finish}
+      onMode={answerMode => dispatch({ type: 'configure', config: { answerMode } })} onNext={next} onRetry={() => retry()} onKeep={review} />
   );
   return (
     <Setup round={round} onConfigure={config => dispatch({ type: 'configure', config })} onStart={() => start()}
-      onResume={() => dispatch({ type: 'resume' })} onDiscard={discard} />
+      onResume={() => dispatch({ type: 'resume', retry: draftedRetry(round.open._id) })} onDiscard={discard} />
   );
 }
