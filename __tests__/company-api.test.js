@@ -20,7 +20,7 @@ jest.mock('@/lib/api', () => ({
 jest.mock('@/lib/email', () => ({ sendApplicationStatusEmail: jest.fn() }));
 jest.mock('@/lib/models', () => ({
   JobListing: {
-    find: jest.fn(), findById: jest.fn(), findByIdAndUpdate: jest.fn(), create: jest.fn(),
+    find: jest.fn(), findById: jest.fn(), updateOne: jest.fn(), create: jest.fn(),
     findOneAndUpdate: jest.fn(), aggregate: jest.fn(), countDocuments: jest.fn(),
   },
   JobApplication: { findOne: jest.fn(), findOneAndUpdate: jest.fn(), create: jest.fn() },
@@ -39,6 +39,7 @@ beforeEach(() => {
   JobListing.find.mockReturnValue(selected([{ _id: 'owned-job' }]));
   User.findById.mockReturnValue({ lean: async () => ({ name: 'Candidate' }) });
   JobListing.findById.mockReturnValue({ lean: async () => live });
+  JobListing.updateOne.mockResolvedValue({ matchedCount: 1 });
   sendApplicationStatusEmail.mockResolvedValue(undefined);
 });
 

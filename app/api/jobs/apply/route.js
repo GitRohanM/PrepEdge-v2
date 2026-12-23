@@ -37,8 +37,12 @@ export async function POST(request) {
     status:   'applied',
   });
 
-  // Increment applicant count on job
-  await JobListing.findByIdAndUpdate(jobId, { $inc: { applicants: 1 } });
+  // The company may have deleted the job a moment ago. Then nothing may stay behind.
+  const counted = await JobListing.updateOne({ _id: jobId }, { $inc: { applicants: 1 } });
+  if (!counted.matchedCount) {
+    await JobApplication.deleteOne({ _id: application._id });
+    return jsonError('This job is no longer active');
+  }
 
   return NextResponse.json({ success: true, application, message: 'Application submitted successfully!' });
 }
@@ -70,7 +74,8 @@ export async function PUT(request) {
   const mockScore = shareScore ? (await applicationScore(auth.userId)).score : null;
   if (shareScore && mockScore === null) return jsonError('You have no interviews scored by AI yet, so there is nothing to share.');
   const saved = await JobApplication.findOneAndUpdate(
-    { _id: appId, student: auth.userId }, { $set: { mockScore } }, { new: true, runValidators: true }
+    // Sharing can always be stopped, but not started again once the job is gone.
+    { _id: appId, student: auth.userId, ...(shareScore && { removedJob: null }) }, { $set: { mockScore } }, { new: true, runValidators: true }
   );
   if (!saved) return jsonError('Application not found', 404);
   return NextResponse.json({ success: true, mockScore: saved.mockScore });

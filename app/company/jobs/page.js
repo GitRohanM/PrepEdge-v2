@@ -147,7 +147,7 @@ export default function JobsPage() {
       {asking && <Confirm onClose={() => setAsking(null)} onConfirm={() => confirmed(asking)}
         {...(asking.action === 'close'
           ? { title: `Close ${asking.job.title}?`, text: 'It stops taking applications. You keep the ones you have.', action: 'Close job' }
-          : { title: `Delete ${asking.job.title}?`, text: asking.job.applicants ? 'You will no longer see its applications. You can’t undo this.' : 'You can’t undo this.', action: 'Delete job' })} />}
+          : { title: `Delete ${asking.job.title}?`, text: asking.job.applicants ? 'Its applications go too, and the details applicants sent are erased. To keep them, close the job instead. You can’t undo this.' : 'You can’t undo this.', action: 'Delete job' })} />}
     </div>
   );
 }

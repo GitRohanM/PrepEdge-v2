@@ -4,6 +4,7 @@ import { Booking } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { jsonError, safeJson } from '@/lib/api';
 import { bookingPaymentSchema, parseWithSchema } from '@/lib/validation';
+import { bookingFields } from '@/lib/booking-fields';
 import { settleBookingPayment } from '@/lib/booking-payments';
 import { mockPaymentsAllowed, razorpayKeys, signatureMatches } from '@/lib/razorpay';
 import { logError } from '@/lib/logger';
@@ -38,7 +39,7 @@ export async function POST(request) {
     const { outcome, booking } = await settleBookingPayment({
       orderId: razorpayOrderId, paymentId: razorpayPaymentId, signature: razorpaySignature,
     });
-    if (outcome === 'paid') return NextResponse.json({ success: true, booking });
+    if (outcome === 'paid') return NextResponse.json({ success: true, booking: await Booking.findById(booking._id).select(bookingFields.student).lean() });
     if (outcome === 'refund_due') {
       return jsonError('Your payment arrived, but this slot is no longer available. A refund is due.', 409, { code: 'REFUND_DUE' });
     }
