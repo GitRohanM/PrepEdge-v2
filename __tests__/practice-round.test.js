@@ -345,7 +345,7 @@ describe('voice answers', () => {
       recorder.ondataavailable({ data: second });
       const { url, protocols, sent } = sockets[0];
       expect(sent).toEqual([first, second]);
-      expect(url.host).toBe('api.deepgram.com');
+      expect(url.host).toBe('api.eu.deepgram.com');
       expect(protocols).toEqual(['bearer', 'pass']);
       expect(url.searchParams.get('mip_opt_out')).toBe('true');
       say('I used');
@@ -396,6 +396,88 @@ describe('voice answers', () => {
       say('Hello');
       expect(screen.queryByText(/No live words yet/)).not.toBeInTheDocument();
       expect(screen.getByText('Hello')).toBeVisible();
+    });
+
+    describe('are made ready while the student reads the question', () => {
+      const pass = { 'live-token': { success: true, token: 'pass' } };
+      const messages = socket => socket.sent.filter(item => typeof item === 'string').map(item => JSON.parse(item).type);
+      const voice = async () => { await takeSeat(); press('Use my voice'); };
+
+      test('so speaking uses the open connection, which got no sound before that', async () => {
+        const calls = server(pass);
+        render(<InterviewPage />);
+        await voice();
+        await connected();
+        expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+        expect(sockets[0].sent).toEqual([]);
+        press('Start recording');
+        await screen.findByRole('button', { name: 'Stop recording' });
+        const piece = new Blob(['a']);
+        recorder.ondataavailable({ data: piece });
+        expect(sockets).toHaveLength(1);
+        expect(sockets[0].sent).toEqual([piece]);
+        expect(calls('live-token')).toHaveLength(1);
+        say('Hello');
+        expect(screen.getByText('Hello')).toBeVisible();
+      });
+
+      test('and stay ready for two minutes, then connect again when needed', async () => {
+        server(pass);
+        render(<InterviewPage />);
+        await takeSeat();
+        jest.useFakeTimers();
+        await act(async () => { press('Use my voice'); await jest.advanceTimersByTimeAsync(10); });
+        act(() => { sockets[0].readyState = 1; sockets[0].onopen(); });
+        act(() => jest.advanceTimersByTime(9000)); // Deepgram would hang up after 10 quiet seconds
+        expect(messages(sockets[0])).toEqual(['KeepAlive', 'KeepAlive']);
+        act(() => jest.advanceTimersByTime(120000));
+        expect(sockets[0].close).toHaveBeenCalled();
+        expect(messages(sockets[0]).at(-1)).toBe('CloseStream');
+        expect(sockets).toHaveLength(1); // nothing connects again until the student speaks
+        await act(async () => { press('Start recording'); await jest.advanceTimersByTimeAsync(10); });
+        expect(sockets).toHaveLength(2);
+      });
+
+      test('but never for someone who types, or who turned them off', async () => {
+        const calls = server(pass);
+        render(<InterviewPage />);
+        await takeSeat();
+        type('I would rather type.');
+        expect(calls('live-token')).toHaveLength(0);
+        press('Use my voice');
+        await connected();
+        press('Just type');
+        expect(sockets[0].close).toHaveBeenCalled();
+        press('Use my voice');
+        await waitFor(() => expect(sockets).toHaveLength(2));
+        fireEvent.click(screen.getByRole('checkbox', { name: /Show my words/ }));
+        expect(sockets[1].close).toHaveBeenCalled();
+        expect(calls('live-token')).toHaveLength(2);
+      });
+
+      test('and again for the next recording', async () => {
+        server({ ...pass, transcribe: { success: true, text: 'First part.' } });
+        render(<InterviewPage />);
+        await record();
+        await connected();
+        press('Stop recording');
+        await waitFor(() => expect(sockets).toHaveLength(2));
+        expect(sockets[1].close).not.toHaveBeenCalled();
+      });
+
+      test('without Deepgram the browser listens at once, and is not kept waiting by a second request', async () => {
+        let speech;
+        window.SpeechRecognition = class { static available() {} constructor() { speech = this; this.start = jest.fn(); this.abort = jest.fn(); } };
+        const calls = server({ 'live-token': { success: false, message: 'Live words are not set up.' } });
+        render(<InterviewPage />);
+        await voice();
+        await waitFor(() => expect(calls('live-token')).toHaveLength(1));
+        await act(async () => {});
+        press('Start recording');
+        await screen.findByRole('button', { name: 'Stop recording' });
+        expect(speech.start).toHaveBeenCalledWith(track);
+        expect(calls('live-token')).toHaveLength(1);
+      });
     });
 
     test('stop at once when the student leaves', async () => {
