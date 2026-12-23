@@ -37,6 +37,7 @@ There is also a resume review, an AI coach, study plans, a community, paid exper
 | **Data read for a student with 500 interviews,** after leaving long texts out of the query | 4.3 MB | 0.6 MB |
 | **First words from the AI coach,** after showing the reply while it is written | about 2 s | 0.3 to 0.8 s |
 | **AI requests for a study plan,** after joining two steps into one | 2 | 1 |
+| **Server requests when the dashboard opens,** after removing a login check that nothing used | 6 | 4 |
 
 The 500 interviews were test data. The coach times are from three tries on a local copy, so treat them as a guide.
 

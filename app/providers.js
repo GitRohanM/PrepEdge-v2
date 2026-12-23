@@ -1,11 +1,10 @@
 'use client';
-import { SessionProvider } from 'next-auth/react';
 import { MotionConfig } from 'framer-motion';
 import { Toaster } from 'react-hot-toast';
 
 export default function Providers({ children }) {
   return (
-    <SessionProvider>
+    <>
       <MotionConfig reducedMotion="user">{children}</MotionConfig>
       <Toaster
         position="top-right"
@@ -24,6 +23,6 @@ export default function Providers({ children }) {
           error: { iconTheme: { primary: '#ef4444', secondary: '#0f172a' } },
         }}
       />
-    </SessionProvider>
+    </>
   );
 }
