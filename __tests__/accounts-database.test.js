@@ -1,4 +1,5 @@
 /** @jest-environment node */
+import jwt from 'jsonwebtoken';
 import { POST as login } from '@/app/api/auth/login/route';
 import { POST as refresh } from '@/app/api/auth/refresh/route';
 import { POST as resetPassword } from '@/app/api/auth/reset-password/route';
@@ -111,7 +112,7 @@ describe('Google and GitHub accounts', () => {
 test('signing out keeps the conversation the coach remembers', async () => {
   const user = await User.create({ name: 'Asha', email: 'asha@example.com', plan: 'pro' });
   await CoachMemory.create({ user: user._id, messages: [{ role: 'user', content: 'Explain closures' }] });
-  mockCookies = [{ name: 'accessToken', value: generateAccessToken(user._id) }];
+  mockCookies = [{ name: 'accessToken', value: generateAccessToken(user) }];
   expect((await logout()).status).toBe(200);
   expect(await CoachMemory.countDocuments({ user: user._id })).toBe(1);
 });
@@ -187,7 +188,7 @@ describe('renewing a login', () => {
   afterEach(() => { mockCookies = []; jest.useRealTimers(); });
 
   test('gives a new access cookie to the same person', async () => {
-    const response = await renew(generateRefreshToken(user._id));
+    const response = await renew(generateRefreshToken(user));
     expect(response.status).toBe(200);
     const access = response.headers.getSetCookie().find(cookie => cookie.startsWith('accessToken='));
     expect(verifyAccessToken(access.split(/[=;]/)[1]).id).toBe(user.id);
@@ -201,18 +202,40 @@ describe('renewing a login', () => {
       expect(response.headers.getSetCookie()).toEqual([]);
     }
     await User.updateOne({ _id: user._id }, { isActive: false });
-    expect((await renew(generateRefreshToken(user._id))).status).toBe(401);
+    expect((await renew(generateRefreshToken(user))).status).toBe(401);
   });
 
   test('stops for older logins after a password reset, but works for new ones', async () => {
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'], now: Date.now() - 5000 });
-    const old = generateRefreshToken(user._id);
+    const old = generateRefreshToken(user);
     jest.useRealTimers();
     await User.updateOne({ _id: user._id }, { resetPasswordToken: 'reset', resetPasswordExpires: new Date(Date.now() + 60000) });
     expect((await renew(old)).status).toBe(200);
     expect((await resetPassword(request({ token: 'reset', password: 'Second!Pass2' }))).status).toBe(200);
     expect((await renew(old)).status).toBe(401);
-    expect((await renew(generateRefreshToken(user._id))).status).toBe(200);
+    expect((await renew(generateRefreshToken(await User.findById(user._id)))).status).toBe(200);
+  });
+
+  test('a login with the old password ends, even if the reset happens while it is being checked', async () => {
+    await User.updateOne({ _id: user._id }, { resetPasswordToken: 'reset', resetPasswordExpires: new Date(Date.now() + 60000) });
+    // The old password has just been found right when the reset finishes. The login goes on after it.
+    const save = jest.spyOn(User.prototype, 'save').mockImplementationOnce(async function finishResetFirst() {
+      expect((await resetPassword(request({ token: 'reset', password: 'Second!Pass2' }))).status).toBe(200);
+      await new Promise(resolve => setTimeout(resolve, 5));
+    });
+    const late = await login(request({ email: user.email, password: 'First!Pass1' }));
+    save.mockRestore();
+    const cookie = name => late.headers.getSetCookie().find(value => value.startsWith(name + '=')).split(/[=;]/)[1];
+    mockCookies = [{ name: 'accessToken', value: cookie('accessToken') }];
+    expect((await requireAuth(request())).error.status).toBe(401);
+    expect((await renew(cookie('refreshToken'))).status).toBe(401);
+  });
+
+  test('logins from the previous release keep working until a reset', async () => {
+    const old = secret => jwt.sign({ id: user.id, at: Date.now() }, secret, { expiresIn: '1h' });
+    expect((await renew(old(process.env.JWT_REFRESH_SECRET))).status).toBe(200);
+    await User.updateOne({ _id: user._id }, { loginsValidFrom: new Date(Date.now() + 1000) });
+    expect((await renew(old(process.env.JWT_REFRESH_SECRET))).status).toBe(401);
   });
 
   test('a password reset ends every other login at once, including Google and GitHub ones', async () => {
@@ -226,8 +249,8 @@ describe('renewing a login', () => {
       const token = await jwt({ token: await jwt({ token: {}, user: { mongoId: user.id, email: user.email } }) });
       return session({ session: { user: { email: user.email } }, token });
     };
-    const oldAccess = generateAccessToken(user._id);
-    const oldRefresh = generateRefreshToken(user._id);
+    const oldAccess = generateAccessToken(user);
+    const oldRefresh = generateRefreshToken(user);
     const oldProvider = await provider();
     auth.mockResolvedValue(oldProvider);
     expect((await open(oldAccess)).userId).toBe(user.id);

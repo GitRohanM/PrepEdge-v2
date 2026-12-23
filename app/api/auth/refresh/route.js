@@ -26,7 +26,7 @@ export async function POST(request) {
     if (!user?.isActive || !loginStillValid(login, user)) return expired();
 
     const response = NextResponse.json({ success: true });
-    setAuthCookies(response, user._id);
+    setAuthCookies(response, user);
     return response;
   } catch (err) {
     logError('auth.refresh_failed', { message: err.message });

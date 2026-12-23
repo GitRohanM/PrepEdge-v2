@@ -18,7 +18,7 @@ export async function POST(request) {
     await connectDB();
     const user = await enterDemo(role);
     const response = NextResponse.json({ success: true, user: { isAdmin: Boolean(user.isAdmin), accountType: user.accountType } });
-    setAuthCookies(response, user._id);
+    setAuthCookies(response, user);
     return response;
   } catch (err) {
     logError('demo.enter_failed', { message: err.message });

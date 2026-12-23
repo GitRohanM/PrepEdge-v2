@@ -64,7 +64,7 @@ export async function POST(request) {
       success: true,
       user: { id: user._id, name: user.name, email: user.email, role: user.role, isAdmin: user.isAdmin, accountType: user.accountType },
     });
-    setAuthCookies(response, user._id);
+    setAuthCookies(response, user);
     logInfo('auth.login_success', { ...getRequestMeta(request), userId: user._id.toString(), accountType: user.accountType });
     return response;
   } catch (err) {

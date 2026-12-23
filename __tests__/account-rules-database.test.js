@@ -53,18 +53,25 @@ describe('passwords', () => {
   test('any password that signup or reset accepts also works at login', async () => {
     await person('asha');
     await link('asha@example.com');
-    for (const bad of [of(7), of(129), undefined, { $ne: null }]) expect((await reset(bad)).status).toBe(400);
+    for (const bad of [of(7), of(73), 'Aa1!' + 'é'.repeat(35), 'Aa1!' + '🎉'.repeat(18), undefined, { $ne: null }]) expect((await reset(bad)).status).toBe(400);
     expect((await signIn('asha@example.com', 'First!Pass1')).status).toBe(200);
 
-    for (const length of [8, 128]) {
+    for (const password of [of(8), of(72), 'Aa1!' + 'é'.repeat(34), 'Aa1!' + '🎉'.repeat(17)]) {
       await link('asha@example.com');
-      expect((await reset(of(length))).status).toBe(200);
-      expect((await signIn('asha@example.com', of(length))).status).toBe(200);
+      expect((await reset(password)).status).toBe(200);
+      expect((await signIn('asha@example.com', password)).status).toBe(200);
+      expect((await signIn('asha@example.com', password.slice(0, -2) + 'zz')).status).toBe(401); // every character counts
     }
     const account = password => register(request('POST', { name: 'Ravi', email: 'ravi@example.com', password }));
-    expect((await (await account(of(129))).json()).message).toBe('Password requirement not met: 8 to 128 characters');
-    expect((await account(of(128))).status).toBe(201);
+    expect((await (await account(of(73))).json()).message).toBe('Password requirement not met: 8 to 72 characters');
+    expect((await (await account('Aa1!' + 'é'.repeat(35))).json()).message).toMatch(/too long.*Accented letters/);
+    expect((await account(of(72))).status).toBe(201);
   }, 30000); // scrambling a password is slow on purpose, and this does it many times
+
+  test('a longer password from before still opens its account', async () => {
+    await person('asha', { password: of(128) });
+    expect((await signIn('asha@example.com', of(128))).status).toBe(200);
+  });
 
   test('a reset link works once, even when it is sent twice together', async () => {
     await person('asha');
@@ -88,13 +95,13 @@ describe('student tools', () => {
   };
 
   test.each(['company', 'interviewer'])('are closed to a %s account', async accountType => {
-    mockToken = generateAccessToken((await person('other', { accountType }))._id);
+    mockToken = generateAccessToken(await person('other', { accountType }));
     for (const [name, call] of Object.entries(tools)) expect([name, (await call()).status]).toEqual([name, 403]);
   });
 
   test('stay open to a student, who can apply for a job', async () => {
     const student = await person('asha');
-    mockToken = generateAccessToken(student._id);
+    mockToken = generateAccessToken(student);
     for (const [name, call] of Object.entries(tools)) {
       if (name === 'studyPlan') continue; // a paid tool
       expect([name, (await call()).status]).not.toEqual([name, 403]);

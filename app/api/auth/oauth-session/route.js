@@ -63,7 +63,7 @@ export async function POST(request) {
       },
     });
 
-    setAuthCookies(response, user._id);
+    setAuthCookies(response, user);
     return response;
   } catch (err) {
     logError('auth.oauth_session_error', { message: err.message });

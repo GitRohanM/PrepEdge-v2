@@ -78,7 +78,7 @@ There are four workspaces: `/dashboard` (student), `/interviewer`, `/company` an
 
 ### Authentication
 
-The API trusts only the app's own JWT in the httpOnly `accessToken` cookie (or a bearer token), issued by `setAuthCookies` in `lib/auth.js`. NextAuth (`lib/auth-options.js`) only handles the Google/GitHub handshake: `/auth/callback` then calls `POST /api/auth/oauth-session`, which swaps the NextAuth session for that cookie. The access token lasts 12 hours. Signed-in pages use `fetchWithSession` (or `sendJson`, which calls it): on a 401 it renews the login through `POST /api/auth/refresh` and repeats the request once. The refresh cookie lasts 14 days. A password reset moves `loginsValidFrom`, and `loginStillValid` in `lib/auth.js` then refuses every older access, refresh and Google/GitHub login. A suspension blocks them too.
+The API trusts only the app's own JWT in the httpOnly `accessToken` cookie (or a bearer token), issued by `setAuthCookies` in `lib/auth.js`. NextAuth (`lib/auth-options.js`) only handles the Google/GitHub handshake: `/auth/callback` then calls `POST /api/auth/oauth-session`, which swaps the NextAuth session for that cookie. The access token lasts 12 hours. Signed-in pages use `fetchWithSession` (or `sendJson`, which calls it): on a 401 it renews the login through `POST /api/auth/refresh` and repeats the request once. The refresh cookie lasts 14 days. A password reset moves `loginsValidFrom`, and `loginStillValid` in `lib/auth.js` then refuses every older access, refresh and Google/GitHub login. The cookies carry the `loginsValidFrom` that was read when the login was checked, so pass `setAuthCookies` that same user record. A suspension blocks them too.
 
 There is no Next.js middleware or proxy file. `lib/middleware.js` is a helper, and page protection in `DashboardShell` is client-side only, so every route handler must enforce access itself.
 
@@ -100,7 +100,7 @@ const body = await safeJson(request); // null on invalid JSON; strips $-prefixed
 - Responses are `{ success, message?, ...data }`. Use `jsonError` from `lib/api.js` for failures.
 - `requireAuth` returns `user` only when a role, admin, verified or `includeUser` option is passed. That user is a limited projection without plan or usage fields.
 - Practice, AI tools, analytics and job applications belong to students, so their routes ask for `accountType: 'student'`. Notifications, community, resources and profiles are shared.
-- Password rules live only in `lib/password.js`; the forms and `lib/validation.js` both use them.
+- Password rules live only in `lib/password.js`; the forms and `lib/validation.js` both use them. New passwords hold at most 72 bytes, the limit of bcrypt; login accepts older, longer ones.
 - Rate limits are keyed by IP, not by user, and are skipped in development.
 - Admin routes use `adminRoute`, `pageOf`, `searchFilter` and `recordChange` from `lib/admin/server.js`. Call `recordChange` only after the change has succeeded.
 - Status changes (bookings, applications, listings) put the expected current state in the `findOneAndUpdate` filter and return 409 when nothing matches. Keep that pattern so stale tabs and double clicks cannot apply a change twice.
