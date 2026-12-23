@@ -6,8 +6,11 @@ import { applyRouteRateLimit, getRequestMeta, isValidEmail, normalizeEmail, safe
 import { logInfo, logWarn, logError } from '@/lib/logger';
 import { loginSchema, parseWithSchema } from '@/lib/validation';
 import { isRetiredSocialPassword } from '@/lib/social-login';
+import { refuseInDemo } from '@/lib/demo/rules';
 
 export async function POST(request) {
+  const refused = refuseInDemo(request);
+  if (refused) return refused;
   try {
     const body = await safeJson(request);
     const parsed = parseWithSchema(loginSchema, body);

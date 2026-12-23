@@ -7,12 +7,12 @@ import { MongoMemoryServer } from 'mongodb-memory-server-core';
  * what happens when requests arrive together. The file must also mock '@/lib/db', so
  * that nothing can reach the database configured in .env.
  */
-export function withTemporaryDatabase() {
+export function withTemporaryDatabase(name = 'prepedge-test') {
   let server;
   beforeAll(async () => {
     server = await MongoMemoryServer.create({ binary: { version: '7.0.24' } });
     // Jest blocks the dynamic import the driver normally uses to load `os`.
-    await mongoose.connect(server.getUri('prepedge-test'), {
+    await mongoose.connect(server.getUri(name), {
       runtimeAdapters: { os }, serverSelectionTimeoutMS: 5000,
     });
     await Promise.all(Object.values(mongoose.models).map(model => model.init()));

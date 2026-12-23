@@ -116,6 +116,30 @@ Activity history starts when the new admin handlers are deployed. It records the
 
 Register and verify the account first. From a local API client, send a JSON body with the registered `email` and a `secret` matching your server's `ADMIN_SECRET` to [`POST /api/admin/make-admin`](../app/api/admin/make-admin/route.js). Sign in again and open [the admin panel](http://localhost:3000/admin). This works only while the site has no active admin; after that, an admin gives access under Users. Remove `ADMIN_SECRET` once you have an admin.
 
+## Demo site
+
+The demo is this same app on a second address, with its own database of made-up people. One click opens it as a student, interviewer, company or admin, without a password. A visitor gets their own student account and can practice in it. Every other change is refused on the server.
+
+It is a separate site so that a visitor who opens the admin pages can never reach a real person's details.
+
+1. Create a database user that can read and write **only** `prepedge_demo`. The name must end in `_demo`, because the demo deletes and rebuilds its data and refuses to run on any other database.
+2. Create a second Vercel project from this repository with these settings:
+
+| Setting | Value |
+|---|---|
+| `NEXT_PUBLIC_DEMO_MODE` | `1` |
+| `MONGODB_URI` | The connection string of the new user, ending in `/prepedge_demo` |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `NEXTAUTH_SECRET` | New random values, never the main site's |
+| `NEXT_PUBLIC_BASE_URL`, `NEXTAUTH_URL` | The demo site's own address |
+| `NEXT_PUBLIC_MAIN_SITE` | The main site's address |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Optional. Without them, scores are labelled as basic estimates and the coach is unavailable |
+
+Leave out payments, email, Google, GitHub and Cloudinary. AI requests in the demo count towards the same daily Groq limit as the main site.
+
+3. On the main site, set `NEXT_PUBLIC_DEMO_URL` to the demo's address and deploy again. The homepage and login page then link to it.
+
+The data rebuilds itself on the first visit after six hours, so dates stay current. Visitors' accounts are removed after a day. The code is in `lib/demo`.
+
 ## API reference
 
 These are common routes. Follow the links to the handlers for the current inputs, authorization checks, and responses. The [full route tree](../app/api) also covers community posts, notifications, resources, company tools, and administration.

@@ -13,6 +13,8 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { dashboardPath } from '@/lib/dashboard-path';
 import { DRAFT_KEY } from '@/components/practice/round';
 import Loading from '@/app/loading';
+import { DemoBar } from '@/components/demo/DemoBar';
+import { DEMO } from '@/lib/demo/mode';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 
 const UserContext = createContext(null);
@@ -152,6 +154,7 @@ export default function DashboardShell({ children, navItems, roleName, accountTy
           <Sidebar {...sidebar} mini={mini} onToggle={() => setMini(!mini)} />
         </aside>
         <div className="workspace-body">
+          {DEMO && <DemoBar roleName={roleName} />}
           <header className="workspace-header">
             <Dialog.Root open={open} onOpenChange={setOpen}>
               <Dialog.Trigger className="icon-action rail-trigger" aria-label="Open navigation"><Menu size={21}/></Dialog.Trigger>

@@ -3,8 +3,11 @@ import { NextResponse } from 'next/server';
 import { applyRouteRateLimit, getRequestMeta } from '@/lib/api';
 import { logError, logInfo } from '@/lib/logger';
 import { contactSchema, parseWithSchema } from '@/lib/validation';
+import { refuseInDemo } from '@/lib/demo/rules';
 
 export async function POST(request) {
+  const refused = refuseInDemo(request);
+  if (refused) return refused;
   try {
     const rateLimitResponse = await applyRouteRateLimit(request, 'contact:form', {
       limit: Number(process.env.CONTACT_RATE_LIMIT_PER_HOUR || 10),

@@ -6,8 +6,11 @@ import crypto from 'crypto';
 import { applyRouteRateLimit, getRequestMeta, isValidEmail, normalizeEmail, safeJson } from '@/lib/api';
 import { logError, logInfo } from '@/lib/logger';
 import { parseWithSchema, registerSchema } from '@/lib/validation';
+import { refuseInDemo } from '@/lib/demo/rules';
 
 export async function POST(request) {
+  const refused = refuseInDemo(request);
+  if (refused) return refused;
   if (!mailConfigured()) {
     return NextResponse.json({ success: false, message: 'Email delivery is temporarily unavailable. Please try again later.' }, { status: 503 });
   }

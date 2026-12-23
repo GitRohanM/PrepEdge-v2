@@ -5,11 +5,14 @@ import { User } from '@/lib/models';
 import { applyRouteRateLimit, jsonError, normalizeEmail, safeJson } from '@/lib/api';
 import { logError } from '@/lib/logger';
 import { makeAdminSchema, parseWithSchema } from '@/lib/validation';
+import { refuseInDemo } from '@/lib/demo/rules';
 
 // POST /api/admin/make-admin
 // Body: { email, secret }
 // Only for the first admin. Once an active admin exists, access is given in the admin panel.
 export async function POST(request) {
+  const refused = refuseInDemo(request);
+  if (refused) return refused;
   try {
     const rateLimitResponse = await applyRouteRateLimit(request, 'admin:make-admin', {
       limit: 3,
