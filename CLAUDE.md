@@ -84,7 +84,7 @@ There is no Next.js middleware or proxy file. `lib/middleware.js` is a helper, a
 
 ### Demo site
 
-The one-click demo is a second deployment of this repo with `NEXT_PUBLIC_DEMO_MODE=1` and its own database, whose name must end in `_demo`. `requireAuth` refuses every change there except the ones listed in `lib/demo/rules.js`; a route that accepts changes without `requireAuth` must call `refuseInDemo` itself, and `__tests__/demo-database.test.js` checks every route. `lib/demo/world.js` holds the shared made-up people, and `lib/demo/student.js` each visitor's own student.
+The one-click demo is a second deployment of this repo with `NEXT_PUBLIC_DEMO_MODE=1` and its own database, whose name must end in `_demo`. `requireAuth` refuses every change there except the ones listed in `lib/demo/rules.js`; a route that accepts changes without `requireAuth` must call `refuseInDemo` itself, and `__tests__/demo-database.test.js` checks every route. `lib/demo/world.js` holds the shared made-up people, and `lib/demo/student.js` each visitor's own student. Vercel opens `/api/demo/cleanup` once a day (`crons` in `vercel.json`) to remove visitors older than a day. Admin lists of accounts must use `shownUsers`, because anyone can be admin in the demo.
 
 ### Route handler pattern
 
