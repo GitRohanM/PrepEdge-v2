@@ -138,7 +138,7 @@ Leave out payments, email, Google, GitHub and Cloudinary. AI requests in the dem
 
 3. On the main site, set `NEXT_PUBLIC_DEMO_URL` to the demo's address and deploy again. The homepage and login page then link to it.
 
-The data rebuilds itself on the first visit after six hours, so dates stay current. Visitors' accounts are removed after a day. The code is in `lib/demo`.
+The data rebuilds itself on the first visit after six hours, so dates stay current. Vercel also opens `/api/demo/cleanup` once a day, at about 8 in the morning in India. It refreshes the data and removes visitors who came more than a day ago, so nobody's practice stays longer than two days. The schedule is in `vercel.json`, and on the main site the address answers 404. Admins in the demo see only the made-up people, never other visitors. The code is in `lib/demo`.
 
 ## API reference
 

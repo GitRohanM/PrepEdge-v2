@@ -1,5 +1,5 @@
 import { AdminEvent, User, Session, Resume, Resource, Question, JobListing } from '@/lib/models';
-import { adminRoute, ok } from '@/lib/admin/server';
+import { adminRoute, ok, shownUsers } from '@/lib/admin/server';
 import { publishedJobs } from '@/lib/admin/listings';
 import { chartRange, chartRows, dateGroup, percentage } from '@/lib/admin/metrics';
 
@@ -23,7 +23,7 @@ export const GET = adminRoute(async (request, auth, params) => {
     roles, pendingCount, pendingResources, queue, totalSessions, totalResumes, totalQuestions, activeJobs,
     scores, joins, completions, engagement, events,
   ] = await Promise.all([
-    User.aggregate([{ $group: { _id: '$accountType', count: { $sum: 1 } } }]),
+    User.aggregate([{ $match: shownUsers() }, { $group: { _id: '$accountType', count: { $sum: 1 } } }]),
     User.countDocuments(pending),
     Resource.countDocuments({ isApproved: false }),
     User.find(pending).sort({ createdAt: 1, _id: 1 }).limit(3).select('name expertise createdAt').lean(),
@@ -35,7 +35,7 @@ export const GET = adminRoute(async (request, auth, params) => {
       { $match: scored },
       { $group: { _id: null, average: { $avg: '$summary.avgScore' }, count: { $sum: 1 } } },
     ]),
-    byDay(User, 'createdAt', range),
+    byDay(User, 'createdAt', range, shownUsers()),
     byDay(Session, 'completedAt', range, { status: 'completed' }),
     // Group by participant first to count each person once, even after multiple sessions.
     Session.aggregate([

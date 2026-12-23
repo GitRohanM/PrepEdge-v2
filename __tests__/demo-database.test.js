@@ -5,11 +5,16 @@ import mongoose from 'mongoose';
 import { withTemporaryDatabase } from '@/test-utils/database';
 import * as models from '@/lib/models';
 import * as mode from '@/lib/demo/mode';
-import { enterDemo, renewDemo } from '@/lib/demo/server';
+import { enterDemo, forgetVisitors, renewDemo } from '@/lib/demo/server';
 import { SHARED_ACCOUNTS } from '@/lib/demo/world';
+import { GET as adminStats } from '@/app/api/admin/stats/route';
+import { GET as adminUsers } from '@/app/api/admin/users/route';
 import { POST as openDemo } from '@/app/api/auth/demo/route';
+import { GET as cleanUp } from '@/app/api/demo/cleanup/route';
 
+let mockCookie;
 jest.mock('@/lib/db', () => ({ connectDB: jest.fn() }));
+jest.mock('next/headers', () => ({ cookies: async () => ({ get: name => name === 'accessToken' && mockCookie ? { value: mockCookie } : undefined }) }));
 jest.mock('@/lib/auth', () => {
   // The module reads its secrets once, when it loads. CI has no .env file to supply them.
   Object.assign(process.env, { JWT_ACCESS_SECRET: 'test-only', JWT_REFRESH_SECRET: 'test-only' });
@@ -19,7 +24,7 @@ jest.mock('@/lib/auth-options', () => ({ auth: jest.fn(), handlers: {} }));
 jest.mock('@/lib/demo/mode', () => ({ ...jest.requireActual('@/lib/demo/mode'), __esModule: true, DEMO: true }));
 
 withTemporaryDatabase('prepedge_demo');
-beforeEach(() => { mode.DEMO = true; });
+beforeEach(() => { mode.DEMO = true; mockCookie = undefined; });
 
 const HOUR = 3600000;
 const names = ['User', 'Session', 'InterviewerService', 'TimeSlot', 'Booking', 'JobListing', 'JobApplication', 'CommunityPost', 'Resource', 'Question', 'Notification', 'AdminEvent', 'Resume', 'CoachMemory', 'Subscription'];
@@ -81,6 +86,56 @@ describe('demo data', () => {
     }
   }, 30000);
 
+  const owned = [['User', '_id'], ['Session', 'user'], ['Booking', 'student'], ['JobApplication', 'student'], ['CoachMemory', 'user'], ['Resume', 'user'], ['Subscription', 'user'], ['Notification', 'user']];
+  const left = async student => Object.fromEntries(await Promise.all(owned.map(async ([name, field]) => [name, await models[name].countDocuments({ [field]: student._id })])));
+  const nothing = Object.fromEntries(owned.map(([name]) => [name, 0]));
+
+  test('forgets visitors every day, even when nobody opens the demo', async () => {
+    const old = await enterDemo('student', new Date(Date.now() - 25 * HOUR));
+    await models.CoachMemory.updateOne({ user: old._id }, { $push: { messages: { role: 'user', content: 'Typed today' } } });
+    await renewDemo(); // the data is fresh, so opening the demo would not clean up now
+    const fresh = await enterDemo('student');
+    await models.User.updateOne({ _id: old._id }, { $set: { createdAt: new Date(Date.now() - 25 * HOUR) } });
+    const shared = await models.User.countDocuments({ provider: 'demo' });
+
+    expect((await cleanUp()).status).toBe(200);
+    expect(await left(old)).toEqual(nothing);
+    expect(await left(fresh)).toMatchObject({ User: 1, Session: 8 });
+    expect(await models.User.countDocuments({ provider: 'demo' })).toBe(shared);
+  });
+
+  test('a clean-up that fails halfway is finished by the next one', async () => {
+    const student = await enterDemo('student');
+    const tomorrow = new Date(Date.now() + 25 * HOUR);
+    const broken = jest.spyOn(models.Booking, 'deleteMany').mockRejectedValueOnce(new Error('offline'));
+    await expect(forgetVisitors(tomorrow)).rejects.toThrow('offline');
+    broken.mockRestore();
+    expect((await left(student)).User).toBe(1); // still there, so it can be found again
+    expect(await forgetVisitors(tomorrow)).toBe(1);
+    expect(await left(student)).toEqual(nothing);
+  });
+
+  test('an admin in the demo never sees a visitor, or anything they typed', async () => {
+    const visitor = await enterDemo('student');
+    await models.User.updateOne({ _id: visitor._id }, { role: 'Typed by a visitor' });
+    const as = async (cookies, handler, query = '') => {
+      mockCookie = /accessToken=([^;]+)/.exec(cookies)[1];
+      return (await handler(new Request('http://demo.test/api/admin?' + query))).json();
+    };
+    const admin = (await post('admin')).headers.get('set-cookie');
+    const made = await models.User.countDocuments({ provider: 'demo' });
+    for (const query of ['', 'role=student&status=active', 'search=' + encodeURIComponent(visitor.email)]) {
+      const { users, pagination } = await as(admin, adminUsers, query);
+      expect(JSON.stringify(users)).not.toMatch(/Typed by a visitor|demo-visitor/);
+      expect(users.some(user => user._id === String(visitor._id))).toBe(false);
+      if (!query) expect(pagination.total).toBe(made);
+    }
+    expect((await as(admin, adminStats)).stats.totalUsers).toBe(made);
+
+    mode.DEMO = false; // a normal site shows everyone
+    expect((await as(admin, adminUsers)).pagination.total).toBe(made + 1);
+  });
+
   test('never goes into another database, or into the main site', async () => {
     const real = await models.User.create({ name: 'Real', email: 'real@example.com', password: 'x'.repeat(60) });
     mode.DEMO = false;
@@ -89,7 +144,12 @@ describe('demo data', () => {
     const { name } = mongoose.connection;
     mongoose.connection.name = 'prepedge';
     await expect(enterDemo('admin')).rejects.toThrow('_demo');
+    await expect(forgetVisitors()).rejects.toThrow('_demo');
+    expect((await cleanUp()).status).toBe(500);
     mongoose.connection.name = name;
+    mode.DEMO = false;
+    expect((await cleanUp()).status).toBe(404);
+    mode.DEMO = true;
     expect(await models.User.countDocuments()).toBe(1);
     expect(await models.User.findById(real._id)).not.toBeNull();
   });

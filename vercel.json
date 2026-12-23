@@ -3,6 +3,7 @@
   "buildCommand": "npm run build",
   "installCommand": "npm install",
   "regions": ["bom1"],
+  "crons": [{ "path": "/api/demo/cleanup", "schedule": "30 2 * * *" }],
   "functions": {
     "app/api/interviews/answer/route.js": {
       "maxDuration": 30
