@@ -101,11 +101,23 @@ export default function InterviewPage() {
       // Another tab may have answered this question first.
       const kept = data.answer ?? answer.trim();
       dispatch({
-        type: 'evaluated', index, answer: kept, evaluation: data.evaluation,
-        notice: kept === answer.trim() ? '' : 'You had already answered this question, so your first answer is kept.',
+        type: 'evaluated', index, answer: kept, evaluation: data.evaluation, aiLeft: data.aiLeft,
+        notice: kept === answer.trim() ? data.problem : 'You had already answered this question, so your first answer is kept.',
       });
     } catch (error) {
       dispatch({ type: 'submit-failed', error: (error.message || 'Something went wrong.') + ' Your answer is still here.' });
+    }
+  });
+
+  const score = index => once(async () => {
+    dispatch({ type: 'scoring', index });
+    try {
+      const response = await post('/api/interviews/answer', { sessionId: round.sessionId, questionIndex: index, scoreSaved: true });
+      const data = await response.json();
+      if (!data.success) throw new Error(data.message);
+      dispatch({ type: 'scored', index, evaluation: data.evaluation, summary: data.summary, aiLeft: data.aiLeft });
+    } catch (error) {
+      dispatch({ type: 'scoring-failed', error: (error.message || 'Something went wrong.') + ' Your answer is still saved.' });
     }
   });
 
@@ -127,14 +139,14 @@ export default function InterviewPage() {
   const review = () => { saveDraft(); dispatch({ type: 'review' }); };
 
   if (round.phase === 'results') return (
-    <Results round={round} onAgain={() => dispatch({ type: 'reset' })} onRetry={retry} onCompare={index => dispatch({ type: 'compare', index })} />
+    <Results round={round} onAgain={() => dispatch({ type: 'reset' })} onRetry={retry} onCompare={index => dispatch({ type: 'compare', index })} onScore={score} />
   );
   if (round.phase === 'compare' || (round.phase === 'finishing' && round.questions[round.index].retry)) return (
     <Compare round={round} onRetry={() => retry()} onNext={next} onFinish={finish} onBack={review} />
   );
   if (round.questions.length) return (
     <Question key={round.sessionId + round.index + round.retrying} round={round} onSubmit={submit} onFinish={finish}
-      onMode={answerMode => dispatch({ type: 'configure', config: { answerMode } })} onNext={next} onRetry={() => retry()} onKeep={review} />
+      onMode={answerMode => dispatch({ type: 'configure', config: { answerMode } })} onNext={next} onRetry={() => retry()} onKeep={review} onScore={score} />
   );
   return (
     <Setup round={round} onConfigure={config => dispatch({ type: 'configure', config })} onStart={() => start()}

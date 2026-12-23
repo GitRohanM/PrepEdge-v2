@@ -54,7 +54,7 @@ The 500 interviews were test data. The coach and live word times are from a few 
 **Half a reply looked like a whole one.** The coach's reply is sent while it is written. When the connection dropped, the AI library ended normally, as if nothing was missing. A reply now counts only if the model says it finished. Otherwise the student's message goes back in the box and doesn't use up their allowance.
 [`langchain.js`](services/langchain.js) · [`coach/route.js`](app/api/users/coach/route.js)
 
-**AI scores that can be trusted a little more.** Long answers sometimes got a basic estimate instead of an AI score. The model now has to reply in a strict format with limited reasoning, and an unreadable reply is asked for once more. Nonsense is set to zero by code, because the model was too polite. Estimates are labelled and never compared with AI scores.
+**AI scores that can be trusted a little more.** Long answers sometimes got a basic estimate instead of an AI score. The model now has to reply in a strict format with limited reasoning, and an unreadable reply is asked for once more. Nonsense is set to zero by code, because the model was too polite. So is an answer that tells the examiner which score to give. When the AI is unavailable, the answer is saved without a number and scored later, because fixed rules gave a list of keywords more than a good story.
 [`langchain.js`](services/langchain.js) · [`answer-scoring.test.js`](__tests__/answer-scoring.test.js)
 
 **Live words that don't depend on the browser.** The first version used the browser's own speech service. In Brave it showed nothing, because Brave has no cloud speech service and the code hid the error. The recorder now streams its sound to Deepgram, with the browser's service as a backup and a clear message if both fail. The real key never leaves the server.
@@ -109,11 +109,11 @@ More than 480 tests cover the pages, the API and the rules for payments, account
 | [`lib/`](lib) | Database models, login, payments, bookings and plan rules |
 | [`services/langchain.js`](services/langchain.js) | Every language model call |
 | [`__tests__/`](__tests__) | Tests |
-| [`docs/`](docs) | [Setup guide](docs/setup.md) and [redesign plan](docs/redesign-plan.md) |
+| [`docs/`](docs) | [Setup guide](docs/setup.md) |
 
 ## Known limits
 
-- The free AI plan allows a limited number of requests a day, shared by all visitors. After that, scores become labelled estimates.
+- The free AI plan allows a limited number of requests a day. Each visitor gets a part of it, and some is kept for new ones. After that, answers are saved and can be scored the next day.
 - Payments run in Razorpay's test mode, so no real money moves.
 - Refunds are started by hand in Razorpay. The app then updates the plan or booking by itself.
 - Older versions of Safari record in a format that can't be streamed, so they show only the final transcript.

@@ -7,14 +7,16 @@ import { Confirm } from './Confirm';
 import { VoiceMeter } from './VoiceMeter';
 import { canShowLiveWords } from './live-words';
 import { useRecorder } from './use-recorder';
+import { DEMO } from '@/lib/demo/mode';
 import { SKIPPED } from '@/lib/practice-answers';
-import { MAX_ANSWER, SUGGESTED_SECONDS, isEstimate, liveWordsWanted, readDraft, retryDraft, saveDraft, saveLiveWordsWanted, wasSkipped } from './round';
+import { MAX_ANSWER, SUGGESTED_SECONDS, isEstimate, isUnscored, liveWordsWanted, readDraft, retryDraft, saveDraft, saveLiveWordsWanted, wasSkipped } from './round';
 
 const clock = seconds => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 
 function Feedback({ question }) {
   const { evaluation } = question;
   if (wasSkipped(question)) return <p>You skipped this one. {evaluation.modelAnswerHint}</p>;
+  if (isUnscored(evaluation)) return <p>Your answer is saved. It counts once the AI has scored it, and you can also do that later from History.</p>;
   return <>
     <p className="practice-score"><b>{evaluation.score}</b> <span>out of 100<small>{isEstimate(evaluation) ? 'Basic estimate. AI scoring was unavailable.' : 'Scored by AI'}</small></span></p>
     <p>{evaluation.feedback}</p>
@@ -23,9 +25,16 @@ function Feedback({ question }) {
   </>;
 }
 
+/** Says how many AI requests are left before they run out. */
+export function AILeft({ left }) {
+  if (left === null || left > 3) return null;
+  return <p className="practice-left">{left === 0 ? 'That was your last AI score for today. ' + (DEMO ? 'History has more example feedback.' : 'New answers are saved, and you can have them scored tomorrow.')
+    : `The AI can score ${left} more ${left === 1 ? 'answer' : 'answers'} for you today.`}</p>;
+}
+
 /** One question, from the candidate's chair. Mount it with a new key for each question. */
-export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, onKeep }) {
-  const { phase, sessionId, questions, index, config, skill, error, retrying } = round;
+export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, onKeep, onScore }) {
+  const { phase, sessionId, questions, index, config, skill, error, retrying, scoring, aiLeft } = round;
   const question = questions[index];
   const draft = retrying ? retryDraft(index) : index;
   const previous = retrying && (question.retry || question);
@@ -44,6 +53,8 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, o
   const voice = config.answerMode === 'voice';
   const answering = phase === 'question';
   const scored = Boolean(question.evaluation) && !retrying;
+  const unscored = scored && isUnscored(question.evaluation);
+  const waiting = phase === 'finishing' || scoring !== null;
   const last = index === questions.length - 1;
 
   function write(value) {
@@ -110,9 +121,10 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, o
         <section className="practice-sheet" aria-label={scored ? 'Feedback' : 'Answer sheet'}>
           {scored ? (
             <div className="practice-feedback">
-              <h2 ref={feedback} tabIndex={-1}>{wasSkipped(question) ? 'Skipped' : 'Your feedback'}</h2>
+              <h2 ref={feedback} tabIndex={-1}>{wasSkipped(question) ? 'Skipped' : unscored ? 'Not scored yet' : 'Your feedback'}</h2>
               <Feedback question={question} />
               {!wasSkipped(question) && <details><summary>Your answer</summary><p>{question.answer}</p></details>}
+              {!wasSkipped(question) && !unscored && <AILeft left={aiLeft} />}
             </div>
           ) : <>
             <div className="practice-sheet-top">
@@ -128,10 +140,11 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, o
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="practice-actions">
             {scored ? <>
-              <button type="button" className="ink-button" disabled={phase === 'finishing'} onClick={last ? onFinish : onNext}>
+              <button type="button" className="ink-button" disabled={waiting} onClick={last ? onFinish : onNext}>
                 {phase === 'finishing' ? 'Preparing your results…' : last ? 'See your results' : 'Next question'} <ArrowRight size={18} aria-hidden="true" />
               </button>
-              {!wasSkipped(question) && <button type="button" className="ink-button outline-button" disabled={phase === 'finishing'} onClick={onRetry}>Try again</button>}
+              {unscored ? <button type="button" className="ink-button outline-button" disabled={waiting} onClick={() => onScore(index)}>{scoring === index ? 'Reading your answer…' : 'Score it now'}</button>
+                : !wasSkipped(question) && <button type="button" className="ink-button outline-button" disabled={waiting} onClick={onRetry}>Try again</button>}
             </> : <>
               <button type="button" className="ink-button" disabled={!answering || recording || !text.trim()} onClick={() => onSubmit(text, elapsed)}>{phase === 'submitting' ? 'Reading your answer…' : 'Submit'}</button>
               <button type="button" className="ink-button outline-button" aria-pressed={hint} onClick={() => setHint(!hint)}>Hint</button>
@@ -144,7 +157,7 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, o
           ) : !(scored && last) && (
             <div className="practice-more">
               {!scored && <button type="button" className="practice-link" disabled={!answering || recording} onClick={() => onSubmit(SKIPPED, elapsed)}>Skip question</button>}
-              <button type="button" className="practice-link" disabled={recording || !(answering || phase === 'feedback')} onClick={() => setEnding(true)}>Finish now</button>
+              <button type="button" className="practice-link" disabled={recording || waiting || !(answering || phase === 'feedback')} onClick={() => setEnding(true)}>Finish now</button>
             </div>
           )}
         </section>

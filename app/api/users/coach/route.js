@@ -3,7 +3,7 @@ import { requireAuth } from '@/lib/middleware';
 import { clearCoachMemory, coachReply, summariseCoachMemory } from '@/services/langchain';
 import { connectDB } from '@/lib/db';
 import { User, CoachMemory } from '@/lib/models';
-import { applyRouteRateLimit, safeJson } from '@/lib/api';
+import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
 
 export async function GET(request) {
   const auth = await requireAuth(request, { accountType: 'student' });
@@ -20,6 +20,7 @@ export async function GET(request) {
   });
 }
 import { planAllows, getEffectivePlan } from '@/lib/plans';
+import { takeAIRequest } from '@/lib/ai-allowance';
 import { consumeUsage, releaseUsage } from '@/lib/usage';
 import { upgradeRequired } from '@/lib/upgrade-required';
 import { logError } from '@/lib/logger';
@@ -65,6 +66,12 @@ export async function POST(request) {
       currentPlan:  getEffectivePlan(user || {}),
       usage,
     });
+  }
+
+  const allowance = await takeAIRequest(request, auth.userId);
+  if (!allowance.ok) {
+    await releaseUsage(auth.userId, 'coachMessages');
+    return jsonError(allowance.message + ' This message wasn’t counted.', 429);
   }
 
   const giveBack = async err => {

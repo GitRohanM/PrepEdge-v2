@@ -127,6 +127,44 @@ test('scores made without AI are labelled as estimates', async () => {
   expect(screen.queryByText('Scored by AI')).not.toBeInTheDocument();
 });
 
+describe('an answer the AI could not score', () => {
+  const saved = { success: true, evaluation: { modelUsed: 'unscored', modelAnswerHint: 'Cover: scope' }, problem: 'The AI couldn’t score this just now.' };
+  async function finishUnscored(later) {
+    const calls = server({ answer: calls => calls.at(-1)[1].scoreSaved ? later() : saved, complete: { success: true, summary: { ...summary, avgScore: null, grade: undefined, passed: false } } });
+    render(<InterviewPage />);
+    await takeSeat();
+    type('An answer.');
+    press('Submit');
+    expect(await screen.findByRole('heading', { name: 'Not scored yet' })).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent('couldn’t score');
+    expect(screen.queryByText(/out of 100/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    return calls;
+  }
+
+  test('shows no number, and can be scored at once', async () => {
+    const calls = await finishUnscored(() => ({ success: true, evaluation, aiLeft: 2 }));
+    press('Score it now');
+    expect(await screen.findByText('Clear answer.')).toBeVisible();
+    expect(screen.getByText('The AI can score 2 more answers for you today.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
+    expect(calls('answer').at(-1)[1]).toEqual({ sessionId: 's1', questionIndex: 0, scoreSaved: true });
+  });
+
+  test('can be scored from the results, which then change', async () => {
+    let tries = 0;
+    await finishUnscored(() => ++tries === 1 ? { success: false, message: 'The AI has reached its limit for today.' } : { success: true, evaluation, summary });
+    press('Next question');
+    press('Skip question');
+    fireEvent.click(await screen.findByRole('button', { name: 'See your results' }));
+    expect(await screen.findByRole('heading', { name: 'Your answers are saved.' })).toBeVisible();
+    fireEvent.click(screen.getAllByText('Score it now')[0]);
+    expect(await screen.findByText(/reached its limit for today. Your answer is still saved/)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByText('Score it now')[0]);
+    expect(await screen.findByRole('heading', { name: 'You scored 72 out of 100.' })).toBeVisible();
+  });
+});
+
 test('a very short answer is not sent, and nothing typed is lost', async () => {
   const calls = server();
   render(<InterviewPage />);

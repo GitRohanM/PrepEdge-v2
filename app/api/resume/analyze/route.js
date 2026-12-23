@@ -3,8 +3,9 @@ import { connectDB } from '@/lib/db';
 import { Resume, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { analyzeResume } from '@/services/langchain';
-import { applyRouteRateLimit } from '@/lib/api';
+import { applyRouteRateLimit, jsonError } from '@/lib/api';
 import { logError, logWarn } from '@/lib/logger';
+import { takeAIRequest } from '@/lib/ai-allowance';
 import { consumeUsage, releaseUsage } from '@/lib/usage';
 import { getEffectivePlan } from '@/lib/plans';
 import { upgradeRequired } from '@/lib/upgrade-required';
@@ -129,6 +130,12 @@ export async function POST(request) {
       });
     }
     spent = true;
+
+    const allowance = await takeAIRequest(request, auth.userId);
+    if (!allowance.ok) {
+      await releaseUsage(auth.userId, 'resumeAnalyses');
+      return jsonError(allowance.message + ' This didn’t use up an analysis.', 429);
+    }
 
     let analysis = await analyzeResume(resumeText, targetRole, requiredSkills);
     if (analysis._fallback) {

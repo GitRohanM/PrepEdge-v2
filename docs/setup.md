@@ -152,10 +152,11 @@ It is a separate site so that a visitor who opens the admin pages can never reac
 | `NEXT_PUBLIC_BASE_URL`, `NEXTAUTH_URL` | The demo site's own address |
 | `NEXT_PUBLIC_MAIN_SITE` | The main site's address |
 | `CRON_SECRET` | A new random value. Vercel sends it when it starts the daily clean-up, and nobody else can start it |
-| `GROQ_API_KEY`, `GROQ_MODEL` | Optional. Without them, scores are labelled as basic estimates and the coach is unavailable |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Optional. Without them, answers are saved without a score and the coach is unavailable |
+| `AI_DAILY_LIMIT`, `AI_DAILY_LIMIT_PER_PERSON` | Optional. AI requests a day for the whole site (50) and for each visitor's network (8, and 20 for each student on the main site) |
 | `DEEPGRAM_API_KEY` | Optional. Without it, live words depend on the visitor's browser and start more slowly |
 
-Leave out payments, email, Google, GitHub and Cloudinary. AI requests in the demo count towards the same daily Groq limit as the main site.
+Leave out payments, email, Google, GitHub and Cloudinary. AI requests in the demo count towards the same daily Groq limit as the main site. The two sites can't see each other's counters, so their `AI_DAILY_LIMIT` values together should stay below what Groq allows.
 
 3. On the main site, set `NEXT_PUBLIC_DEMO_URL` to the demo's address and deploy again. The homepage and login page then link to it.
 

@@ -28,7 +28,9 @@ export async function POST(request) {
     // A repeated request gets the saved summary, or finishes one that was interrupted.
     if (!session.summary.totalQuestions) {
       session.computeSummary();
-      await Session.updateOne(own, { $set: { summary: session.summary } });
+      // Another tab may have had an answer scored meanwhile, and saved a newer summary with it.
+      const { matchedCount } = await Session.updateOne({ ...own, 'summary.totalQuestions': { $in: [0, null] } }, { $set: { summary: session.summary } });
+      if (!matchedCount) return NextResponse.json({ success: true, summary: (await Session.findOne(own)).summary });
     }
     return NextResponse.json({ success: true, summary: session.summary });
   } catch (err) {

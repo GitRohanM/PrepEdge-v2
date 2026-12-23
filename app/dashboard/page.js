@@ -71,7 +71,7 @@ export default function DashboardPage() {
             <WeeklyGoal week={progress.week} />
           </div>
           <div className="practice-pair">
-            <RecentInterviews sessions={recentSessions} />
+            <RecentInterviews sessions={recentSessions} onScored={() => setAttempt(n => n + 1)} />
             <Card>
               <div className="panel-title"><h2>Skill breakdown</h2><Link href="/dashboard/analytics">Analytics <ArrowRight size={15}/></Link></div>
               <SkillBreakdown dimensions={progress.dimensions} />

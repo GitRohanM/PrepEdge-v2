@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/db';
 import { Session, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { applyRouteRateLimit, clampNumber, safeJson } from '@/lib/api';
+import { takeAIRequest } from '@/lib/ai-allowance';
 import { consumeUsage, releaseUsage } from '@/lib/usage';
 import { getEffectivePlan } from '@/lib/plans';
 import { questionsForRound } from '@/lib/practice-questions';
@@ -27,7 +28,7 @@ export async function POST(request) {
     .lean();
   const body = await safeJson(request);
   if (!body) return NextResponse.json({ success: false, message: 'Invalid request body' }, { status: 400 });
-  const role = practiceRole(body.role || 'Full Stack Developer');
+  const role = practiceRole(typeof body.role === 'string' && body.role.trim().slice(0, 60) || 'Full Stack Developer');
   const difficulty = ['Easy', 'Medium', 'Hard'].includes(body.difficulty) ? body.difficulty : 'Mixed';
   const count = clampNumber(body.count || 5, 1, 10) || 5;
   const questionType = ['Technical', 'Behavioural'].includes(body.questionType) ? body.questionType : 'Mixed';
@@ -44,7 +45,10 @@ export async function POST(request) {
   }
 
   try {
-    const { questions, ready } = await questionsForRound({ userId: auth.userId, role, difficulty, type: questionType, count });
+    const { questions, ready } = await questionsForRound({
+      userId: auth.userId, role, difficulty, type: questionType, count,
+      mayAskAI: async () => (await takeAIRequest(request, auth.userId)).ok,
+    });
     if (questions.length < count) {
       // Another role, level or kind would not be what was asked for. Say what is ready, and give the interview back.
       logWarn('practice.questions_short', { role, difficulty, questionType, asked: count, ready });
