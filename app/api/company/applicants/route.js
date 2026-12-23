@@ -41,7 +41,7 @@ export async function PUT(request) {
   const app = await JobApplication.findOneAndUpdate(
     { ...filter, status: current.status },
     { $set: { status }, $addToSet: { stagesReached: { $each: [current.status, status] } } },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   ).populate('job', 'title companyName').populate('student', 'name email');
   if (!app) return jsonError('Stage changed. Refresh to see the latest status.', 409);
 

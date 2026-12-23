@@ -1,22 +1,21 @@
 import { NextResponse } from 'next/server';
-import mongoose from 'mongoose';
 import { requireAuth } from '@/lib/middleware';
 import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
 import { parseWithSchema, razorpayOrderSchema } from '@/lib/validation';
 import { publicInterviewer } from '@/lib/interviewer-visibility';
 import { connectDB } from '@/lib/db';
-import { Booking, InterviewerService, TimeSlot, User } from '@/lib/models';
-import { HOLD_MS, holdSlot, releaseHold } from '@/lib/booking-payments';
+import { InterviewerService, TimeSlot, User } from '@/lib/models';
+import { cancelReservation, HOLD_MS, reserveSession, saveOrder } from '@/lib/booking-payments';
 import { createRazorpayOrder, mockPaymentsAllowed, razorpayKeys } from '@/lib/razorpay';
 import { getPlanLimits, sessionPrice } from '@/lib/plans';
-import { sessionFits, startOfSession } from '@/lib/booking-time';
+import { sessionFits } from '@/lib/booking-time';
 import { logError } from '@/lib/logger';
 
 const unavailable = () => jsonError('Selected slot is no longer available', 409);
 
 /**
- * Starts checkout for one session. Before any money moves, this holds the slot and
- * saves a pending booking that fixes the student, service, slot and price.
+ * Starts checkout for one session. Before Razorpay is asked for an order, the slot is held and
+ * a pending booking fixes the student, service, slot and price.
  */
 export async function POST(request) {
   const auth = await requireAuth(request, { accountType: 'student', requireActive: true, requireVerified: true });
@@ -47,60 +46,29 @@ export async function POST(request) {
   const amount = sessionPrice(price, getPlanLimits(student));
 
   const slot = await TimeSlot.findOne({ _id: slotId, interviewer: service.interviewer }).lean();
-  if (!slot || !(startOfSession(slot) > Date.now())) return unavailable();
+  if (!slot) return unavailable();
   // A longer session would run into the next open time, which someone else can book.
   if (!sessionFits(slot, service.duration)) return jsonError('This time is too short for that session. Please choose another time.', 409);
-  // Older data can hold two copies of one time. Once a copy is booked, the other must not be sold.
-  if (await TimeSlot.exists({
-    _id: { $ne: slot._id }, interviewer: slot.interviewer, date: slot.date, isBooked: true,
-    startTime: { $lt: slot.endTime }, endTime: { $gt: slot.startTime },
-  })) return unavailable();
-  const held = await holdSlot({ slotId, interviewerId: service.interviewer, studentId: auth.userId });
-  if (!held) return unavailable();
-
-  const paise = Math.round(amount * 100);
-  const checkout = order => NextResponse.json({
-    success: true, order, amount, holdSeconds: HOLD_MS / 1000,
-    ...(keys ? { keyId: keys.id } : { keyId: 'rzp_test_mock', isMock: true }),
-  });
+  const booking = await reserveSession({ slotId, service, studentId: auth.userId, amount, studentNotes });
+  if (!booking) return unavailable();
 
   try {
-    // Reopening checkout continues the same order, so it cannot be paid twice.
-    const open = await Booking.findOneAndUpdate(
-      {
-        student: auth.userId, service: service._id, slot: slotId, amount, status: 'pending_payment',
-        createdAt: { $gt: new Date(Date.now() - HOLD_MS) },
-      },
-      { $set: { studentNotes } },
-      { sort: { createdAt: -1 }, returnDocument: 'after' }
-    ).lean();
-    if (open) return checkout({ id: open.razorpayOrderId, amount: paise, currency: 'INR' });
-
-    const bookingId = new mongoose.Types.ObjectId();
-    const order = keys
-      ? await createRazorpayOrder({
-        keys, rupees: amount, receiptPrefix: 'prepedge',
-        notes: { kind: 'booking', bookingId: String(bookingId) },
-      })
-      : { id: `order_mock_${bookingId}`, amount: paise, currency: 'INR' };
-
-    await Booking.create({
-      _id: bookingId,
-      student: auth.userId,
-      interviewer: service.interviewer,
-      service: service._id,
-      slot: slotId,
-      date: slot.date,
-      startTime: slot.startTime,
-      amount,
-      discount: price - amount,
-      status: 'pending_payment',
-      razorpayOrderId: order.id,
-      studentNotes,
+    let orderId = booking.razorpayOrderId;
+    if (!orderId) {
+      const order = keys
+        ? await createRazorpayOrder({
+          keys, rupees: amount, receiptPrefix: 'prepedge',
+          notes: { kind: 'booking', bookingId: String(booking._id) },
+        })
+        : { id: `order_mock_${booking._id}` };
+      orderId = await saveOrder(booking._id, order.id);
+    }
+    return NextResponse.json({
+      success: true, order: { id: orderId, amount: Math.round(amount * 100), currency: 'INR' }, amount, holdSeconds: HOLD_MS / 1000,
+      ...(keys ? { keyId: keys.id } : { keyId: 'rzp_test_mock', isMock: true }),
     });
-    return checkout({ id: order.id, amount: order.amount, currency: order.currency });
   } catch (err) {
-    await releaseHold(slotId, auth.userId).catch(() => {});
+    await cancelReservation(booking).catch(() => {});
     logError('payments.order_create_failed', { message: err.message });
     return jsonError('Could not start checkout. Please try again.', 502);
   }

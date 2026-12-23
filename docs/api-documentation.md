@@ -89,7 +89,7 @@ Start checkout for one session. The server holds the slot for 10 minutes, saves 
 }
 ```
 
-Returns 409 when the slot is booked, held by another student, or in the past.
+Returns 409 when any part of that time is booked or held by another student, or when it is in the past.
 
 ### POST /api/bookings/create
 Confirm the payment after checkout. The Razorpay webhook does the same work if the browser closes, and repeating either one is safe.
@@ -194,7 +194,7 @@ Get all users (Admin only).
 - `accountType`: Filter by account type
 
 ### POST /api/admin/make-admin
-Make the first admin. Refused once the site has an active admin.
+Make the first admin. Refused once the site has an active admin. If every admin is suspended, add `"recover": true`.
 
 **Request Body:**
 ```json

@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
-import { JobApplication, JobListing } from '@/lib/models';
+import { JobListing } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { jsonError, safeJson } from '@/lib/api';
 import { jobTypes } from '@/lib/hiring';
+import { eraseApplications } from '@/lib/job-applications';
+import { transaction } from '@/lib/transaction';
 
 const company = { accountType: 'company', requireActive: true };
 const validId = id => typeof id === 'string' && /^[a-f\d]{24}$/i.test(id);
@@ -66,7 +68,7 @@ export async function PUT(request) {
     if (!jobTypes.includes(fields.type)) return jsonError('Invalid job type');
   }
   await connectDB();
-  const job = await JobListing.findOneAndUpdate(filter, { $set: fields }, { new: true, runValidators: true });
+  const job = await JobListing.findOneAndUpdate(filter, { $set: fields }, { returnDocument: 'after', runValidators: true });
   if (!job) return jsonError('Listing unavailable or already changed. Refresh and try again.', 409);
   return NextResponse.json({ success: true, job });
 }
@@ -77,15 +79,13 @@ export async function DELETE(request) {
   const body = await safeJson(request);
   if (!validId(body?.id)) return jsonError('Invalid listing');
   await connectDB();
-  // Closing it first stops new applications. If a later step fails, the closed job can be deleted again.
-  const job = await JobListing.findOneAndUpdate({ _id: body.id, company: auth.userId }, { $set: { isActive: false } }).select('title companyName').lean();
-  if (!job) return jsonError('Listing not found', 404);
-  const eraseDetails = () => JobApplication.updateMany({ job: job._id }, {
-    $set: { mockScore: null, removedJob: { title: job.title, companyName: job.companyName } },
-    $unset: { name: 1, email: 1, message: 1, resumeUrl: 1 },
+  // The job and what its applicants sent go together. A student who applies in the same moment
+  // changes the job as well, so that application is either erased here or refused there.
+  const job = await transaction(async session => {
+    const removed = await JobListing.findOneAndDelete({ _id: body.id, company: auth.userId }, { session }).lean();
+    if (removed) await eraseApplications({ job: removed._id }, removed, session);
+    return removed;
   });
-  await eraseDetails();
-  await JobListing.deleteOne({ _id: job._id });
-  await eraseDetails(); // an application may have arrived in between
+  if (!job) return jsonError('Listing not found', 404);
   return NextResponse.json({ success: true });
 }

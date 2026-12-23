@@ -54,10 +54,20 @@ test('times saved at the same moment cannot overlap', async () => {
   expect(await TimeSlot.countDocuments()).toBe(4);
 });
 
-test('a save that was cut off does not block the expert for long', async () => {
-  await User.updateOne({ _id: coach._id }, { slotsLockedUntil: new Date(Date.now() + 300) });
-  expect((await as(coach, addSlots, { slots: [time('10:00', '11:00')] })).status).toBe(201);
-  expect((await User.findById(coach._id).select('+slotsLockedUntil').lean()).slotsLockedUntil).toBeUndefined();
+test('a save that fails leaves nothing behind and does not block the next one', async () => {
+  const save = () => as(coach, addSlots, { slots: [time('10:00', '11:00'), time('12:00', '13:00')] });
+  const insert = TimeSlot.insertMany.bind(TimeSlot);
+  jest.spyOn(TimeSlot, 'insertMany').mockImplementationOnce(async ([first], options) => { await insert([first], options); throw new Error('offline'); });
+  await expect(save()).rejects.toThrow('offline');
+  expect(await TimeSlot.countDocuments()).toBe(0);
+  expect((await save()).status).toBe(201);
+});
+
+test('saving times does not look like a change to the profile', async () => {
+  const { updatedAt } = await User.findById(coach._id).lean();
+  await as(coach, addSlots, { slots: [time('10:00', '11:00')] });
+  expect(await User.findById(coach._id).lean()).toMatchObject({ updatedAt });
+  expect((await User.findById(coach._id)).toJSON()).not.toHaveProperty('calendarRevision');
 });
 
 test('the database itself refuses a second copy of one time', async () => {

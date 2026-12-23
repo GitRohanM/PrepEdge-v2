@@ -17,7 +17,7 @@ import { GET as resumes } from '@/app/api/resume/history/route';
 import { GET as coachHistory, POST as coach } from '@/app/api/users/coach/route';
 import { GET as studyPlan } from '@/app/api/users/study-plan/route';
 import { generateAccessToken } from '@/lib/auth';
-import { AdminEvent, JobApplication, JobListing, User } from '@/lib/models';
+import { AdminEvent, AdminSetup, JobApplication, JobListing, User } from '@/lib/models';
 import { withTemporaryDatabase } from '../test-utils/database';
 
 let mockToken;
@@ -113,7 +113,8 @@ describe('student tools', () => {
 });
 
 describe('the first admin', () => {
-  const setUp = (email, secret = 'setup') => makeAdmin(request('POST', { email, secret }));
+  const setUp = (email, more) => makeAdmin(request('POST', { email, secret: 'setup', ...more }));
+  const admins = () => User.find({ isAdmin: true, isActive: true }).distinct('name');
   beforeEach(() => { process.env.ADMIN_SECRET = 'setup'; });
 
   test('must be a verified, active account', async () => {
@@ -121,19 +122,59 @@ describe('the first admin', () => {
     await person('gone', { isActive: false });
     for (const name of ['new', 'gone', 'nobody']) expect((await setUp(name + '@example.com')).status).toBe(404);
     expect(await User.countDocuments({ isAdmin: true })).toBe(0);
+    expect(await AdminSetup.countDocuments()).toBe(0); // a failed try doesn't use up the first grant
   });
 
   test('can be set up once, and the change is recorded', async () => {
     await person('asha');
     await person('ravi');
-    expect((await setUp('asha@example.com', 'wrong')).status).toBe(403);
+    expect((await setUp('asha@example.com', { secret: 'wrong' })).status).toBe(403);
     expect((await setUp('asha@example.com')).status).toBe(200);
     expect((await setUp('ravi@example.com')).status).toBe(409);
-    expect(await User.find({ isAdmin: true }).distinct('name')).toEqual(['asha']);
-    expect(await AdminEvent.countDocuments({ action: 'Granted admin access' })).toBe(1);
+    expect((await setUp('ravi@example.com', { recover: true })).status).toBe(409);
+    expect(await admins()).toEqual(['asha']);
+    expect(await AdminEvent.find().lean()).toEqual([expect.objectContaining({ actor: 'Admin setup', action: 'Granted admin access', target: 'asha' })]);
+  });
 
-    // A site whose only admin is suspended can still be recovered.
+  test('goes to only one of two people who ask at the same moment', async () => {
+    const names = ['asha', 'ravi', 'meera'];
+    await Promise.all(names.map(name => person(name)));
+    const replies = await Promise.all(names.map(name => setUp(name + '@example.com')));
+    expect(replies.map(reply => reply.status).sort()).toEqual([200, 409, 409]);
+    expect(await admins()).toHaveLength(1);
+    expect(await AdminEvent.countDocuments()).toBe(1);
+  });
+
+  test('is not made when the history cannot be saved, and can be made afterwards', async () => {
+    await person('asha');
+    const broken = jest.spyOn(AdminEvent, 'create').mockRejectedValueOnce(new Error('offline'));
+    expect((await setUp('asha@example.com')).status).toBe(500);
+    broken.mockRestore();
+    expect(await admins()).toEqual([]);
+    expect(await AdminSetup.countDocuments()).toBe(0);
+    expect((await setUp('asha@example.com')).status).toBe(200);
+    expect(await admins()).toEqual(['asha']);
+  });
+
+  test('can be replaced on purpose once every admin is suspended', async () => {
+    await Promise.all(['asha', 'ravi', 'meera'].map(name => person(name)));
+    await setUp('asha@example.com');
     await User.updateOne({ name: 'asha' }, { isActive: false });
-    expect((await setUp('ravi@example.com')).status).toBe(200);
+    const refused = await setUp('ravi@example.com');
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).message).toContain('"recover": true');
+    expect(await admins()).toEqual([]);
+
+    const both = await Promise.all(['ravi', 'meera'].map(name => setUp(name + '@example.com', { recover: true })));
+    expect(both.map(reply => reply.status).sort()).toEqual([200, 409]);
+    expect(await admins()).toHaveLength(1);
+    expect(await AdminEvent.distinct('action')).toEqual(['Granted admin access', 'Restored admin access']);
+  });
+
+  test('a site from before this rule also needs the recovery step', async () => {
+    await person('old', { isAdmin: true, isActive: false }); // no setup row was saved back then
+    await person('asha');
+    expect((await setUp('asha@example.com')).status).toBe(409);
+    expect((await setUp('asha@example.com', { recover: true })).status).toBe(200);
   });
 });

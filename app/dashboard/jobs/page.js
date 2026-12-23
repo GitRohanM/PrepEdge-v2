@@ -142,7 +142,7 @@ function Applications({ applications, onBrowse }) {
         <li key={item._id}>
           <div className="connect-row">
             <div>
-              {item.removedJob ? <><h2>{item.removedJob.title}</h2><p><b>{item.removedJob.companyName}</b></p><p>The company removed this job, so the details you sent were erased.</p></> : <p>This listing was removed.</p>}
+              {item.removedJob ? <><h2>{item.removedJob.title}</h2>{item.removedJob.companyName && <p><b>{item.removedJob.companyName}</b></p>}<p>The company removed this job, so the details you sent were erased.</p></> : <p>This listing was removed.</p>}
               {item.mockScore != null && shared(item)}
             </div>
             <b className="stage" data-stage={item.status}>{stages[item.status] || item.status}</b>
