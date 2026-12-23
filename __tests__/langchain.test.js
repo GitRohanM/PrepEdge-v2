@@ -94,11 +94,9 @@ describe('coach memory persistence', () => {
 });
 
 
-test('a behavioural mock still uses behavioural questions when generation is offline', async () => {
+test('built-in technical questions are used when generation is offline', async () => {
   const { generateQuestions } = require('@/services/langchain');
-  const questions = await generateQuestions('Frontend Engineer', 'Medium', 3, [], 'Behavioural');
+  const questions = await generateQuestions('Frontend Engineer', 'Medium', 3);
   expect(new Set(questions.map(q => q.text)).size).toBe(3);
-  for (const question of questions) {
-    expect(question).toMatchObject({ category: 'Behavioural', difficulty: 'Medium', isAIGenerated: false });
-  }
+  for (const question of questions) expect(question).toMatchObject({ difficulty: 'Medium', isAIGenerated: false });
 });

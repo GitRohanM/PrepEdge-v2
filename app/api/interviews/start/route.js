@@ -1,15 +1,14 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
-import { Session, Question, User } from '@/lib/models';
+import { Session, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
-import { generateQuestions } from '@/services/langchain';
 import { applyRouteRateLimit, clampNumber, safeJson } from '@/lib/api';
 import { consumeUsage, releaseUsage } from '@/lib/usage';
 import { getEffectivePlan } from '@/lib/plans';
-import { practiceRole, roleNames } from '@/lib/practice-roles';
+import { questionsForRound } from '@/lib/practice-questions';
+import { practiceRole } from '@/lib/practice-roles';
 import { upgradeRequired } from '@/lib/upgrade-required';
-import { uniqueQuestions } from '@/lib/unique-questions';
-import { logError } from '@/lib/logger';
+import { logError, logWarn } from '@/lib/logger';
 
 export async function POST(request) {
   const auth = await requireAuth(request, { accountType: 'student', requireVerified: true });
@@ -29,9 +28,9 @@ export async function POST(request) {
   const body = await safeJson(request);
   if (!body) return NextResponse.json({ success: false, message: 'Invalid request body' }, { status: 400 });
   const role = practiceRole(body.role || 'Full Stack Developer');
-  const difficulty = body.difficulty || 'Mixed';
+  const difficulty = ['Easy', 'Medium', 'Hard'].includes(body.difficulty) ? body.difficulty : 'Mixed';
   const count = clampNumber(body.count || 5, 1, 10) || 5;
-  const questionType = body.questionType || 'Mixed';
+  const questionType = ['Technical', 'Behavioural'].includes(body.questionType) ? body.questionType : 'Mixed';
 
   // Plan gate: Free = 5 interviews / month. Pro and Elite = unlimited.
   const usage = await consumeUsage(user, 'interviews');
@@ -45,23 +44,10 @@ export async function POST(request) {
   }
 
   try {
-    let questions = [];
-    const query = { role: { $in: roleNames(role) }, isActive: true };
-    if (difficulty !== 'Mixed') query.difficulty = difficulty;
-    if (questionType !== 'Mixed') query.category = questionType;
-
-    const dbQs = uniqueQuestions(await Question.find(query).limit(count * 2).lean());
-
-    if (dbQs.length >= count) {
-      questions = dbQs.sort(() => Math.random() - 0.5).slice(0, count);
-    } else {
-      const needed = count - dbQs.length;
-      questions = [...dbQs, ...await generateQuestions(role, difficulty, needed, dbQs.map(q => q.text), questionType)];
-    }
-
+    const { questions, ready } = await questionsForRound({ userId: auth.userId, role, difficulty, type: questionType, count });
     if (questions.length < count) {
-      // Another role or level would not be what was asked for. Say what is ready, and give the interview back.
-      const ready = questions.length;
+      // Another role, level or kind would not be what was asked for. Say what is ready, and give the interview back.
+      logWarn('practice.questions_short', { role, difficulty, questionType, asked: count, ready });
       await releaseUsage(auth.userId, 'interviews');
       return NextResponse.json({
         success: false,
@@ -73,9 +59,7 @@ export async function POST(request) {
     }
 
     const session = await Session.create({
-      user: auth.userId, role,
-      difficulty: difficulty || 'Mixed',
-      questionType: questionType || 'Mixed',
+      user: auth.userId, role, difficulty, questionType,
       answers: questions.map(q => ({
         questionId:   q._id || null,
         questionText: q.text,
