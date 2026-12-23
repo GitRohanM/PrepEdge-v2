@@ -8,7 +8,7 @@ import { requireAuth } from '@/lib/middleware';
 
 // POST — student applies for a job
 export async function POST(request) {
-  const auth = await requireAuth(request);
+  const auth = await requireAuth(request, { accountType: 'student' });
   if (auth.error) return auth.error;
   await connectDB();
 
@@ -45,7 +45,7 @@ export async function POST(request) {
 
 // GET — student checks which jobs they have applied for
 export async function GET(request) {
-  const auth = await requireAuth(request);
+  const auth = await requireAuth(request, { accountType: 'student' });
   if (auth.error) return auth.error;
   await connectDB();
 
@@ -60,7 +60,7 @@ export async function GET(request) {
 
 // Sharing is opt-in per application. A later practice session never changes a shared snapshot.
 export async function PUT(request) {
-  const auth = await requireAuth(request);
+  const auth = await requireAuth(request, { accountType: 'student' });
   if (auth.error) return auth.error;
   const { appId, shareScore } = await safeJson(request) || {};
   if (typeof appId !== 'string' || !/^[a-f\d]{24}$/i.test(appId) || typeof shareScore !== 'boolean') {

@@ -1,36 +1,31 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
-import { User } from '@/lib/models';
-import { safeJson } from '@/lib/api';
+import { hashPassword, User } from '@/lib/models';
+import { jsonError, safeJson } from '@/lib/api';
 import { logError } from '@/lib/logger';
+import { parseWithSchema, resetPasswordSchema } from '@/lib/validation';
 
 export async function POST(request) {
   try {
-    const { token, password } = await safeJson(request) || {};
-    if (!token || !password) return NextResponse.json({ success: false, message: 'Token and password required' }, { status: 400 });
-    if (password.length < 8) return NextResponse.json({ success: false, message: 'Password must be at least 8 characters' }, { status: 400 });
-    if (!/[A-Z]/.test(password)) return NextResponse.json({ success: false, message: 'Password must contain at least one uppercase letter' }, { status: 400 });
-    if (!/[a-z]/.test(password)) return NextResponse.json({ success: false, message: 'Password must contain at least one lowercase letter' }, { status: 400 });
-    if (!/[0-9]/.test(password)) return NextResponse.json({ success: false, message: 'Password must contain at least one number' }, { status: 400 });
-    if (!/[^A-Za-z0-9]/.test(password)) return NextResponse.json({ success: false, message: 'Password must contain at least one special character (!@#$%^&* etc.)' }, { status: 400 });
+    const parsed = parseWithSchema(resetPasswordSchema, await safeJson(request) || {});
+    if (!parsed.success) return jsonError(parsed.message);
+    const { token, password } = parsed.data;
 
     await connectDB();
-    const user = await User.findOne({
-      resetPasswordToken:   token,
-      resetPasswordExpires: { $gt: new Date() },
-    }).select('+resetPasswordToken +resetPasswordExpires +password');
+    const unusedLink = { resetPasswordToken: token, resetPasswordExpires: { $gt: new Date() } };
+    const expired = () => jsonError('Reset link is invalid or has expired', 400, { code: 'EXPIRED' });
+    if (!await User.exists(unusedLink)) return expired(); // hashing is slow, so check first
 
-    if (!user) return NextResponse.json({ success: false, message: 'Reset link is invalid or has expired', code: 'EXPIRED' }, { status: 400 });
-
-    user.password             = password;
-    user.resetPasswordToken   = undefined;
-    user.resetPasswordExpires = undefined;
-    user.loginsValidFrom      = new Date(); // other devices must log in with the new password
-    await user.save();
+    // The link is used up in the same step that sets the password, so it can only work once.
+    const updated = await User.updateOne(unusedLink, {
+      $set: { password: await hashPassword(password), loginsValidFrom: new Date() }, // other devices must log in again
+      $unset: { resetPasswordToken: 1, resetPasswordExpires: 1 },
+    });
+    if (!updated.modifiedCount) return expired();
 
     return NextResponse.json({ success: true, message: 'Password reset successfully! You can now log in.' });
   } catch (err) {
     logError('auth.reset_password_failed', { message: err.message });
-    return NextResponse.json({ success: false, message: 'Something went wrong' }, { status: 500 });
+    return jsonError('Something went wrong', 500);
   }
 }

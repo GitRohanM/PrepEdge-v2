@@ -6,7 +6,7 @@ import { safeJson } from '@/lib/api';
 import { logError } from '@/lib/logger';
 
 export async function POST(request) {
-  const auth = await requireAuth(request, { requireActive: true });
+  const auth = await requireAuth(request, { accountType: 'student' });
   if (auth.error) return auth.error;
 
   try {

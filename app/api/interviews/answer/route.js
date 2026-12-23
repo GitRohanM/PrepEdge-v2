@@ -14,7 +14,7 @@ const savedAnswer = ({ userAnswer, evaluation }) => NextResponse.json({ success:
 const alreadyCompleted = () => NextResponse.json({ success: false, message: 'This session is already completed' }, { status: 400 });
 
 export async function POST(request) {
-  const auth = await requireAuth(request, { requireActive: true, requireVerified: true });
+  const auth = await requireAuth(request, { accountType: 'student', requireVerified: true });
   if (auth.error) return auth.error;
   const rateLimitResponse = await applyRouteRateLimit(request, 'interviews:answer', {
     subject: auth.userId,

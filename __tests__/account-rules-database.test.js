@@ -1,0 +1,132 @@
+/** @jest-environment node */
+import { POST as makeAdmin } from '@/app/api/admin/make-admin/route';
+import { GET as analytics } from '@/app/api/analytics/overview/route';
+import { POST as login } from '@/app/api/auth/login/route';
+import { POST as register } from '@/app/api/auth/register/route';
+import { POST as resetPassword } from '@/app/api/auth/reset-password/route';
+import { POST as rate } from '@/app/api/bookings/rate/route';
+import { POST as answer } from '@/app/api/interviews/answer/route';
+import { POST as complete } from '@/app/api/interviews/complete/route';
+import { DELETE as removeRound, GET as rounds } from '@/app/api/interviews/sessions/route';
+import { POST as start } from '@/app/api/interviews/start/route';
+import { POST as transcribe } from '@/app/api/interviews/transcribe/route';
+import { GET as applications, POST as apply, PUT as share } from '@/app/api/jobs/apply/route';
+import { GET as report } from '@/app/api/report/route';
+import { POST as analyze } from '@/app/api/resume/analyze/route';
+import { GET as resumes } from '@/app/api/resume/history/route';
+import { GET as coachHistory, POST as coach } from '@/app/api/users/coach/route';
+import { GET as studyPlan } from '@/app/api/users/study-plan/route';
+import { generateAccessToken } from '@/lib/auth';
+import { AdminEvent, JobApplication, JobListing, User } from '@/lib/models';
+import { withTemporaryDatabase } from '../test-utils/database';
+
+let mockToken;
+jest.mock('@/lib/db', () => ({ connectDB: jest.fn() }));
+jest.mock('@/lib/auth', () => {
+  // The module reads its secrets once, when it loads. CI has no .env file to supply them.
+  Object.assign(process.env, { JWT_ACCESS_SECRET: 'test-only', JWT_REFRESH_SECRET: 'test-only' });
+  return jest.requireActual('@/lib/auth');
+});
+jest.mock('@/lib/email', () => ({ mailConfigured: () => true, sendVerificationEmail: jest.fn() }));
+jest.mock('@/services/langchain', () => ({}));
+jest.mock('next/headers', () => ({ cookies: async () => ({ get: name => name === 'accessToken' && mockToken ? { value: mockToken } : undefined }) }));
+
+withTemporaryDatabase();
+
+let calls = 0;
+const request = (method = 'POST', body = {}) => new Request('https://example.invalid/api', {
+  method, headers: { 'x-forwarded-for': '10.0.1.' + (++calls % 250) }, ...(method === 'GET' ? {} : { body: JSON.stringify(body) }),
+});
+const person = (name, fields) => User.create({ name, email: name + '@example.com', password: 'First!Pass1', isVerified: true, ...fields });
+const of = length => 'Aa1!' + 'x'.repeat(length - 4);
+beforeEach(() => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  jest.spyOn(console, 'log').mockImplementation(() => {});
+});
+afterEach(() => { mockToken = undefined; jest.restoreAllMocks(); delete process.env.ADMIN_SECRET; });
+
+describe('passwords', () => {
+  const link = email => User.updateOne({ email }, { resetPasswordToken: 'reset', resetPasswordExpires: new Date(Date.now() + 60000) });
+  const reset = password => resetPassword(request('POST', { token: 'reset', password }));
+  const signIn = (email, password) => login(request('POST', { email, password }));
+
+  test('any password that signup or reset accepts also works at login', async () => {
+    await person('asha');
+    await link('asha@example.com');
+    for (const bad of [of(7), of(129), undefined, { $ne: null }]) expect((await reset(bad)).status).toBe(400);
+    expect((await signIn('asha@example.com', 'First!Pass1')).status).toBe(200);
+
+    for (const length of [8, 128]) {
+      await link('asha@example.com');
+      expect((await reset(of(length))).status).toBe(200);
+      expect((await signIn('asha@example.com', of(length))).status).toBe(200);
+    }
+    const account = password => register(request('POST', { name: 'Ravi', email: 'ravi@example.com', password }));
+    expect((await (await account(of(129))).json()).message).toBe('Password requirement not met: 8 to 128 characters');
+    expect((await account(of(128))).status).toBe(201);
+  });
+
+  test('a reset link works once, even when it is sent twice together', async () => {
+    await person('asha');
+    await link('asha@example.com');
+    const both = await Promise.all([reset('Second!Pass2'), reset('Third!Pass3')]);
+    expect(both.map(r => r.status).sort()).toEqual([200, 400]);
+    const winner = both[0].status === 200 ? 'Second!Pass2' : 'Third!Pass3';
+    expect((await signIn('asha@example.com', winner)).status).toBe(200);
+    expect((await reset('Fourth!Pass4')).status).toBe(400);
+  });
+});
+
+describe('student tools', () => {
+  const tools = {
+    start: () => start(request()), answer: () => answer(request()), complete: () => complete(request()),
+    rounds: () => rounds(request('GET')), removeRound: () => removeRound(request('DELETE')), transcribe: () => transcribe(request()),
+    analytics: () => analytics(request('GET')), report: () => report(request('GET')), rate: () => rate(request()),
+    analyze: () => analyze(request()), resumes: () => resumes(request('GET')), studyPlan: () => studyPlan(request('GET')),
+    coach: () => coach(request()), coachHistory: () => coachHistory(request('GET')),
+    applications: () => applications(request('GET')), apply: () => apply(request()), share: () => share(request('PUT')),
+  };
+
+  test.each(['company', 'interviewer'])('are closed to a %s account', async accountType => {
+    mockToken = generateAccessToken((await person('other', { accountType }))._id);
+    for (const [name, call] of Object.entries(tools)) expect([name, (await call()).status]).toEqual([name, 403]);
+  });
+
+  test('stay open to a student, who can apply for a job', async () => {
+    const student = await person('asha');
+    mockToken = generateAccessToken(student._id);
+    for (const [name, call] of Object.entries(tools)) {
+      if (name === 'studyPlan') continue; // a paid tool
+      expect([name, (await call()).status]).not.toEqual([name, 403]);
+    }
+    const job = await JobListing.create({ company: student._id, companyName: 'Orbit', title: 'Developer' });
+    expect((await apply(request('POST', { jobId: job.id }))).status).toBe(200);
+    expect(await JobApplication.countDocuments({ student: student._id })).toBe(1);
+  });
+});
+
+describe('the first admin', () => {
+  const setUp = (email, secret = 'setup') => makeAdmin(request('POST', { email, secret }));
+  beforeEach(() => { process.env.ADMIN_SECRET = 'setup'; });
+
+  test('must be a verified, active account', async () => {
+    await person('new', { isVerified: false });
+    await person('gone', { isActive: false });
+    for (const name of ['new', 'gone', 'nobody']) expect((await setUp(name + '@example.com')).status).toBe(404);
+    expect(await User.countDocuments({ isAdmin: true })).toBe(0);
+  });
+
+  test('can be set up once, and the change is recorded', async () => {
+    await person('asha');
+    await person('ravi');
+    expect((await setUp('asha@example.com', 'wrong')).status).toBe(403);
+    expect((await setUp('asha@example.com')).status).toBe(200);
+    expect((await setUp('ravi@example.com')).status).toBe(409);
+    expect(await User.find({ isAdmin: true }).distinct('name')).toEqual(['asha']);
+    expect(await AdminEvent.countDocuments({ action: 'Granted admin access' })).toBe(1);
+
+    // A site whose only admin is suspended can still be recovered.
+    await User.updateOne({ name: 'asha' }, { isActive: false });
+    expect((await setUp('ravi@example.com')).status).toBe(200);
+  });
+});

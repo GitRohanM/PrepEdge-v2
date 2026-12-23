@@ -20,7 +20,7 @@ const MAX_AUDIO_BYTES = 25 * 1024 * 1024; // 25 MB — Groq Whisper hard limit
 const SUPPORTED_TYPES = ['audio/webm', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/flac'];
 
 export async function POST(request) {
-  const auth = await requireAuth(request, { requireActive: true });
+  const auth = await requireAuth(request, { accountType: 'student' });
   if (auth.error) return auth.error;
   // Rate limit: 20 transcriptions per hour per user
   const rateLimitResponse = await applyRouteRateLimit(request, 'interviews:transcribe', {

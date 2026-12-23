@@ -95,6 +95,8 @@ const body = await safeJson(request); // null on invalid JSON; strips $-prefixed
 
 - Responses are `{ success, message?, ...data }`. Use `jsonError` from `lib/api.js` for failures.
 - `requireAuth` returns `user` only when a role, admin, verified or `includeUser` option is passed. That user is a limited projection without plan or usage fields.
+- Practice, AI tools, analytics and job applications belong to students, so their routes ask for `accountType: 'student'`. Notifications, community, resources and profiles are shared.
+- Password rules live only in `lib/password.js`; the forms and `lib/validation.js` both use them.
 - Rate limits are keyed by IP, not by user, and are skipped in development.
 - Admin routes use `adminRoute`, `pageOf`, `searchFilter` and `recordChange` from `lib/admin/server.js`. Call `recordChange` only after the change has succeeded.
 - Status changes (bookings, applications, listings) put the expected current state in the `findOneAndUpdate` filter and return 409 when nothing matches. Keep that pattern so stale tabs and double clicks cannot apply a change twice.

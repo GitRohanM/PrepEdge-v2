@@ -7,7 +7,7 @@ import { retakeType, sessionScore, studentProgress } from '@/lib/student-progres
 import { logError } from '@/lib/logger';
 
 export async function GET(request) {
-  const auth = await requireAuth(request);
+  const auth = await requireAuth(request, { accountType: 'student' });
   if (auth.error) return auth.error;
 
   try {

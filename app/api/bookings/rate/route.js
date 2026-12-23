@@ -4,7 +4,7 @@ import { Booking, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 
 export async function POST(request) {
-  const auth = await requireAuth(request, { requireActive: true });
+  const auth = await requireAuth(request, { accountType: 'student' });
   if (auth.error) return auth.error;
 
   try {

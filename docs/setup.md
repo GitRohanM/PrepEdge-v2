@@ -114,7 +114,7 @@ Activity history starts when the new admin handlers are deployed. It records the
 
 ### First administrator
 
-Register and verify the account first. From a local API client, send a JSON body with the registered `email` and a `secret` matching your server's `ADMIN_SECRET` to [`POST /api/admin/make-admin`](../app/api/admin/make-admin/route.js). Sign in again and open [the admin panel](http://localhost:3000/admin).
+Register and verify the account first. From a local API client, send a JSON body with the registered `email` and a `secret` matching your server's `ADMIN_SECRET` to [`POST /api/admin/make-admin`](../app/api/admin/make-admin/route.js). Sign in again and open [the admin panel](http://localhost:3000/admin). This works only while the site has no active admin; after that, an admin gives access under Users. Remove `ADMIN_SECRET` once you have an admin.
 
 ## API reference
 

@@ -7,6 +7,7 @@ import { Eye, EyeOff, Check, Circle, LoaderCircle } from 'lucide-react';
 import { signIn } from 'next-auth/react';
 import Logo from '@/components/ui/logo';
 import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler';
+import { PASSWORD_RULES } from '@/lib/password';
 
 const GoogleIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 48 48">
@@ -76,15 +77,6 @@ export function SocialLogin() {
     </>
   );
 }
-
-export const PASSWORD_RULES = [
-  { key: 'length',    label: 'At least 8 characters',                test: (p) => p.length >= 8 },
-  { key: 'uppercase', label: 'One uppercase letter (A-Z)',           test: (p) => /[A-Z]/.test(p) },
-  { key: 'lowercase', label: 'One lowercase letter (a-z)',           test: (p) => /[a-z]/.test(p) },
-  { key: 'number',    label: 'One number (0-9)',                     test: (p) => /[0-9]/.test(p) },
-  { key: 'special',   label: 'One special character (!@#$%^&*…)',    test: (p) => /[^A-Za-z0-9]/.test(p) },
-];
-
 
 export function PasswordField({ id = 'password', value, onChange, label = 'Password', login = false, checklist = false }) {
   const [visible, setVisible] = useState(false);
