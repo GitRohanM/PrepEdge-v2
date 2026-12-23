@@ -46,6 +46,27 @@ describe('jobs', () => {
     expect(screen.getByRole('button', { name: 'Your applications (1)' })).toBeVisible();
   });
 
+  test('a changed average is shown before anything is shared, and the note stays', async () => {
+    const changed = { success: false, code: 'SCORE_CHANGED', message: 'Your practice average is now 65%. Check the new number, then choose again.', mockScore: 65, scoredRounds: 4 };
+    serve((url, method) => url.pathname === '/api/jobs' ? page('jobs', [job]) : method === 'GET' ? { success: true, applications: [{ _id: 'a9', status: 'applied', mockScore: null, createdAt: new Date().toISOString(), job: { ...job, _id: 'j9', title: 'Tester' } }], mockScore: 90, scoredRounds: 3 } : changed);
+    render(<JobBoardPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply for Data analyst' }));
+    type(/Cover note/, 'Hello');
+    fireEvent.click(screen.getByRole('checkbox', { name: /practice average, 90%/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send application' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('now 65%');
+    expect(screen.getByRole('checkbox', { name: /practice average, 65%.*From 4 interviews/ })).not.toBeChecked();
+    expect(screen.getByLabelText(/Cover note/)).toHaveValue('Hello');
+    expect(sent('POST')).toEqual([{ jobId: 'j1', message: 'Hello', shareScore: true, shownScore: 90 }]);
+
+    changed.mockScore = 58;
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Your applications (1)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Share 65%' }));
+    expect(await screen.findByRole('button', { name: 'Share 58%' })).toBeVisible();
+    expect(sent('PUT')).toEqual([{ appId: 'a9', shareScore: true, shownScore: 65 }]);
+  });
+
   test('a removed job stays listed, and an old shared score can still be hidden', async () => {
     serve((url, method) => {
       if (url.pathname === '/api/jobs') return page('jobs', []);

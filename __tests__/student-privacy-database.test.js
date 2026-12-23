@@ -67,12 +67,12 @@ describe('deleting a job', () => {
   beforeEach(async () => {
     company = await person('orbit', { accountType: 'company' });
     job = await JobListing.create({ company: company._id, companyName: 'Orbit', title: 'Developer' });
-    await Session.create({ user: asha._id, status: 'completed', summary: { answeredQuestions: 3, avgScore: 80 } });
+    await Session.create({ user: asha._id, status: 'completed', summary: { answeredQuestions: 1, avgScore: 80 }, answers: [{ userAnswer: 'I added the missing index.', evaluation: { score: 80, modelUsed: 'groq/test' } }] });
   });
 
   test('erases what applicants sent, and leaves the student a line about it', async () => {
     const other = await JobListing.create({ company: company._id, companyName: 'Orbit', title: 'Designer' });
-    for (const jobId of [job.id, other.id]) await as(asha, apply, { jobId, message: 'Call me on 9000000001', shareScore: true });
+    for (const jobId of [job.id, other.id]) await as(asha, apply, { jobId, message: 'Call me on 9000000001', shareScore: true, shownScore: 80 });
     expect((await as(await person('rival', { accountType: 'company' }), deleteJob, { id: job.id })).status).toBe(404);
     expect((await as(company, deleteJob, { id: job.id })).status).toBe(200);
 
@@ -84,7 +84,7 @@ describe('deleting a job', () => {
 
     const mine = (await as(asha, applications)).applications.find(a => !a.job);
     expect(mine.removedJob.title).toBe('Developer');
-    expect((await as(asha, share, { appId: mine._id, shareScore: true })).status).toBe(404);
+    expect((await as(asha, share, { appId: mine._id, shareScore: true, shownScore: 80 })).status).toBe(404);
     expect((await as(asha, share, { appId: mine._id, shareScore: false })).status).toBe(200);
   });
 
