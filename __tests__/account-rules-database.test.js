@@ -64,7 +64,7 @@ describe('passwords', () => {
     const account = password => register(request('POST', { name: 'Ravi', email: 'ravi@example.com', password }));
     expect((await (await account(of(129))).json()).message).toBe('Password requirement not met: 8 to 128 characters');
     expect((await account(of(128))).status).toBe(201);
-  });
+  }, 30000); // scrambling a password is slow on purpose, and this does it many times
 
   test('a reset link works once, even when it is sent twice together', async () => {
     await person('asha');

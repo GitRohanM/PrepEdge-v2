@@ -1,18 +1,21 @@
 // The coach replies in Markdown. This covers what it uses and never inserts HTML.
 function inline(text) {
-  return text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/g).map((part, i) => {
+  return text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^\s*](?:[^*\n]*[^\s*])?\*)/g).map((part, i) => {
     if (part.length > 2 && part.startsWith('`') && part.endsWith('`')) return <code key={i}>{part.slice(1, -1)}</code>;
     if (part.length > 4 && part.startsWith('**') && part.endsWith('**')) return <strong key={i}>{part.slice(2, -2)}</strong>;
+    if (part.length > 2 && part.startsWith('*') && part.endsWith('*')) return <em key={i}>{part.slice(1, -1)}</em>;
     return part;
   });
 }
 
 const BULLET = /^\s*[-*•]\s+/;
 const NUMBER = /^\s*\d+[.)]\s+/;
+const DIVIDER = /^\s*([-*_])\1{2,}\s*$/;
 
 function blocks(text) {
   const result = [];
-  for (const line of text.split('\n')) {
+  for (const raw of text.split('\n')) {
+    const line = DIVIDER.test(raw) ? '' : raw.replace(/^\s*>\s?/, '');
     const type = BULLET.test(line) ? 'ul' : NUMBER.test(line) ? 'ol' : /^#{1,6}\s/.test(line) ? 'heading' : line.trim() ? 'p' : null;
     const last = result.at(-1);
     if (type === null) result.push({ type });
