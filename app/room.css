@@ -13,10 +13,9 @@
 .room-theme .wrap { width: min(1360px, 100% - 80px); }
 .home-block { padding-block: clamp(60px, 7vw, 104px); }
 .room-theme .kicker { font-size: 16px; font-weight: 600; letter-spacing: 0; text-transform: none; }
-.room-theme .wordmark img { display: none; }
 
 /* Navigation */
-.room-theme .site-header { background: var(--room); border: 0; color: #fff; --ink: #fff; --grape: #fff; --rule: #3a62b8; --lavender: #ffffff26; --focus-color: var(--voice); }
+.room-theme .site-header { background: var(--room); border: 0; color: #fff; --ink: #fff; --grape: #fff; --rule: #3a62b8; --lavender: #ffffff26; --focus-color: var(--voice); --mark-edge: 2px; }
 .room-theme .site-header .main-nav { width: auto; margin-inline: 40px; }
 .room-theme .site-header .ink-button { background: #fff; color: var(--night-ink); }
 .room-theme .site-header .ink-button:not(:disabled):hover { background: #dfe9ff; }
@@ -92,7 +91,7 @@
 
 /* Page not found */
 .empty-room { isolation: isolate; overflow: hidden; min-height: 100dvh; display: flex; flex-direction: column; padding: 28px 40px 40px; }
-.room-theme.empty-room { background: var(--room); color: #fff; --ink: #fff; --focus-color: var(--voice); }
+.room-theme.empty-room { background: var(--room); color: #fff; --ink: #fff; --focus-color: var(--voice); --mark-edge: 2px; }
 .empty-room > img { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; }
 .empty-room h1 { max-width: 10ch; margin-top: 72px; font-size: clamp(40px, 5.4vw, 84px); line-height: 1; }
 .empty-room p { max-width: 30ch; margin: 20px 0 28px; font-size: 19px; line-height: 1.45; }
@@ -110,7 +109,7 @@
   .empty-room > img { object-position: 47% 50%; }
   /* The picture is hidden here, so the top bar carries the blue. */
   .room-theme .account-main { padding-top: 0; }
-  .room-theme .account-main > header { margin-inline: -24px; padding: 14px 24px; background: var(--room); --ink: #fff; --lavender: #ffffff26; --focus-color: var(--voice); }
+  .room-theme .account-main > header { margin-inline: -24px; padding: 14px 24px; background: var(--room); --ink: #fff; --lavender: #ffffff26; --focus-color: var(--voice); --mark-edge: 2px; }
 }
 @media (max-width: 700px) {
   .room-theme .wrap { width: calc(100% - 40px); }

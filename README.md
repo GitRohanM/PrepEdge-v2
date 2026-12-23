@@ -1,4 +1,4 @@
-# PrepEdge
+# <img src="public/mark.svg" width="40" align="top" alt=""> PrepEdge
 
 **Practice an interview out loud, see what was weak, answer again and watch your score change.**
 
