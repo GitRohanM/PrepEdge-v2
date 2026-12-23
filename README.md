@@ -34,7 +34,7 @@ There is also a resume review, an AI coach, study plans, a community, paid exper
 | What changed | Before | After |
 | --- | --- | --- |
 | **Round trip to the database on the live site,** after moving the code next to the database | 213 ms | about 2 ms |
-| **Data read for a student with 500 interviews,** after leaving long texts out of the query | 4.3 MB | 0.6 MB |
+| **Data loaded for a student with 500 interviews,** after letting the database add up the numbers | 4.3 MB | 10 KB |
 | **First words from the AI coach,** after showing the reply while it is written | about 2 s | 0.3 to 0.8 s |
 | **First live words while a student speaks,** after connecting early and through a nearer address | about 2.7 s | about 1 s |
 | **AI requests for a study plan,** after joining two steps into one | 2 | 1 |
