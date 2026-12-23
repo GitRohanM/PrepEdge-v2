@@ -129,7 +129,7 @@ Booking dates and times are stored as IST strings (`YYYY-MM-DD`, `HH:MM`). Use `
 
 ### Frontend
 
-Nearly every page is a client component that fetches its own data. All workspace layouts wrap `components/layout/DashboardShell.js`, which loads `/api/users/me` and provides `useWorkspaceUser()`. After changing the profile or plan, dispatch a `prepedge:user-updated` window event with the new user in `detail`. `useWorkspaceList` in `components/ui/use-workspace-list.js` handles list loading, failure and retry.
+Nearly every page is a client component that fetches its own data. All workspace layouts wrap `components/layout/DashboardShell.js`, which loads `/api/users/me` and provides `useWorkspaceUser()`. There is no NextAuth `SessionProvider`: it asked for a session that nothing used, twice on every page. After changing the profile or plan, dispatch a `prepedge:user-updated` window event with the new user in `detail`. `useWorkspaceList` in `components/ui/use-workspace-list.js` handles list loading, failure and retry.
 
 "Practice again" links use `usePracticeRound` (`components/student/interview-request.js`), which passes settings in memory instead of the URL so that a refresh or shared link cannot spend an interview credit.
 
