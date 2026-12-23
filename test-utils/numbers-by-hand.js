@@ -1,5 +1,5 @@
 import { Session } from '@/lib/models';
-import { hasEstimate, scoredByAI, wasAnswered } from '@/lib/practice-answers';
+import { hasEstimate, hasUnscored, scoredByAI, wasAnswered } from '@/lib/practice-answers';
 import { retakeType, sessionScore, skills } from '@/lib/student-progress';
 
 /*
@@ -53,7 +53,7 @@ export async function numbersByHand(userId, now = new Date()) {
       return { role, attempts: own.length, avgScore: mean(own), bestScore: best(own) };
     }).sort((a, b) => b.avgScore - a.avgScore),
     recentSessions: rounds.slice(0, 5).map(round => ({
-      _id: round._id, role: round.role, difficulty: round.difficulty, avgScore: sessionScore(round), estimated: hasEstimate(round),
+      _id: round._id, role: round.role, difficulty: round.difficulty, avgScore: sessionScore(round), estimated: hasEstimate(round), unscored: hasUnscored(round),
       questionType: retakeType(round), grade: round.summary?.grade, totalQuestions: round.summary?.totalQuestions || round.answers?.length || 0, completedAt: round.completedAt,
     })),
     forCompanies: (scores => ({ score: mean(scores), rounds: scores.length }))(rounds.filter(scoredByAI).map(sessionScore).filter(score => score !== null)),

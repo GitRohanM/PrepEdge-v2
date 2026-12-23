@@ -4,13 +4,14 @@ import { generateStudyPlan } from '@/services/langchain';
 import { connectDB } from '@/lib/db';
 import { Session, User } from '@/lib/models';
 import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
+import { takeAIRequest } from '@/lib/ai-allowance';
 import { logError } from '@/lib/logger';
 import { planAllows, getEffectivePlan } from '@/lib/plans';
 import { upgradeRequired } from '@/lib/upgrade-required';
 
 const DEFAULT_ROLE = 'Software Developer';
-// A round finished without answers says nothing about what to study.
-const scoredRounds = userId => ({ user: userId, status: 'completed', 'summary.answeredQuestions': { $gt: 0 } });
+// A round without answers, or whose answers have no score yet, says nothing about what to study.
+const scoredRounds = userId => ({ user: userId, status: 'completed', 'summary.answeredQuestions': { $gt: 0 }, 'summary.avgScore': { $ne: null } });
 
 // Study plans are a Pro+ feature.
 async function studentWithPlan(userId) {
@@ -56,6 +57,9 @@ export async function POST(request) {
     message: 'Study plan generation limit reached for this hour.',
   });
   if (limited) return limited;
+
+  const allowance = await takeAIRequest(request, auth.userId);
+  if (!allowance.ok) return jsonError(allowance.message + ' Your plan and role haven’t changed.', 429);
 
   let plan;
   try {

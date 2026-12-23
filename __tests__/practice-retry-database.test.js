@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { POST as answer } from '@/app/api/interviews/answer/route';
 import { POST as complete } from '@/app/api/interviews/complete/route';
 import { GET as sessions } from '@/app/api/interviews/sessions/route';
+import { applicationScore } from '@/lib/application-score';
 import { Session, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { evaluateAnswer } from '@/services/langchain';
@@ -116,5 +117,82 @@ describe('the first answer', () => {
       { questionText: 'Two', userAnswer: 'Yes', evaluation: { score: 0, communicationClarity: 0, modelUsed: 'skipped' } },
     ] } });
     expect((await (await post(complete, { sessionId: session._id })).json()).summary).toMatchObject({ answeredQuestions: 1, avgScore: 30, avgCommunicationClarity: 35 });
+  });
+});
+
+describe('while the AI is unavailable', () => {
+  const isDown = () => evaluateAnswer.mockRejectedValueOnce(new Error('Rate limit reached'));
+  const read = async response => ({ status: response.status, ...await response.json() });
+  const scoreSaved = async (questionIndex = 0, more) => read(await post(answer, { sessionId: session._id, questionIndex, scoreSaved: true, ...more }));
+  const finish = async () => (await read(await post(complete, { sessionId: session._id }))).summary;
+
+  test('an answer is kept without a number, and the round has no score instead of a zero', async () => {
+    isDown();
+    const reply = await read(await send(first));
+    expect(reply).toMatchObject({ status: 200, evaluation: { modelUsed: 'unscored' }, problem: expect.stringContaining('couldn’t score') });
+    expect(reply.evaluation).not.toHaveProperty('score');
+    expect(await finish()).toMatchObject({ answeredQuestions: 1, avgScore: null, passed: false, scored: false, scoredByAI: false });
+    expect(await applicationScore(user._id)).toEqual({ score: null, rounds: 0 });
+  });
+
+  test('a round is averaged over the scored answers only, and is not shared until all have a score', async () => {
+    scored(80); await send(first);
+    isDown(); await send(second, { questionIndex: 1 });
+    expect(await finish()).toMatchObject({ answeredQuestions: 2, avgScore: 80, scored: true, scoredByAI: false });
+    expect((await applicationScore(user._id)).rounds).toBe(0);
+
+    scored(40);
+    expect(await scoreSaved(1)).toMatchObject({ status: 200, evaluation: { score: 40 }, summary: { avgScore: 60, grade: 'C', passed: true, scoredByAI: true } });
+    expect((await stored()).summary).toMatchObject({ avgScore: 60, skills: { conceptUnderstanding: { sum: 120, count: 2 } } });
+    expect(await applicationScore(user._id)).toEqual({ score: 60, rounds: 1 });
+  });
+
+  test('only the saved words are scored later, and only once', async () => {
+    isDown(); await send(first);
+    scored(30);
+    expect(await scoreSaved(0, { answer: second })).toMatchObject({ evaluation: { score: 30 } });
+    expect(evaluateAnswer.mock.calls.at(-1)[1]).toBe(first);
+    expect(await scoreSaved(0)).toMatchObject({ evaluation: { score: 30 } });
+    expect(evaluateAnswer).toHaveBeenCalledTimes(2);
+    expect((await stored()).answers[0]).toMatchObject({ userAnswer: first, evaluation: { score: 30 } });
+  });
+
+  test('two tabs that ask together get the same score, and finishing at that moment keeps it', async () => {
+    isDown(); await send(first);
+    let release;
+    const both = new Promise(resolve => { release = resolve; });
+    let waiting = 0;
+    evaluateAnswer.mockImplementation(async () => {
+      const score = ++waiting * 30;
+      if (waiting === 2) release();
+      await both;
+      return { score, modelUsed: 'groq/test' };
+    });
+    const [one, two] = await Promise.all([scoreSaved(), scoreSaved(), finish()]);
+    const { summary, answers } = await stored();
+    expect(one.evaluation.score).toBe(two.evaluation.score);
+    expect(answers[0].evaluation.score).toBe(one.evaluation.score);
+    expect(summary.avgScore).toBe(one.evaluation.score);
+  });
+
+  test('a failed try changes nothing', async () => {
+    isDown(); await send(first);
+    expect((await send(second, { retry: true })).status).toBe(409); // there is no first score to compare with
+    isDown();
+    expect((await scoreSaved()).status).toBe(503);
+    expect((await stored()).answers[0].evaluation.modelUsed).toBe('unscored');
+
+    scored(30); await scoreSaved();
+    scored(70); await send(second, { retry: true });
+    isDown();
+    expect((await send('A third and longer answer.', { retry: true })).status).toBe(503);
+    expect((await stored()).answers[0].retry).toMatchObject({ userAnswer: second, evaluation: { score: 70 } });
+  });
+
+  test('nobody else can have it scored, and an unanswered question has nothing to score', async () => {
+    isDown(); await send(first);
+    expect((await scoreSaved(1)).status).toBe(409);
+    requireAuth.mockResolvedValue({ userId: new mongoose.Types.ObjectId().toString() });
+    expect((await scoreSaved()).status).toBe(404);
   });
 });

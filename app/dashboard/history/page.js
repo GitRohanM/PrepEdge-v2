@@ -21,7 +21,7 @@ const skills = [
 ];
 const dateLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: PRACTICE_ZONE });
 
-function Session({ session, open, onToggle }) {
+function Session({ session, open, onToggle, onScored }) {
   const start = usePracticeRound();
   const { role, difficulty, summary = {}, completedAt, createdAt } = session;
   const score = sessionScore(session);
@@ -29,7 +29,7 @@ function Session({ session, open, onToggle }) {
   const answered = summary.answeredQuestions ?? session.answeredCount;
   const date = new Date(completedAt || createdAt);
   const bars = score === null ? [] : skills.filter(([, key]) => Number.isFinite(summary[key])).map(([name, key]) => ({ name, score: summary[key] }));
-  const facts = [Number.isFinite(date.getTime()) && dateLabel.format(date), difficulty, total > 0 && `${answered ?? 0} of ${total} answered`, session.estimated && 'includes basic estimates'].filter(Boolean).join(', ');
+  const facts = [Number.isFinite(date.getTime()) && dateLabel.format(date), difficulty, total > 0 && `${answered ?? 0} of ${total} answered`, session.estimated && 'includes basic estimates', session.unscored && 'includes answers without a score'].filter(Boolean).join(', ');
   return (
     <li>
       <button type="button" className="history-row" aria-expanded={open} onClick={onToggle}>
@@ -41,7 +41,7 @@ function Session({ session, open, onToggle }) {
         <div className="history-detail">
           {bars.length > 0 && <div className="history-scores"><ScoreBars scores={bars} label="Average score for each skill" /></div>}
           <button type="button" className="retake" onClick={() => start({ ...session, totalQuestions: total })}><RotateCcw size={16} aria-hidden="true" /> Practice this again</button>
-          <AnswerFeedback id={session._id} />
+          <AnswerFeedback id={session._id} onScored={onScored} />
         </div>
       )}
     </li>
@@ -103,7 +103,8 @@ export default function HistoryPage() {
           : <EmptyState icon={History} title="No interviews yet" description="Your finished interviews will appear here."><Link href="/dashboard/interview" className="ink-button small">Take a seat</Link></EmptyState>)
         : <>
           <ul className="history-list">
-            {result.sessions.map(session => <Session key={session._id} session={session} open={open === session._id} onToggle={() => setOpen(open === session._id ? null : session._id)} />)}
+            {result.sessions.map(session => <Session key={session._id} session={session} open={open === session._id} onToggle={() => setOpen(open === session._id ? null : session._id)}
+              onScored={change => setResult(now => ({ ...now, sessions: now.sessions.map(item => item._id === session._id ? { ...item, ...change } : item) }))} />)}
           </ul>
           {pages > 1 && (
             <nav className="history-pages" aria-label="History pages">

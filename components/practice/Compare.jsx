@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { AILeft } from './Question';
 import { compareAttempts, isEstimate } from './round';
 
 const signed = change => change > 0 ? '+' + change : change < 0 ? '−' + -change : 'Same';
@@ -22,7 +23,7 @@ function Attempt({ title, answer, evaluation }) {
 
 /** Two answers to the same question. The first one always stays, and it is the one that counts. */
 export function Compare({ round, onRetry, onNext, onFinish, onBack }) {
-  const { questions, index, config, summary, phase, error } = round;
+  const { questions, index, config, summary, phase, error, aiLeft } = round;
   const question = questions[index];
   const { retry } = question;
   const { fair, change, skills, added } = compareAttempts(question);
@@ -44,6 +45,7 @@ export function Compare({ round, onRetry, onNext, onFinish, onBack }) {
             <p className="practice-estimate">{fair
               ? 'Your first answer still counts for this round. This try is for practice.'
               : 'AI scoring was unavailable for at least one answer, so these scores can’t be compared fairly. Press Try again to send your answer for scoring once more.'}</p>
+            <AILeft left={aiLeft} />
             <div>
               <button type="button" className="ink-button light-button" disabled={finishing} onClick={onward}>{finishing ? 'Preparing your results…' : label} <ArrowRight size={18} aria-hidden="true" /></button>
               <button type="button" className="ink-button practice-plain" disabled={finishing} onClick={onRetry}>Try again</button>

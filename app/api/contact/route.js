@@ -37,7 +37,7 @@ export async function POST(request) {
     }
 
     logInfo('contact.submitted', { ...getRequestMeta(request), email, type });
-    return NextResponse.json({ success: true, message: 'Message sent! We will get back to you within 24 hours.' });
+    return NextResponse.json({ success: true, message: 'Message sent. Thank you for writing.' });
   } catch (err) {
     logError('contact.error', { ...getRequestMeta(request), message: err.message });
     return NextResponse.json({ success: false, message: 'Something went wrong. Please try again.' }, { status: 500 });

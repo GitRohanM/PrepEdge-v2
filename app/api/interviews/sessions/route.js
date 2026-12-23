@@ -4,7 +4,7 @@ import { Session } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { searchFilter } from '@/lib/admin/server';
 import { logError } from '@/lib/logger';
-import { hasEstimate, wasAnswered } from '@/lib/practice-answers';
+import { hasEstimate, hasUnscored, wasAnswered } from '@/lib/practice-answers';
 import { retakeType } from '@/lib/student-progress';
 
 // GET — fetch a user's in-progress OR recent completed sessions
@@ -50,6 +50,7 @@ export async function GET(request) {
       status:        s.status,
       summary:       s.summary,
       estimated:     hasEstimate(s),
+      unscored:      hasUnscored(s),
       createdAt:     s.createdAt,
       completedAt:   s.completedAt,
       totalQuestions: s.answers?.length || 0,

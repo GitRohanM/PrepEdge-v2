@@ -74,7 +74,8 @@ describe('when the AI is down', () => {
 
     const [word] = questions[0].keyConcepts;
     const { evaluation } = await post(answer, { sessionId, questionIndex: 0, answer: `First I would look at the ${word}, because it matters most here.` });
-    expect(evaluation).toMatchObject({ modelUsed: 'rule-based-fallback', keywordsMatched: expect.arrayContaining([word]) });
+    expect(evaluation).toMatchObject({ modelUsed: 'unscored', modelAnswerHint: expect.stringContaining(word) });
+    expect(evaluation).not.toHaveProperty('score');
   });
 
   test.each([

@@ -1,7 +1,7 @@
-import { SKIPPED, isEstimate } from '@/lib/practice-answers';
+import { SKIPPED, isEstimate, isUnscored } from '@/lib/practice-answers';
 import { skills } from '@/lib/student-progress';
 
-export { isEstimate };
+export { isEstimate, isUnscored };
 
 export const MAX_ANSWER = 5000; // The answer route cuts anything longer.
 export const SUGGESTED_SECONDS = 120;
@@ -18,6 +18,8 @@ export const initialRound = {
   index: 0,
   skill: null,
   summary: null,
+  scoring: null, // the saved answer that is being sent to the AI again
+  aiLeft: null, // AI requests left for today, once the server has said so
   error: '',
 };
 
@@ -57,13 +59,22 @@ export function roundReducer(state, action) {
     case 'submitting':
       return state.phase === 'question' ? { ...state, phase: 'submitting', error: '' } : state;
     case 'evaluated': {
-      const { answer, evaluation, notice = '' } = action;
+      const { answer, evaluation, aiLeft = null, notice = '' } = action;
       return {
-        ...state, phase: state.retrying ? 'compare' : 'feedback', retrying: false, error: notice,
+        ...state, aiLeft, phase: state.retrying ? 'compare' : 'feedback', retrying: false, error: notice,
         questions: state.questions.map((question, i) => i !== action.index ? question
           : state.retrying ? { ...question, retry: { answer, evaluation } } : { ...question, answer, evaluation }),
       };
     }
+    case 'scoring':
+      return { ...state, scoring: action.index, error: '' };
+    case 'scored':
+      return {
+        ...state, scoring: null, aiLeft: action.aiLeft ?? null, summary: state.summary && (action.summary || state.summary),
+        questions: state.questions.map((question, i) => i === action.index ? { ...question, evaluation: action.evaluation } : question),
+      };
+    case 'scoring-failed':
+      return { ...state, scoring: null, error: action.error };
     case 'retry':
       return { ...state, phase: 'question', index: action.index ?? state.index, retrying: true, error: '' };
     case 'compare':
@@ -91,9 +102,11 @@ export function roundReducer(state, action) {
 
 export const wasSkipped = question => question.answer === SKIPPED || question.evaluation?.modelUsed === 'skipped';
 
-/** Average of each skill over the questions that were really answered. */
+const hasScore = question => Boolean(question.evaluation) && !wasSkipped(question) && !isUnscored(question.evaluation);
+
+/** Average of each skill over the answers that have a score. */
 export function skillAverages(questions) {
-  const answered = questions.filter(question => question.evaluation && !wasSkipped(question));
+  const answered = questions.filter(hasScore);
   if (!answered.length) return [];
   return skills.map(({ key, name }) => ({
     key, name, score: Math.round(answered.reduce((sum, { evaluation }) => sum + (evaluation[key] || 0), 0) / answered.length),
@@ -149,13 +162,14 @@ export function downloadReport({ questions, summary, config }) {
     'PREPEDGE INTERVIEW REPORT',
     `Role: ${config.role}`,
     `Date: ${new Date().toLocaleDateString('en-IN')}`,
-    `Score: ${summary.avgScore}/100${summary.grade ? `, grade ${summary.grade}` : ''}`,
+    summary.avgScore === null ? 'Score: not scored yet' : `Score: ${summary.avgScore}/100${summary.grade ? `, grade ${summary.grade}` : ''}`,
     `Answered: ${summary.answeredQuestions} of ${questions.length}`,
   ];
   questions.forEach((question, i) => {
     const { evaluation } = question;
     lines.push('', `${i + 1}. ${question.text}`);
     if (!evaluation || wasSkipped(question)) return lines.push('Not answered');
+    if (isUnscored(evaluation)) return lines.push(`Your answer: ${question.answer}`, 'Not scored yet, because the AI was unavailable');
     lines.push(`Your answer: ${question.answer}`, `Score: ${evaluation.score}/100${isEstimate(evaluation) ? ' (basic estimate, AI was unavailable)' : ''}`, `Feedback: ${evaluation.feedback || ''}`);
     if (evaluation.strengths?.length) lines.push(`What worked: ${evaluation.strengths.join('; ')}`);
     if (evaluation.improvements?.length) lines.push(`Try next: ${evaluation.improvements.join('; ')}`);

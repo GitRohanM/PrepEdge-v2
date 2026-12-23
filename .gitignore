@@ -20,6 +20,9 @@ build/
 # Local security report containing sensitive findings
 /TECHNICAL_AUDIT.md
 
+# Own notes that are not meant for readers of the repository
+/private/
+
 # Debug logs
 npm-debug.log*
 yarn-debug.log*
