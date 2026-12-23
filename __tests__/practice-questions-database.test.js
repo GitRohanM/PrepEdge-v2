@@ -1,9 +1,11 @@
 /** @jest-environment node */
 // Runs the real LangChain and Groq client against a temporary database; only the network is replaced.
 import { POST as answer } from '@/app/api/interviews/answer/route';
+import { GET as rounds } from '@/app/api/interviews/sessions/route';
 import { POST as start } from '@/app/api/interviews/start/route';
 import { Question, Session, User } from '@/lib/models';
 import { currentUsagePeriod } from '@/lib/plans';
+import { SKIPPED } from '@/lib/practice-answers';
 import { PRACTICE_ROLES } from '@/lib/practice-roles';
 import { generateQuestions } from '@/services/langchain';
 import { withTemporaryDatabase } from '../test-utils/database';
@@ -96,11 +98,52 @@ test('the AI is asked for the role and level, and extra questions are dropped', 
   expect((await Session.findOne().lean()).answers[0].keyConcepts).toEqual(['join']);
 });
 
-test('too few from the AI are replaced by built-in ones for the same role', async () => {
+test('too few from the AI are filled up with built-in ones for the same role', async () => {
   writes(written(2));
   const { questions } = await begin();
   isDown();
-  expect(questions.map(question => question.text).sort()).toEqual(await texts('Data Scientist', 'Medium'));
+  const builtIn = await texts('Data Scientist', 'Medium');
+  expect(questions.map(question => question.isAIGenerated)).toEqual([true, true, false]);
+  expect(builtIn).toContain(questions[2].text);
+});
+
+test('a Hard round never takes copies or an easier question from the AI', async () => {
+  const easy = { ...written(1)[0], difficulty: 'Easy' };
+  writes([easy, easy, { ...easy, text: '  written QUESTION 0 ' }]);
+  const { status, questions } = await begin({ difficulty: 'Hard' });
+  isDown();
+  expect(status).toBe(200);
+  expect(questions.map(question => question.text).sort()).toEqual(await texts('Data Scientist', 'Hard'));
+
+  // Other capitals or punctuation don't make it a new question, and one from the bank is never repeated.
+  const [hard, other] = written(2).map(question => ({ ...question, difficulty: 'Hard' }));
+  writes([hard, { ...hard, text: 'Written, question 0' }, other]);
+  const round = await generateQuestions('Data Scientist', 'Hard', 3, ['WRITTEN question 1?'], 'Technical');
+  expect(round.filter(question => question.isAIGenerated).map(question => question.text)).toEqual(['Written question 0?']);
+  expect(new Set(round.map(question => question.text)).size).toBe(3);
+});
+
+test('when nothing the AI sent fits and too few are built in, the interview is given back', async () => {
+  writes(written(5));
+  expect(await begin({ difficulty: 'Hard', count: 5 })).toMatchObject({ status: 503, message: expect.stringMatching(/Only 3 questions/) });
+  expect(await used()).toBe(1);
+  expect(await Session.countDocuments()).toBe(0);
+});
+
+test('a technical round leaves out behavioural questions, and a behavioural one is labelled as such', async () => {
+  const [first, ...rest] = written(3);
+  writes([{ ...first, category: 'Behavioral' }, ...rest]);
+  expect((await generateQuestions('Data Scientist', 'Medium', 3, [], 'Technical')).filter(question => question.isAIGenerated)).toHaveLength(2);
+  writes(written(3).map(question => ({ ...question, category: 'STAR' })));
+  expect((await generateQuestions('Data Scientist', 'Medium', 3, [], 'Behavioural')).map(question => question.category)).toEqual(['Behavioural', 'Behavioural', 'Behavioural']);
+});
+
+test('a skipped question is not counted as answered when the round is opened again', async () => {
+  const { sessionId } = await begin();
+  await post(answer, { sessionId, questionIndex: 0, answer: SKIPPED });
+  const { sessions: [open] } = await (await rounds(new Request('https://example.invalid/api?status=in_progress'))).json();
+  expect(open).toMatchObject({ answeredCount: 0, totalQuestions: 3 });
+  expect(open.questions[0].evaluation.modelUsed).toBe('skipped'); // so the round goes on with the next question
 });
 
 test('the question bank is used under either name for a job, and only fills up what is missing', async () => {

@@ -4,7 +4,7 @@ import { Session } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { searchFilter } from '@/lib/admin/server';
 import { logError } from '@/lib/logger';
-import { hasEstimate } from '@/lib/practice-answers';
+import { hasEstimate, wasAnswered } from '@/lib/practice-answers';
 import { retakeType } from '@/lib/student-progress';
 
 // GET — fetch a user's in-progress OR recent completed sessions
@@ -53,7 +53,7 @@ export async function GET(request) {
       createdAt:     s.createdAt,
       completedAt:   s.completedAt,
       totalQuestions: s.answers?.length || 0,
-      answeredCount:  s.answers?.filter(a => a.userAnswer && a.userAnswer !== '').length || 0,
+      answeredCount:  s.answers?.filter(wasAnswered).length || 0,
       // Only return question texts for in-progress sessions (so user can resume)
       questions: s.status === 'in_progress'
         ? s.answers?.map((a, i) => ({
@@ -61,7 +61,6 @@ export async function GET(request) {
             questionText: a.questionText,
             category:     a.category,
             difficulty:   a.difficulty,
-            answered:     Boolean(a.userAnswer && a.userAnswer !== ''),
             // Lets a resumed round show earlier answers beside the right question
             ...(a.userAnswer && { answer: a.userAnswer, evaluation: a.evaluation }),
             ...(a.retry && { retry: { answer: a.retry.userAnswer, evaluation: a.retry.evaluation } }),
