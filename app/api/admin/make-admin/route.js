@@ -2,12 +2,13 @@ import { NextResponse } from 'next/server';
 import { recordChange } from '@/lib/admin/server';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
-import { applyRouteRateLimit, normalizeEmail } from '@/lib/api';
+import { applyRouteRateLimit, jsonError, normalizeEmail, safeJson } from '@/lib/api';
+import { logError } from '@/lib/logger';
 import { makeAdminSchema, parseWithSchema } from '@/lib/validation';
 
 // POST /api/admin/make-admin
 // Body: { email, secret }
-// Use this once to make your first admin account
+// Only for the first admin. Once an active admin exists, access is given in the admin panel.
 export async function POST(request) {
   try {
     const rateLimitResponse = await applyRouteRateLimit(request, 'admin:make-admin', {
@@ -17,7 +18,7 @@ export async function POST(request) {
     });
     if (rateLimitResponse) return rateLimitResponse;
 
-    const body = await request.json();
+    const body = await safeJson(request) || {};
     const parsed = parseWithSchema(makeAdminSchema, body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -41,19 +42,20 @@ export async function POST(request) {
     }
 
     await connectDB();
-    const user = await User.findOneAndUpdate(
-      { email: normalizeEmail(email) },
-      { isAdmin: true },
-      { new: false }
-    );
-
-    if (!user) {
-      return NextResponse.json({ success: false, message: 'User not found. Register first, then call this endpoint.' }, { status: 404 });
+    if (await User.exists({ isAdmin: true, isActive: true })) {
+      return jsonError('This site already has an admin. Ask them to give you access in the admin panel.', 409);
     }
+    const user = await User.findOneAndUpdate(
+      { email: normalizeEmail(email), isVerified: true, isActive: true },
+      { isAdmin: true },
+      { returnDocument: 'after' }
+    );
+    if (!user) return jsonError('No verified, active account uses this email. Register and verify it first.', 404);
 
-    const history = user.isAdmin ? {} : await recordChange({ user: { name: 'Admin setup' } }, 'users', 'Granted admin access', user._id, user.name);
+    const history = await recordChange({ user: { name: 'Admin setup' } }, 'users', 'Granted admin access', user._id, user.name);
     return NextResponse.json({ success: true, ...history, message: `✅ ${user.name} (${user.email}) is now an admin. Log in normally to access /admin` });
   } catch (err) {
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    logError('admin.setup_failed', { message: err.message });
+    return jsonError('Admin setup failed. Please try again.', 500);
   }
 }

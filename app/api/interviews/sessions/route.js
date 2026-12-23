@@ -9,7 +9,7 @@ import { retakeType } from '@/lib/student-progress';
 
 // GET — fetch a user's in-progress OR recent completed sessions
 export async function GET(request) {
-  const auth = await requireAuth(request);
+  const auth = await requireAuth(request, { accountType: 'student' });
   if (auth.error) return auth.error;
 
   try {
@@ -78,7 +78,7 @@ export async function GET(request) {
 
 // DELETE — remove/discard a session
 export async function DELETE(request) {
-  const auth = await requireAuth(request);
+  const auth = await requireAuth(request, { accountType: 'student' });
   if (auth.error) return auth.error;
 
   try {

@@ -64,7 +64,7 @@ function calibrateResumeScores(analysis) {
 }
 
 export async function POST(request) {
-  const auth = await requireAuth(request, { requireActive: true, requireVerified: true });
+  const auth = await requireAuth(request, { accountType: 'student', requireVerified: true });
   if (auth.error) return auth.error;
   const rateLimitResponse = await applyRouteRateLimit(request, 'resume:analyze', {
     subject: auth.userId,

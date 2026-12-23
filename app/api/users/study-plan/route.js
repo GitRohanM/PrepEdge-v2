@@ -8,7 +8,7 @@ import { planAllows, getEffectivePlan } from '@/lib/plans';
 import { upgradeRequired } from '@/lib/upgrade-required';
 
 export async function GET(request) {
-  const auth = await requireAuth(request, { requireActive: true, requireVerified: true });
+  const auth = await requireAuth(request, { accountType: 'student', requireVerified: true });
   if (auth.error) return auth.error;
   const rateLimitResponse = await applyRouteRateLimit(request, 'ai:study-plan', {
     subject: auth.userId,

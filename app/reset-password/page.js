@@ -4,7 +4,8 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { AuthLayout, PasswordField, PASSWORD_RULES } from '@/components/layout/AuthLayout';
+import { AuthLayout, PasswordField } from '@/components/layout/AuthLayout';
+import { passwordProblem } from '@/lib/password';
 
 function ResetForm() {
   const router = useRouter();
@@ -17,8 +18,8 @@ function ResetForm() {
 
   const submit = async (e) => {
     e.preventDefault();
-    const failed = PASSWORD_RULES.filter(rule => !rule.test(form.password));
-    if (failed.length) return setError(failed[0].label);
+    const problem = passwordProblem(form.password);
+    if (problem) return setError(problem);
     if (form.password !== form.confirm) return setError('Passwords do not match');
     setLoad(true); setError('');
     try {

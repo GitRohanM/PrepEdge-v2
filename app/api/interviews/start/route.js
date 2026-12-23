@@ -11,7 +11,7 @@ import { upgradeRequired } from '@/lib/upgrade-required';
 import { logError } from '@/lib/logger';
 
 export async function POST(request) {
-  const auth = await requireAuth(request, { requireActive: true, requireVerified: true });
+  const auth = await requireAuth(request, { accountType: 'student', requireVerified: true });
   if (auth.error) return auth.error;
   const rateLimitResponse = await applyRouteRateLimit(request, 'interviews:start', {
     subject: auth.userId,

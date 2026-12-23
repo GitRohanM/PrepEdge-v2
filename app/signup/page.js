@@ -4,7 +4,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowRight, ArrowLeft, MailCheck } from 'lucide-react';
-import { AuthLayout, SocialLogin, PasswordField, PASSWORD_RULES, ResendEmail } from '@/components/layout/AuthLayout';
+import { AuthLayout, SocialLogin, PasswordField, ResendEmail } from '@/components/layout/AuthLayout';
+import { passwordProblem } from '@/lib/password';
 
 const ROLES = [
   'Frontend Developer',
@@ -43,8 +44,8 @@ export default function SignupPage() {
     setError('');
     if (!form.name.trim()) return setError('Full name is required.');
     if (!form.email.trim()) return setError('Email address is required.');
-    const failedRule = PASSWORD_RULES.find(r => !r.test(form.password));
-    if (failedRule) return setError(`Password requirement not met: ${failedRule.label}`);
+    const problem = passwordProblem(form.password);
+    if (problem) return setError(problem);
     if (form.accountType === 'company' && !form.companyName.trim()) return setError('Company name is required.');
     setLoading(true);
     try {

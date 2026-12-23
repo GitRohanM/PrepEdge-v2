@@ -194,13 +194,13 @@ Get all users (Admin only).
 - `accountType`: Filter by account type
 
 ### POST /api/admin/make-admin
-Grant admin privileges to a user (Admin only).
+Make the first admin. Refused once the site has an active admin.
 
 **Request Body:**
 ```json
 {
-  "userId": "...",
-  "isAdmin": true
+  "email": "...",
+  "secret": "the ADMIN_SECRET value"
 }
 ```
 
