@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { startLiveWords } from './live-words';
+import { prepareLiveWords, startLiveWords } from './live-words';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 
 const MAX_SECONDS = 300;
@@ -12,9 +12,10 @@ const FORMATS = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
  * Records one spoken answer and turns it into text.
  * status: idle → asking → recording → transcribing → idle
  * `words` is a rough live preview, when `live` is on. The transcript replaces it.
- * `wordsProblem` explains why there are none.
+ * `wordsProblem` explains why there are none. While `soon` is on, the student may speak at any
+ * moment, so live words are made ready for them.
  */
-export function useRecorder({ onText, live = false }) {
+export function useRecorder({ onText, live = false, soon = false }) {
   const [status, setStatus] = useState('idle');
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState('');
@@ -22,6 +23,7 @@ export function useRecorder({ onText, live = false }) {
   const [words, setWords] = useState('');
   const [wordsProblem, setWordsProblem] = useState('');
   const active = useRef(null); // { stream, recorder, context, analyser, preview }
+  const ready = useRef(null); // live words for the next recording
   const alive = useRef(true);
   const upload = useRef(null);
   const latest = useRef(onText);
@@ -106,13 +108,14 @@ export function useRecorder({ onText, live = false }) {
         context.createMediaStreamSource(stream).connect(analyser);
         Object.assign(active.current, { context, analyser });
       }
-      recorder.start(250);
+      recorder.start(100); // small pieces, so live words don't wait for a big one to fill up
       setSeconds(0);
       setStatus('recording');
       if (live) active.current.preview = startLiveWords({
-        type: recorder.mimeType || mimeType || '', track: stream.getAudioTracks()[0],
+        type: recorder.mimeType || mimeType || '', track: stream.getAudioTracks()[0], ready: ready.current,
         onWords: heard => { setWords(heard); setWordsProblem(''); }, onProblem: setWordsProblem,
       });
+      ready.current = null; // each recording needs its own
     } catch {
       stream.getTracks().forEach(track => track.stop());
       active.current = null;
@@ -138,6 +141,15 @@ export function useRecorder({ onText, live = false }) {
     const power = samples.reduce((sum, sample) => sum + ((sample - 128) / 128) ** 2, 0) / samples.length;
     return Math.min(1, Math.sqrt(power) * 4);
   }, []);
+
+  const prepare = live && soon;
+  useEffect(() => {
+    if (prepare && status === 'idle') ready.current ??= prepareLiveWords();
+  }, [prepare, status]);
+  useEffect(() => {
+    if (!prepare) return;
+    return () => { ready.current?.stop(); ready.current = null; };
+  }, [prepare]);
 
   useEffect(() => {
     if (status !== 'recording') return;

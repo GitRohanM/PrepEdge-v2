@@ -133,6 +133,7 @@ It is a separate site so that a visitor who opens the admin pages can never reac
 | `NEXT_PUBLIC_BASE_URL`, `NEXTAUTH_URL` | The demo site's own address |
 | `NEXT_PUBLIC_MAIN_SITE` | The main site's address |
 | `GROQ_API_KEY`, `GROQ_MODEL` | Optional. Without them, scores are labelled as basic estimates and the coach is unavailable |
+| `DEEPGRAM_API_KEY` | Optional. Without it, live words depend on the visitor's browser and start more slowly |
 
 Leave out payments, email, Google, GitHub and Cloudinary. AI requests in the demo count towards the same daily Groq limit as the main site.
 

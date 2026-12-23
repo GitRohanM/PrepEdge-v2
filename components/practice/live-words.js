@@ -4,13 +4,17 @@ import { sendJson } from '@/lib/send-json';
  * A rough, live preview of what the student is saying. It never becomes the answer by
  * itself: the recording is transcribed properly afterwards, whatever happens here.
  *
- * 1. Deepgram gets the same small pieces of sound that the recorder makes.
+ * 1. Deepgram gets the same small pieces of sound that the recorder makes. The connection is made early.
  * 2. If that fails, the browser's own speech service listens to the recorder's microphone.
  * 3. If both fail, `onProblem` runs, so the page never just stays empty.
  */
 
+// The European address. From India the first words arrive about 0.4 seconds sooner than through the American one.
+const DEEPGRAM = 'wss://api.eu.deepgram.com/v1/listen?';
 const CONNECT_MS = 6000;
 const QUIET_MS = 8000;
+const STILL_HERE_MS = 4000; // Deepgram hangs up after 10 seconds without sound or a message
+const UNUSED_MS = 120000; // a student who thinks for longer connects when they start to speak
 const ENGLISH = ['en', 'en-US', 'en-GB', 'en-AU', 'en-NZ', 'en-IN', 'en-CA'];
 const language = () => ENGLISH.includes(navigator.language) ? navigator.language : 'en-IN'; // the transcript is English too
 const join = (...parts) => parts.map(part => part.trim()).filter(Boolean).join(' ');
@@ -26,46 +30,74 @@ const canUseBrowser = () => typeof window.SpeechRecognition?.available === 'func
 export const canShowLiveWords = () => canUseBrowser()
   || (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('audio/webm') && typeof WebSocket !== 'undefined');
 
-/** Both services share this shape: { send?(blob), stop() }. onFail runs at most once. */
-function streamToDeepgram({ onText, onFail }) {
+/**
+ * One connection to Deepgram, for one recording. Connecting takes a second or two, so it can be opened
+ * while the student still reads the question. It sends no sound before the recording starts.
+ */
+function connectToDeepgram() {
   let socket;
-  let done = false;
+  let state = 'open'; // then 'closed', or 'refused' when our server has no pass to give
+  let listener; // set when the recording starts
   let finished = '';
+  let stillHere;
   const waiting = []; // sound recorded before the connection opens. The first piece describes the format.
 
-  function stop() {
-    done = true;
-    clearTimeout(timer);
+  function stop(reason = 'closed') {
+    if (state !== 'open') return;
+    state = reason;
+    [connecting, unused].forEach(clearTimeout);
+    clearInterval(stillHere);
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'CloseStream' }));
     socket?.close();
   }
-  function fail() {
-    if (done) return;
-    stop();
-    onFail();
+  function fail(reason) {
+    if (state !== 'open') return;
+    stop(reason);
+    listener?.onFail();
   }
-  const timer = setTimeout(fail, CONNECT_MS);
+  const connecting = setTimeout(fail, CONNECT_MS);
+  const unused = setTimeout(stop, UNUSED_MS);
 
   sendJson('/api/interviews/live-token', 'POST', {}).then(({ token }) => {
-    if (done) return;
+    if (state !== 'open') return;
     // mip_opt_out keeps the sound out of Deepgram's training data.
     const settings = new URLSearchParams({ model: 'nova-3', language: language(), interim_results: 'true', smart_format: 'true', mip_opt_out: 'true' });
-    socket = new WebSocket('wss://api.deepgram.com/v1/listen?' + settings, ['bearer', token]);
+    socket = new WebSocket(DEEPGRAM + settings, ['bearer', token]);
     socket.onopen = () => {
-      clearTimeout(timer);
-      waiting.splice(0).forEach(piece => socket.send(piece));
+      clearTimeout(connecting);
+      if (waiting.length) waiting.splice(0).forEach(piece => socket.send(piece));
+      else stillHere = setInterval(() => socket.send(JSON.stringify({ type: 'KeepAlive' })), STILL_HERE_MS);
     };
     socket.onmessage = event => {
       const result = JSON.parse(event.data);
       const text = result.type === 'Results' && result.channel?.alternatives?.[0]?.transcript;
-      if (done || !text) return;
-      onText(join(finished, text));
+      if (state !== 'open' || !text) return;
+      listener?.onText(join(finished, text));
       if (result.is_final) finished = join(finished, text);
     };
-    socket.onclose = fail;
-  }).catch(fail);
+    socket.onclose = () => fail();
+  }).catch(() => fail('refused'));
 
-  return { stop, send: piece => { if (socket?.readyState === WebSocket.OPEN) socket.send(piece); else if (!done) waiting.push(piece); } };
+  return {
+    state: () => state,
+    stop: () => stop(),
+    listen(callbacks) {
+      listener = callbacks;
+      clearTimeout(unused);
+    },
+    send(piece) {
+      if (state !== 'open') return;
+      clearInterval(stillHere);
+      if (socket?.readyState === WebSocket.OPEN) socket.send(piece);
+      else waiting.push(piece);
+    },
+  };
+}
+
+/** Gets live words ready before the student speaks. Give the result to startLiveWords, or call its stop(). */
+export function prepareLiveWords() {
+  const streams = typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('audio/webm') && typeof WebSocket !== 'undefined';
+  return streams ? connectToDeepgram() : null;
 }
 
 // These won't fix themselves during one answer. Others, such as silence, are worth another start.
@@ -117,8 +149,9 @@ function listenInBrowser(track, { onText, onFail }) {
 /**
  * Starts live words for one recording. Pass every recorded piece to send(), then call stop().
  * onWords gets everything heard so far. onProblem gets a reason to show while there are no words.
+ * `ready` comes from prepareLiveWords, and saves the time it takes to connect.
  */
-export function startLiveWords({ type, track, onWords, onProblem }) {
+export function startLiveWords({ type, track, ready, onWords, onProblem }) {
   let service;
   let heard = ''; // kept from Deepgram if the browser has to take over
   let latest = '';
@@ -139,8 +172,14 @@ export function startLiveWords({ type, track, onWords, onProblem }) {
   // A service can also accept the sound and simply return nothing.
   const quiet = setTimeout(() => onProblem('No live words yet. You’re still being recorded.'), QUIET_MS);
 
-  if (canStream(type)) service = streamToDeepgram({ onText, onFail: fallBack });
-  else fallBack();
+  // If our server had no pass a moment ago, asking again would only cost the first words.
+  if (canStream(type) && ready?.state() !== 'refused') {
+    service = ready?.state() === 'open' ? ready : connectToDeepgram();
+    service.listen({ onText, onFail: fallBack });
+  } else {
+    ready?.stop();
+    fallBack();
+  }
 
   return {
     send: piece => service?.send?.(piece),

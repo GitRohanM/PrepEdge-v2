@@ -52,7 +52,7 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, o
     saveDraft(sessionId, draft, next);
   }
 
-  const recorder = useRecorder({ live: canShowWords && showWords, onText: spoken => write(text ? text.trimEnd() + ' ' + spoken : spoken) });
+  const recorder = useRecorder({ live: canShowWords && showWords, soon: voice && answering, onText: spoken => write(text ? text.trimEnd() + ' ' + spoken : spoken) });
   const listening = recorder.status === 'recording';
   const recording = recorder.status !== 'idle';
 
