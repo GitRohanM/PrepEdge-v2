@@ -203,7 +203,9 @@ The [CI workflow](../.github/workflows/ci.yml) runs lint, coverage tests, and a 
 
 ## Deployment
 
-The [Vercel Git integration](https://vercel.com/docs/git) deploys `main` to production for the `prepedge-v2` project. Deployment starts on push, independently of GitHub Actions. When several pushes arrive together, Vercel builds each of them, one after the other. By default it would cancel the ones in between and mark their commits as failed; `autoJobCancelation` in `vercel.json` turns that off. After tests and security checks pass, the [workflow](../.github/workflows/ci.yml) checks Vercel's commit status for the exact pushed SHA using GitHub's built-in read-only token. No Vercel credentials are needed in GitHub Actions.
+The [Vercel Git integration](https://vercel.com/docs/git) deploys `main` to production for the `prepedge-v2` project. Deployment starts on push, independently of GitHub Actions. When several pushes arrive together, Vercel builds each of them, one after the other. By default it would cancel the ones in between and mark their commits as failed; `autoJobCancelation` in `vercel.json` turns that off.
+
+After tests and security checks pass, the [workflow](../.github/workflows/ci.yml) checks Vercel's commit status for the exact pushed SHA using GitHub's built-in read-only token. No Vercel credentials are needed in GitHub Actions.
 
 If verification times out, check that the Vercel project is connected to this repository, tracks `main`, and posts commit statuses. If the project is renamed, update the project slug in the workflow's status filter.
 
