@@ -105,7 +105,7 @@ All 16 Mongoose models are in `lib/models.js`. Interview answers and community r
 
 ### Plans and quotas
 
-`lib/plans.js` is the only source for prices, limits and feature flags. Plan expiry is evaluated on read by `getEffectivePlan`, with no cron job, so never check `user.plan` directly. `lib/usage.js` tracks monthly and daily counters in UTC. Gated routes return `upgradeRequired()` (HTTP 402, code `UPGRADE_REQUIRED`), which the client passes to `handleUpgradeRequired`. A flag in `PLAN_LIMITS` does nothing until a route checks it; `advancedAnalyticsEnabled` is currently unenforced. `sessionPrice` applies the Elite discount: the order route decides the charge, and the booking page only shows it.
+`lib/plans.js` is the only source for prices, limits and feature flags. Plan expiry is evaluated on read by `getEffectivePlan`, with no cron job, so never check `user.plan` directly. `lib/usage.js` tracks monthly and daily counters in UTC. Gated routes return `upgradeRequired()` (HTTP 402, code `UPGRADE_REQUIRED`), which the client passes to `handleUpgradeRequired`. A flag in `PLAN_LIMITS` does nothing until a route checks it, so add both together. Analytics are free for everyone. `sessionPrice` applies the Elite discount: the order route decides the charge, and the booking page only shows it.
 
 ### Payments
 

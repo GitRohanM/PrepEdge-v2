@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { PLANS, PLAN_LIMITS, PLAN_FEATURES } from '@/lib/plans';
+import { PLANS, PLAN_LIMITS, PLAN_FEATURES, UNLIMITED_NOTE } from '@/lib/plans';
 import { Navbar, useVisitor } from '@/components/landing/Navbar';
 import { Footer } from '@/components/landing/Footer';
 import { QuestionList } from '@/components/landing/FAQ';
@@ -45,7 +45,7 @@ const faqs = [
   },
   {
     q: "Is the resume analysis really unlimited on Pro?",
-    a: "Yes. The Free plan includes " + PLAN_LIMITS.free.resumeAnalysesPerMonth + " resume analyses per month. Pro and Elite have no monthly cap.",
+    a: "Yes. The Free plan includes " + PLAN_LIMITS.free.resumeAnalysesPerMonth + " resume analyses per month. Pro and Elite have no monthly cap, only an hourly limit that keeps the AI available for everyone.",
   },
   {
     q: "What's the difference between Pro and Elite?",
@@ -103,6 +103,7 @@ export default function PricingPage() {
               </article>
             ))}
           </div>
+          <p className="payment-note">{UNLIMITED_NOTE}</p>
           <p className="payment-note"><ShieldCheck size={19} aria-hidden="true" /> Payments via Razorpay. No automatic renewals.</p>
         </section>
         <section className="wrap home-block faq-layout">
