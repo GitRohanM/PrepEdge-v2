@@ -39,6 +39,7 @@ There is also a resume review, an AI coach, study plans, a community, paid exper
 | **First live words while a student speaks,** after connecting early and through a nearer address | about 2.7 s | about 1 s |
 | **AI requests for a study plan,** after joining two steps into one | 2 | 1 |
 | **Server requests when the dashboard opens,** after removing a login check that nothing used | 6 | 4 |
+| **JavaScript the student dashboard starts with,** after loading the chart library only when there are scores to draw | 359 KB | 265 KB |
 
 The 500 interviews were test data. The coach and live word times are from a few tries on a local copy in India, so treat them as a guide.
 

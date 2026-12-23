@@ -1,12 +1,15 @@
 'use client';
 
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import dynamic from 'next/dynamic';
 import { ArrowDownRight, ArrowUpRight, ChartLine, Check, Flame, Target, Trophy } from 'lucide-react';
 import { CountUp } from '@/components/ui/count-up';
 import { Card } from '@/components/ui/PrepCard';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { PRACTICE_ZONE } from '@/lib/student-progress';
+
+// The drawing needs a big library, which would hold up the whole page. Until there are scores, there is nothing to draw.
+const ScorePlot = dynamic(() => import('./score-plot'), { loading: () => null });
 
 const goal = 3;
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -79,17 +82,6 @@ export function WeeklyGoal({ week }) {
   );
 }
 
-function ScoreTip({ active, payload }) {
-  const entry = payload?.[0]?.payload;
-  if (!active || !entry) return null;
-  return (
-    <div className="score-tip">
-      <strong>{entry.label} · {entry.score}%</strong>
-      <p>{entry.role}</p>
-    </div>
-  );
-}
-
 /** `children` sits beside the title, for controls such as a period picker. */
 export function ScoreChart({ scores, height = 164, children }) {
   const data = scores.map(point => ({ ...point, label: dayLabel.format(new Date(point.date)) }));
@@ -108,24 +100,8 @@ export function ScoreChart({ scores, height = 164, children }) {
           <ol className="sr-only">
             {data.map(({ label, role, score }, i) => <li key={i}>{label}, {role}, {score}%</li>)}
           </ol>
-          <ResponsiveContainer width="100%" height={height} initialDimension={{ width: 320, height }} minWidth={0}>
-            <AreaChart data={data} margin={{ top: 10, right: 21, left: 0, bottom: 0 }} title="Interview scores">
-              <defs>
-                <linearGradient id="student-score-fill" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stopColor="var(--voice)" stopOpacity={0.26} />
-                  <stop offset="100%" stopColor="var(--voice)" stopOpacity={0.01} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid stroke="var(--rule)" strokeDasharray="4 4" vertical={false} />
-              <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={12}
-                tick={{ fill: 'var(--copy)', fontSize: 12 }} />
-              <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={n => n + '%'}
-                tickLine={false} axisLine={false} width={46} tick={{ fill: 'var(--copy)', fontSize: 12 }} />
-              <Tooltip content={<ScoreTip />} isAnimationActive={false} cursor={{ stroke: 'var(--copy)' }} />
-              <Area dataKey="score" type="linear" stroke="var(--voice)" strokeWidth={3} fill="url(#student-score-fill)"
-                dot={{ r: 4, fill: 'var(--room)', strokeWidth: 2.5 }} isAnimationActive={false} />
-            </AreaChart>
-          </ResponsiveContainer>
+          {/* The space is kept free, so nothing moves when the drawing arrives. */}
+          <div style={{ height }}><ScorePlot data={data} height={height} /></div>
         </figure>
       )}
     </Card>

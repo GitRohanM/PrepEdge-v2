@@ -30,7 +30,7 @@ export async function POST(request) {
     const post = await CommunityPost.findByIdAndUpdate(
       postId,
       { $push: { replies: { author: auth.userId, body: replyBody } } },
-      { new: true }
+      { returnDocument: 'after' }
     )
       .populate(withAuthors);
 
@@ -58,10 +58,10 @@ export async function PUT(request) {
     // Each change checks and updates in one step, so quick clicks can't count a vote twice.
     const user = auth.userId;
     const added = await CommunityPost.findOneAndUpdate(
-      { _id: postId, upvotedBy: { $ne: user } }, { $push: { upvotedBy: user }, $inc: { upvotes: 1 } }, { new: true }
+      { _id: postId, upvotedBy: { $ne: user } }, { $push: { upvotedBy: user }, $inc: { upvotes: 1 } }, { returnDocument: 'after' }
     );
     const post = added || await CommunityPost.findOneAndUpdate(
-      { _id: postId, upvotedBy: user }, { $pull: { upvotedBy: user }, $inc: { upvotes: -1 } }, { new: true }
+      { _id: postId, upvotedBy: user }, { $pull: { upvotedBy: user }, $inc: { upvotes: -1 } }, { returnDocument: 'after' }
     );
     if (!post) return NextResponse.json({ success: false, message: 'Post not found' }, { status: 404 });
 

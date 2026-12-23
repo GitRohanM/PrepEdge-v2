@@ -93,7 +93,7 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, o
         {voice && !scored && (
           <div className="practice-voice">
             <button type="button" aria-label={listening ? 'Stop recording' : 'Start recording'} disabled={!answering || recorder.status === 'asking' || recorder.status === 'transcribing'}
-              onClick={listening ? recorder.stop : recorder.start}>
+              onPointerEnter={recorder.getReady} onFocus={recorder.getReady} onClick={listening ? recorder.stop : recorder.start}>
               {listening ? <Square size={26} fill="currentColor" aria-hidden="true" /> : <Mic size={30} aria-hidden="true" />}
             </button>
             <div><p role={listening ? undefined : 'status'}>{status}</p><VoiceMeter live={listening} level={recorder.level} />

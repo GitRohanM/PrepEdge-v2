@@ -455,14 +455,40 @@ describe('voice answers', () => {
         expect(calls('live-token')).toHaveLength(2);
       });
 
-      test('and again for the next recording', async () => {
-        server({ ...pass, transcribe: { success: true, text: 'First part.' } });
+      test.each([['points at', fireEvent.pointerEnter], ['moves to', fireEvent.focus]])('but for another recording only once the student %s the button', async (name, reach) => {
+        const calls = server({ ...pass, transcribe: { success: true, text: 'First part.' } });
+        render(<InterviewPage />);
+        await record();
+        await connected();
+        reach(screen.getByRole('button', { name: 'Stop recording' })); // still recording, so nothing to prepare
+        press('Stop recording');
+        await waitFor(() => expect(screen.getByLabelText('Your answer')).toHaveValue('First part.'));
+        expect(calls('live-token')).toHaveLength(1);
+
+        const again = screen.getByRole('button', { name: 'Start recording' });
+        reach(again);
+        await waitFor(() => expect(sockets).toHaveLength(2));
+        reach(again); // one connection is enough
+        act(() => { sockets[1].readyState = 1; sockets[1].onopen(); });
+        press('Start recording');
+        await screen.findByRole('button', { name: 'Stop recording' });
+        say('Second part');
+        expect(screen.getByText('Second part')).toBeVisible();
+        expect(sockets).toHaveLength(2);
+        expect(calls('live-token')).toHaveLength(2);
+      });
+
+      test('and a student who only edits and submits never opens a second one', async () => {
+        const calls = server({ ...pass, transcribe: { success: true, text: 'First part.' } });
         render(<InterviewPage />);
         await record();
         await connected();
         press('Stop recording');
-        await waitFor(() => expect(sockets).toHaveLength(2));
-        expect(sockets[1].close).not.toHaveBeenCalled();
+        await waitFor(() => expect(screen.getByLabelText('Your answer')).toHaveValue('First part.'));
+        type('First part, and the result.');
+        await act(async () => {});
+        expect(calls('live-token')).toHaveLength(1);
+        expect(sockets).toHaveLength(1);
       });
 
       test('without Deepgram the browser listens at once, and is not kept waiting by a second request', async () => {
