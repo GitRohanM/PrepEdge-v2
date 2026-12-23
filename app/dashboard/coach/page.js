@@ -32,6 +32,7 @@ export default function CoachPage() {
   const [replying, setReplying] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [error, setError] = useState('');
+  const [unsent, setUnsent] = useState(''); // a question without a reply, while the box already holds the next one
   const list = useRef(null);
   const box = useRef(null);
   const busy = useRef(false);
@@ -68,13 +69,15 @@ export default function CoachPage() {
     following.current = true;
     setReplying(true);
     setError('');
-    setInput('');
+    setUnsent('');
+    setInput(draft => draft.trim() === message ? '' : draft);
     const asked = [...messages, { role: 'user', content: message }];
     setMessages(asked);
     // Without a whole reply, the message goes back in the box, so nothing has to be typed twice.
     const giveBack = problem => {
       setMessages(messages);
-      setInput(message);
+      if (box.current?.value.trim()) setUnsent(message);
+      else setInput(message);
       setError(problem);
     };
     try {
@@ -100,6 +103,7 @@ export default function CoachPage() {
 
   async function clear() {
     setError('');
+    setUnsent('');
     try {
       const data = await (await post({ message: 'clear', clearMemory: true })).json();
       if (!data.success) throw new Error();
@@ -141,7 +145,10 @@ export default function CoachPage() {
         {replying && messages.at(-1)?.role === 'user' && <p className="coach-thinking" role="status">Your coach is thinking…</p>}
       </div>
 
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {(error || unsent) && (
+        <p className="form-error" role="alert">{error || 'Your question wasn’t sent.'}
+          {unsent && <> <button type="button" className="text-link" onClick={() => send(unsent)}>Send “{unsent.length > 60 ? unsent.slice(0, 60).trimEnd() + '…' : unsent}” again</button></>}</p>
+      )}
       <form onSubmit={event => { event.preventDefault(); send(input); }}>
         <label className="sr-only" htmlFor="coach-message">Message your coach</label>
         <textarea id="coach-message" ref={box} rows={1} maxLength={MAX_MESSAGE} value={input} placeholder="Ask your coach…" disabled={history !== 'ready'}

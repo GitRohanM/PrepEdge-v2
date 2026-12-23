@@ -104,7 +104,8 @@ export async function POST(request) {
           return true;
         } catch (err) {
           await giveBack(err);
-          send({ error: 'The coach stopped halfway, so this message wasn’t counted. Please try again.' });
+          send({ error: err.tooLong ? 'This reply got too long and was cut off, so it wasn’t counted. Try asking about one part at a time.'
+            : 'The coach stopped halfway, so this message wasn’t counted. Please try again.' });
           return false;
         } finally {
           try { controller.close(); } catch {}

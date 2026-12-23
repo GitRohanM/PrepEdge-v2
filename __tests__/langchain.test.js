@@ -1,7 +1,7 @@
 /**
  * Tests focus on the *coach memory persistence* boundary — i.e. the bug that
  * was fixed: getCoachMemory must always read from MongoDB (no in-memory cache)
- * and clearCoachMemory must wipe the MongoDB record.
+ * and clearCoachMemory must empty the MongoDB record.
  *
  * The actual LangChain chains are not exercised here because they require a
  * live Groq API key — they are tested via integration when GROQ_API_KEY is set.
@@ -9,13 +9,13 @@
 
 const findOneMock      = jest.fn();
 const findOneAndUpdate = jest.fn();
-const deleteOneMock    = jest.fn();
+const updateOneMock    = jest.fn();
 
 jest.mock('@/lib/models', () => ({
   CoachMemory: {
     findOne:           (...args) => ({ lean: () => findOneMock(...args) }),
     findOneAndUpdate:  (...args) => findOneAndUpdate(...args),
-    deleteOne:         (...args) => deleteOneMock(...args),
+    updateOne:         (...args) => updateOneMock(...args),
   },
 }));
 
@@ -32,7 +32,6 @@ jest.mock('@langchain/core/prompts', () => ({
 }));
 jest.mock('@langchain/core/output_parsers', () => ({
   StructuredOutputParser: { fromZodSchema: jest.fn(() => ({ getFormatInstructions: () => '' })) },
-  StringOutputParser: jest.fn(),
 }));
 jest.mock('@langchain/core/runnables', () => ({
   RunnableSequence: { from: jest.fn() },
@@ -54,7 +53,7 @@ describe('coach memory persistence', () => {
   beforeEach(() => {
     findOneMock.mockReset();
     findOneAndUpdate.mockReset();
-    deleteOneMock.mockReset();
+    updateOneMock.mockReset();
   });
 
   it('returns a memory hydrated from the DB', async () => {
@@ -85,10 +84,10 @@ describe('coach memory persistence', () => {
     expect(findOneMock).toHaveBeenCalledTimes(3);
   });
 
-  it('clearCoachMemory removes the persisted record', async () => {
-    deleteOneMock.mockResolvedValue({ deletedCount: 1 });
+  it('clearCoachMemory empties the persisted record', async () => {
+    updateOneMock.mockResolvedValue({ matchedCount: 1 });
     await clearCoachMemory('user-1');
-    expect(deleteOneMock).toHaveBeenCalledWith({ user: 'user-1' });
+    expect(updateOneMock).toHaveBeenCalledWith({ user: 'user-1' }, { $set: expect.objectContaining({ messages: [], summary: '', clearedAt: expect.any(Date) }) }, { upsert: true });
     expect(ChatGroq).not.toHaveBeenCalled();
   });
 });
