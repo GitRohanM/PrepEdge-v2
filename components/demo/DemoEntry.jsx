@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowRight, LoaderCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, LoaderCircle } from 'lucide-react';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { DRAFT_KEY } from '@/components/practice/round';
 import { dashboardPath } from '@/lib/dashboard-path';
@@ -28,7 +28,7 @@ export function DemoEntry() {
   }
 
   return (
-    <AuthLayout title="Try PrepEdge" subtitle="No sign-up. Everyone and everything you’ll see is made up.">
+    <AuthLayout back={<a className="text-link inline-flex items-center gap-2 mb-4" href={MAIN_SITE}><ArrowLeft size={17} aria-hidden="true" /> Back to PrepEdge</a>} title="Try PrepEdge" subtitle="No sign-up. Everyone and everything you’ll see is made up.">
       <div className="role-options demo-roles">
         {DEMO_ROLES.map(({ role, name, detail, open: note }) => (
           <button key={role} type="button" disabled={!!opening} onClick={() => open(role)}>
