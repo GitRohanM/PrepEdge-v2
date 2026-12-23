@@ -21,7 +21,7 @@ export async function GET(request) {
   const history = await Subscription.find({ user: auth.userId })
     .sort({ createdAt: -1 })
     .limit(20)
-    .select('plan billingCycle amount currency status startedAt expiresAt paidAt razorpayOrderId razorpayPaymentId refunds.amount createdAt')
+    .select('plan billingCycle amount currency status paidAt razorpayOrderId razorpayPaymentId refunds.amount createdAt')
     .lean();
 
   const summary = planSummaryFor(user || {});

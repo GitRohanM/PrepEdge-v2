@@ -312,6 +312,13 @@ describe('subscription payments', () => {
     expect(await daysLeft()).toBe(30);
     await refund('one', 49900); // sent again
     expect(await daysLeft()).toBe(30);
+
+    // Checking the other payment again must not bring the old end date back. Only the plan itself has one.
+    const again = await verify('two');
+    expect(again).toEqual({ status: 200, success: true, plan: 'pro', name: 'Pro', already: true });
+    const { plan: current, history } = await as(asha, billing);
+    expect(Math.round((new Date(current.expiresAt) - Date.now()) / DAY)).toBe(30);
+    expect(JSON.stringify(history)).not.toContain('expiresAt');
     expect(await Notification.countDocuments({ title: 'Pro payment refunded' })).toBe(1);
     await refund('two', 49900);
     expect((await account()).plan).toBe('free');

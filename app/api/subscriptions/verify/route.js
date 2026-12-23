@@ -15,6 +15,7 @@ import { logError } from '@/lib/logger';
  *
  * Checks the signature returned by Razorpay checkout, then activates the plan.
  * Safe to repeat: see lib/subscriptions.js, which the webhook also uses.
+ * GET /api/subscriptions/me tells when the plan ends.
  */
 export async function POST(request) {
   const auth = await requireAuth(request, { requireActive: true });
@@ -46,12 +47,12 @@ export async function POST(request) {
       return jsonError('This order does not belong to you.', 403);
     }
 
-    const { outcome, plan, expiresAt } = await activateSubscription({
+    const { outcome, plan } = await activateSubscription({
       orderId, paymentId, signature, source: 'checkout',
     });
     if (outcome === 'closed') return jsonError('This payment was refunded or closed. Contact support if you need help.', 409);
     return NextResponse.json({
-      success: true, plan, name: PLANS[plan].name, expiresAt,
+      success: true, plan, name: PLANS[plan].name,
       ...(outcome === 'already' ? { already: true } : {}),
     });
   } catch (err) {
