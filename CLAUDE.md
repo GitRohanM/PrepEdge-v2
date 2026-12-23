@@ -68,7 +68,7 @@ npm test -- __tests__/plans.test.js -t "part of name"   # one test
 - There is no seed script, and none is needed, because interview questions are generated when the question bank is empty.
 - `scratch/interview-room/` renders the room pictures in `public/landing/room/`. The app does not import it.
 - Copy `.env.example` to `.env.local` for setup. `GET /api/health` checks MongoDB only.
-- CI also runs `npm audit`, and any finding of any severity fails that job. Vercel deploys every push to `main` without waiting for CI, one after the other when several arrive together.
+- CI also runs `npm audit`, and any finding of any severity fails that job. Vercel deploys every push to `main` without waiting for CI.
 
 ## Architecture
 

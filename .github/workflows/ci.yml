@@ -74,33 +74,30 @@ jobs:
     needs: [test, security]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     permissions:
-      statuses: read
+      contents: read
     timeout-minutes: 15
 
     steps:
-    # Vercel's Git integration deploys main. Check the newest status for this exact commit.
-    - name: Verify Vercel production deployment
+    # Vercel deploys main by itself. When several merges arrive together, it builds only the newest one.
+    # So this asks both sites which commit they run, and a newer one than this is fine as well.
+    - name: Check that both sites run this version
       env:
         GH_TOKEN: ${{ github.token }}
       shell: bash
       run: |
-        set -euo pipefail
-        for attempt in {1..40}; do
-          state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/statuses?per_page=100" --jq '
-            [.[] | select(.creator.login == "vercel[bot]" and
-              ((.target_url // "") | test("^https://vercel[.]com/[^/]+/prepedge-v2/")))]
-            | .[0].state // "missing"')
-          case "$state" in
-            success)
-              echo "Vercel deployed $GITHUB_SHA successfully."
-              exit 0 ;;
-            pending|missing)
-              echo "Vercel status is $state (attempt $attempt of 40)."
-              sleep 15 ;;
-            *)
-              echo "::error::Vercel reported $state for $GITHUB_SHA. Check the prepedge-v2 deployment logs."
-              exit 1 ;;
-          esac
+        set -uo pipefail
+        runs_this_version() {
+          local live order
+          live=$(curl -sf --max-time 20 "$1/api/health" | grep -oE '"commit":"[0-9a-f]{40}"' | cut -d'"' -f4) || return 1
+          order=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$live" --jq .status) || return 1
+          echo "$1 runs ${live:0:7}. Compared with this commit it is: $order."
+          [ "$order" = identical ] || [ "$order" = ahead ]
+        }
+        for site in https://prepedge-v2.vercel.app https://prepedge-demo.vercel.app; do
+          for attempt in {1..40}; do
+            runs_this_version "$site" && continue 2
+            sleep 15
+          done
+          echo "::error::$site does not run $GITHUB_SHA. Look at $site/api/health and at its deployments on Vercel."
+          exit 1
         done
-        echo "::error::Timed out waiting for Vercel. Check the prepedge-v2 Git connection and commit statuses."
-        exit 1
