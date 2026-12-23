@@ -12,8 +12,9 @@ const FORMATS = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
  * Records one spoken answer and turns it into text.
  * status: idle → asking → recording → transcribing → idle
  * `words` is a rough live preview, when `live` is on. The transcript replaces it.
- * `wordsProblem` explains why there are none. While `soon` is on, the student may speak at any
- * moment, so live words are made ready for them.
+ * `wordsProblem` explains why there are none. When `soon` comes on, the student is about to speak, so live
+ * words are made ready once. Most answers need one recording, and every connection counts toward an hourly
+ * limit, so for another one call `getReady` when they reach for the button.
  */
 export function useRecorder({ onText, live = false, soon = false }) {
   const [status, setStatus] = useState('idle');
@@ -143,13 +144,15 @@ export function useRecorder({ onText, live = false, soon = false }) {
   }, []);
 
   const prepare = live && soon;
-  useEffect(() => {
-    if (prepare && status === 'idle') ready.current ??= prepareLiveWords();
-  }, [prepare, status]);
+  const getReady = useCallback(() => {
+    // One that closed unused can be opened again. When our server refused one, asking again would not help.
+    if (prepare && !active.current && (!ready.current || ready.current.state() === 'closed')) ready.current = prepareLiveWords();
+  }, [prepare]);
   useEffect(() => {
     if (!prepare) return;
+    getReady();
     return () => { ready.current?.stop(); ready.current = null; };
-  }, [prepare]);
+  }, [prepare, getReady]);
 
   useEffect(() => {
     if (status !== 'recording') return;
@@ -171,5 +174,5 @@ export function useRecorder({ onText, live = false, soon = false }) {
     };
   }, [release]);
 
-  return { status, seconds, error, words, wordsProblem, keepWords: failedAudio && words ? keepWords : null, start, stop, level, retry: failedAudio && (() => transcribe(failedAudio)) };
+  return { status, seconds, error, words, wordsProblem, getReady, keepWords: failedAudio && words ? keepWords : null, start, stop, level, retry: failedAudio && (() => transcribe(failedAudio)) };
 }

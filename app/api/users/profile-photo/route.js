@@ -96,7 +96,7 @@ export async function POST(request) {
   const user = await User.findByIdAndUpdate(
     auth.userId,
     { $set: { profilePhoto: publicPath } },
-    { new: true, runValidators: false }
+    { returnDocument: 'after', runValidators: false }
   ).lean()
 
   if (user) {

@@ -55,7 +55,7 @@ export async function PUT(request) {
     const user = await User.findByIdAndUpdate(
       auth.userId,
       { $set: update },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     ).lean();
 
     if (!user) return NextResponse.json({ success: false, message: 'User not found' }, { status: 404 });

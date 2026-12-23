@@ -145,6 +145,38 @@ describe('coach', () => {
     expect(within(screen.getByRole('log')).getByText('Where a name works.')).toBeVisible();
   });
 
+  test('Enter sends, Shift and Enter begin a new line, and Enter during a reply keeps the draft', async () => {
+    const sent = () => fetch.mock.calls.filter(([, options]) => options?.method === 'POST').map(([, { body }]) => JSON.parse(body).message);
+    const { more, end } = talks();
+    render(<CoachPage />);
+    await screen.findByText('What do you want to get better at?');
+    const box = screen.getByLabelText('Message your coach');
+    const enter = options => fireEvent.keyDown(box, { key: 'Enter', ...options }); // false when the page handled the key itself
+
+    expect(enter()).toBe(false); // an empty box sends nothing
+    fireEvent.change(box, { target: { value: 'What is scope?' } });
+    expect(enter({ shiftKey: true })).toBe(true);
+    expect(enter({ isComposing: true })).toBe(true); // Enter also confirms a word in Hindi or Japanese keyboards
+    expect(sent()).toEqual([]);
+    expect(enter()).toBe(false);
+    await screen.findByText('Your coach is thinking…');
+    expect(sent()).toEqual(['What is scope?']);
+    expect(box).toHaveValue('');
+
+    fireEvent.change(box, { target: { value: 'And closures?' } });
+    enter();
+    expect(sent()).toHaveLength(1);
+    expect(box).toHaveValue('And closures?');
+    await more({ text: 'Where a name works.' });
+    await more({ done: true });
+    await end();
+    expect(box).toHaveFocus(); // ready for the next question
+    talks();
+    enter();
+    await waitFor(() => expect(sent()).toHaveLength(1)); // a fresh connection counts from the start
+    expect(sent()).toEqual(['And closures?']);
+  });
+
   test('the question stays at the top while the reply grows, until the student scrolls', async () => {
     const { more } = talks();
     render(<CoachPage />);

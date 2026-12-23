@@ -102,7 +102,7 @@ test('moderation never returns drafts and closes an active listing without delet
   expect(AdminEvent.create).not.toHaveBeenCalled();
   expect((await close(req({ id, action: 'close' }))).status).toBe(200);
   expect(JobListing.findOneAndUpdate).toHaveBeenCalledWith(
-    { _id: id, isDraft: { $ne: true }, $expr: { $and: expect.any(Array) } }, { $set: { isActive: false } }, { new: true }
+    { _id: id, isDraft: { $ne: true }, $expr: { $and: expect.any(Array) } }, { $set: { isActive: false } }, { returnDocument: 'after' }
   );
   expect(AdminEvent.create).toHaveBeenCalledTimes(1);
 });

@@ -17,7 +17,7 @@ export const PATCH = adminRoute(async (request, auth) => {
   const body = await safeJson(request);
   if (body?.action !== 'close' || !objectId(body.id)) return jsonError('Choose a valid listing to close.');
   const job = await JobListing.findOneAndUpdate(
-    { _id: body.id, ...publishedJobs('active') }, { $set: { isActive: false } }, { new: true }
+    { _id: body.id, ...publishedJobs('active') }, { $set: { isActive: false } }, { returnDocument: 'after' }
   );
   if (!job) return jsonError('This listing is no longer active. Refresh the list.', 409);
   return ok(await recordChange(auth, 'jobs', 'Closed job', job._id, job.title + ' · ' + job.companyName));

@@ -45,7 +45,7 @@ export const PUT = adminRoute(async (request, auth) => {
     if (typeof body.updatedAt !== 'string' || !Number.isFinite(Date.parse(body.updatedAt))) return jsonError('Invalid revision.');
     filter.updatedAt = new Date(body.updatedAt);
   }
-  const question = await Question.findOneAndUpdate(filter, { $set: fields }, { new: true, runValidators: true });
+  const question = await Question.findOneAndUpdate(filter, { $set: fields }, { returnDocument: 'after', runValidators: true });
   if (!question) return jsonError('This question changed. Refresh before editing it again.', 409);
   return ok({ question, ...await recordChange(auth, 'questions', 'Edited question', question._id, question.text) });
 });

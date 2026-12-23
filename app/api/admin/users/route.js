@@ -42,7 +42,7 @@ export const PUT = adminRoute(async (request, auth) => {
   // Do not grant access or approve a profile twice from stale browser tabs.
   filter.$or = keys.map(key => ({ [key]: { $ne: body[key] } }));
   if (body.isActive === false) changes.refreshToken = null;
-  const previous = await User.findOneAndUpdate(filter, { $set: changes }, { new: false, runValidators: true })
+  const previous = await User.findOneAndUpdate(filter, { $set: changes }, { returnDocument: 'before', runValidators: true })
     .select('name isActive isApprovedInterviewer isAdmin').lean();
   if (!previous) return jsonError('Account unavailable or already changed. Refresh and try again.', 409);
   const labels = keys.filter(key => previous[key] !== body[key]).map(key => actions[key][Number(body[key])]);

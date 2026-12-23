@@ -1,8 +1,9 @@
 import { StrictMode } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import InterviewPage from '@/app/dashboard/interview/page';
 import { InterviewRequest } from '@/components/student/interview-request';
 import { FocusNext } from '@/components/student/practice-agenda';
+import { ScoreChart } from '@/components/student/progress-panels';
 import { RecentInterviews } from '@/components/student/recent-interviews';
 import { focusSkill } from '@/lib/student-progress';
 
@@ -30,6 +31,18 @@ test('the focused round uses the lowest skill and a retake uses the selected ses
   expect(request.current.settings).toEqual({
     role: 'Backend Engineer', difficulty: 'Hard', questionType: 'Behavioural', count: 7, answerMode: 'text',
   });
+});
+
+test('scores can be read at once, while the drawing of them loads on its own', async () => {
+  const drawing = container => container.querySelector('.recharts-responsive-container');
+  const scores = [60, 75].map((score, i) => ({ role: 'Backend Engineer', score, date: `2026-12-0${i + 1}T10:00:00Z` }));
+  const { container, rerender } = render(<ScoreChart scores={scores.slice(0, 1)} height={200} />);
+  expect(screen.getByText('One more score to see a trend')).toBeVisible();
+  rerender(<ScoreChart scores={scores} height={200} />);
+  expect(screen.getByText('1 Dec, Backend Engineer, 60%')).toBeInTheDocument();
+  expect(drawing(container)).toBeNull();
+  await waitFor(() => expect(drawing(container)).toBeInTheDocument());
+  expect(drawing(container).closest('div[style*="height: 200px"]')).toBeInTheDocument(); // its space was there before
 });
 
 test('feedback loads only on demand and retries the same report', async () => {
