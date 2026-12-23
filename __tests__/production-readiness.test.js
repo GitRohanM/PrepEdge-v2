@@ -1,5 +1,7 @@
 /** @jest-environment node */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import mongoose from 'mongoose';
+import { GET as health } from '@/app/api/health/route';
 import { POST as createBooking } from '@/app/api/bookings/create/route';
 import { POST as verifySubscription } from '@/app/api/subscriptions/verify/route';
 import { POST as order } from '@/app/api/razorpay/order/route';
@@ -83,6 +85,27 @@ test('deployment functions exist and voice interviews can use the microphone', a
   expect(headers.find(rule => rule.source === '/api/:path*').headers).toContainEqual({
     key: 'Cache-Control', value: 'private, no-store',
   });
+});
+
+test('the health check tells which commit is live, the way the last check after a merge reads it', async () => {
+  Object.defineProperty(mongoose.connection, 'db', { configurable: true, value: { admin: () => ({ ping: async () => ({ ok: 1 }) }) } });
+  process.env.VERCEL_GIT_COMMIT_SHA = '0123456789abcdef0123456789abcdef01234567';
+  const response = await health();
+  expect(response.status).toBe(200);
+  const [, pattern] = /grep -oE '(.*?)'/.exec(readFileSync('.github/workflows/ci.yml', 'utf8'));
+  expect((await response.text()).match(pattern)[0]).toContain(process.env.VERCEL_GIT_COMMIT_SHA);
+
+  delete process.env.VERCEL_GIT_COMMIT_SHA; // on a developer's computer
+  expect(await (await health()).json()).toMatchObject({ status: 'ok', commit: null });
+  delete mongoose.connection.db;
+});
+
+test('the last check after a merge gives up before GitHub stops it, so it can say what is wrong', () => {
+  const [, job] = readFileSync('.github/workflows/ci.yml', 'utf8').split('\n  deploy:');
+  const seconds = pattern => Number(pattern.exec(job)[1]);
+  // It can start one more try just before its own limit.
+  const longest = seconds(/-lt (\d+)/) + seconds(/--max-time (\d+)/) + seconds(/timeout (\d+) git/) + seconds(/sleep (\d+)/);
+  expect(longest).toBeLessThan((seconds(/timeout-minutes: (\d+)/) - 1) * 60);
 });
 
 test('the README gives the real number of API routes', () => {

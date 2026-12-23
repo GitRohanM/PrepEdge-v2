@@ -30,6 +30,8 @@ export async function GET() {
       database: { status: dbStatus, latencyMs: dbLatencyMs },
     },
     version: process.env.npm_package_version || '5.0.0',
+    // Which commit is live. The last check after a merge asks for it (.github/workflows/ci.yml).
+    commit:  process.env.VERCEL_GIT_COMMIT_SHA || null,
     env:     process.env.NODE_ENV || 'development',
     ts:      new Date().toISOString(),
   }, { status: httpCode });
