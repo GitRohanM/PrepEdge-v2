@@ -132,6 +132,7 @@ It is a separate site so that a visitor who opens the admin pages can never reac
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `NEXTAUTH_SECRET` | New random values, never the main site's |
 | `NEXT_PUBLIC_BASE_URL`, `NEXTAUTH_URL` | The demo site's own address |
 | `NEXT_PUBLIC_MAIN_SITE` | The main site's address |
+| `CRON_SECRET` | A new random value. Vercel sends it when it starts the daily clean-up, and nobody else can start it |
 | `GROQ_API_KEY`, `GROQ_MODEL` | Optional. Without them, scores are labelled as basic estimates and the coach is unavailable |
 | `DEEPGRAM_API_KEY` | Optional. Without it, live words depend on the visitor's browser and start more slowly |
 
@@ -139,7 +140,11 @@ Leave out payments, email, Google, GitHub and Cloudinary. AI requests in the dem
 
 3. On the main site, set `NEXT_PUBLIC_DEMO_URL` to the demo's address and deploy again. The homepage and login page then link to it.
 
-The data rebuilds itself on the first visit after six hours, so dates stay current. Vercel also opens `/api/demo/cleanup` once a day, at about 8 in the morning in India. It refreshes the data and removes visitors who came more than a day ago, so nobody's practice stays longer than two days. The schedule is in `vercel.json`, and on the main site the address answers 404. Admins in the demo see only the made-up people, never other visitors. The code is in `lib/demo`.
+**What happens to a visitor's data.** Everything a visitor has or makes carries the moment their visit ends, one day after it began. MongoDB removes it then by itself, within about a minute, and their login stops working. This doesn't depend on another visit or on a job, and it also catches an answer or a coach reply that is saved late.
+
+**How the made-up data stays current.** It rebuilds itself on the first visit after six hours. Vercel also opens `/api/demo/cleanup` once a day, at about 8 in the morning in India (the schedule is in `vercel.json`). That run renews the data too, and removes rows whose owner is gone. Only one run works at a time. To check it, look for `demo.maintained` in the project's logs on Vercel: it says how long the run took and how many rows it removed. The address answers 503 until `CRON_SECRET` is set, 401 without it, and 404 on the main site.
+
+Admins in the demo see only the made-up people, and every total is about those same people. The code is in `lib/demo`.
 
 ## API reference
 

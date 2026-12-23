@@ -87,7 +87,8 @@ describe('coach memory persistence', () => {
   it('clearCoachMemory empties the persisted record', async () => {
     updateOneMock.mockResolvedValue({ matchedCount: 1 });
     await clearCoachMemory('user-1');
-    expect(updateOneMock).toHaveBeenCalledWith({ user: 'user-1' }, { $set: expect.objectContaining({ messages: [], summary: '', clearedAt: expect.any(Date) }) }, { upsert: true });
+    // It only ever changes the student's own row, and a new generation ends every reply still being written.
+    expect(updateOneMock).toHaveBeenCalledWith({ user: 'user-1' }, { $set: expect.objectContaining({ messages: [], summary: '' }), $inc: { generation: 1, revision: 1 } });
     expect(ChatGroq).not.toHaveBeenCalled();
   });
 });

@@ -118,6 +118,7 @@ describe('coach', () => {
   }
   const shown = async () => (await (await conversation(new Request('https://example.invalid/api'))).json()).messages.map(item => item.content);
   const memory = () => CoachMemory.findOne({ user: mockUserId }).lean();
+  const nothingSaved = async () => expect(await CoachMemory.countDocuments({ 'messages.0': { $exists: true } })).toBe(0);
   beforeEach(() => { mockLater = []; });
 
   test.each([['refuses', isDown], ['never replies', hangs], ['sends nothing back', () => says('')]])('a message is not counted when the AI %s', async (name, fail) => {
@@ -127,7 +128,7 @@ describe('coach', () => {
     expect({ status, success }).toEqual({ status: 503, success: false });
     expect(text).toMatch(/wasn’t counted/);
     expect((await account()).usageDay.coachMessages).toBe(4);
-    expect(await CoachMemory.countDocuments()).toBe(0);
+    await nothingSaved();
   });
 
   // The AI library treats the first two as a normal ending, so half a reply must not pass as a whole one.
@@ -154,7 +155,7 @@ describe('coach', () => {
     expect(reply).toBe(half);
     expect(end).toEqual({ error: expect.stringContaining('wasn’t counted') });
     expect((await account()).usageDay.coachMessages).toBe(4);
-    expect(await CoachMemory.countDocuments()).toBe(0);
+    await nothingSaved();
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -223,6 +224,37 @@ describe('coach', () => {
       expect(await shown()).toEqual(['Hi', 'Hello.']);
     });
 
+    test('is final even when everything happens in the same millisecond', async () => {
+      jest.useFakeTimers({ now: Date.now(), doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+      try {
+        says('A join combines rows.'); await ask('Explain SQL joins');
+        writes('A left join ', 'keeps every row.', async () => { expect(await clear()).toBe(200); });
+        await ask('And a left join?');
+        expect(await shown()).toEqual([]);
+        expect(await memory()).toMatchObject({ messages: [], summary: '' });
+        says('Hello.'); await ask('Hi');
+        expect(await shown()).toEqual(['Hi', 'Hello.']);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    test('works for a conversation from before this was counted', async () => {
+      await CoachMemory.collection.insertOne({ user: mockUserId, summary: '', messages: [{ role: 'user', content: 'Old' }], lastUsedAt: new Date() });
+      says('Hello.'); await ask('Hi');
+      expect(await shown()).toEqual(['Old', 'Hi', 'Hello.']);
+      writes('A join ', 'combines rows.', async () => { await clear(); });
+      await ask('Explain SQL joins');
+      expect(await shown()).toEqual([]);
+      expect(await CoachMemory.countDocuments()).toBe(1);
+    });
+
+    test('of an account that is gone brings nothing back', async () => {
+      writes('A join ', 'combines rows.', () => CoachMemory.deleteMany({}));
+      await ask('Explain SQL joins');
+      expect(await CoachMemory.countDocuments()).toBe(0);
+    });
+
     test('also holds for the very first question', async () => {
       writes('A join ', 'combines rows.', async () => { await clear(); says('Hello.'); await read(await send('Hi')); await clear(); });
       await ask('Explain SQL joins');
@@ -233,6 +265,14 @@ describe('coach', () => {
       writes('A join ', 'combines rows.', async () => { says('Hello.'); await read(await send('Hi')); });
       await ask('Explain SQL joins');
       expect(await shown()).toEqual(['Hi', 'Hello.', 'Explain SQL joins', 'A join combines rows.']);
+      expect(await CoachMemory.countDocuments()).toBe(1);
+    });
+
+    test('two first questions sent at the same moment share one conversation', async () => {
+      says('Hello.'); says('Hello.');
+      await Promise.all(['One', 'Two'].map(async text => read(await send(text))));
+      expect((await shown()).filter(text => text !== 'Hello.').sort()).toEqual(['One', 'Two']);
+      expect(await CoachMemory.countDocuments()).toBe(1);
     });
   });
 
@@ -285,10 +325,10 @@ describe('coach', () => {
       const slowly = meanwhile => fetch.mockImplementationOnce(async () => { await meanwhile(); return Response.json(message('Out of date.')); });
       await CoachMemory.create({ user: mockUserId, messages: talk(6) });
       says('First reply.');
-      slowly(() => CoachMemory.updateOne({ user: mockUserId }, { $set: { lastUsedAt: new Date(Date.now() + 5) }, $push: { messages: { role: 'user', content: 'Newer' } } }));
+      slowly(async () => { says('Newer reply.'); await read(await send('Newer')); mockLater = []; }); // a second question while the summary of the first is written
       await ask('Next one');
       expect(await memory()).toMatchObject({ summary: '' });
-      expect((await shown()).at(-1)).toBe('Newer');
+      expect((await shown()).slice(-4)).toEqual(['Next one', 'First reply.', 'Newer', 'Newer reply.']);
 
       says('Second reply.');
       slowly(() => clearCoachMemory(mockUserId));

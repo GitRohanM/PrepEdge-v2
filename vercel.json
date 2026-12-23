@@ -5,6 +5,12 @@
   "regions": ["bom1"],
   "crons": [{ "path": "/api/demo/cleanup", "schedule": "30 2 * * *" }],
   "functions": {
+    "app/api/auth/demo/route.js": {
+      "maxDuration": 30
+    },
+    "app/api/demo/cleanup/route.js": {
+      "maxDuration": 60
+    },
     "app/api/interviews/answer/route.js": {
       "maxDuration": 30
     },

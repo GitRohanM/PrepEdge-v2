@@ -1,5 +1,5 @@
 import { AdminEvent, User, Session, Resume, Resource, Question, JobListing } from '@/lib/models';
-import { adminRoute, ok, shownUsers } from '@/lib/admin/server';
+import { adminRoute, ok, shownRows, shownUsers } from '@/lib/admin/server';
 import { publishedJobs } from '@/lib/admin/listings';
 import { chartRange, chartRows, dateGroup, percentage } from '@/lib/admin/metrics';
 
@@ -18,7 +18,8 @@ function byDay(model, field, range, extra = {}) {
 export const GET = adminRoute(async (request, auth, params) => {
   const { start, end, dates } = chartRange(params.get('days') === '30' ? 30 : 7);
   const range = { $gte: start, $lt: end };
-  const pending = { accountType: 'interviewer', isActive: true, isVerified: true, isApprovedInterviewer: { $ne: true } };
+  const shown = await shownRows();
+  const pending = { ...shownUsers(), accountType: 'interviewer', isActive: true, isVerified: true, isApprovedInterviewer: { $ne: true } };
   const [
     roles, pendingCount, pendingResources, queue, totalSessions, totalResumes, totalQuestions, activeJobs,
     scores, joins, completions, engagement, events,
@@ -27,19 +28,19 @@ export const GET = adminRoute(async (request, auth, params) => {
     User.countDocuments(pending),
     Resource.countDocuments({ isApproved: false }),
     User.find(pending).sort({ createdAt: 1, _id: 1 }).limit(3).select('name expertise createdAt').lean(),
-    Session.countDocuments({ status: 'completed' }),
-    Resume.countDocuments(),
+    Session.countDocuments({ ...shown, status: 'completed' }),
+    Resume.countDocuments(shown),
     Question.countDocuments({ isActive: true }),
     JobListing.countDocuments(publishedJobs('active')),
     Session.aggregate([
-      { $match: scored },
+      { $match: { ...shown, ...scored } },
       { $group: { _id: null, average: { $avg: '$summary.avgScore' }, count: { $sum: 1 } } },
     ]),
     byDay(User, 'createdAt', range, shownUsers()),
-    byDay(Session, 'completedAt', range, { status: 'completed' }),
+    byDay(Session, 'completedAt', range, { ...shown, status: 'completed' }),
     // Group by participant first to count each person once, even after multiple sessions.
     Session.aggregate([
-      { $match: { createdAt: range } },
+      { $match: { ...shown, createdAt: range } },
       { $group: {
         _id: '$user', started: { $sum: 1 },
         finished: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] } },

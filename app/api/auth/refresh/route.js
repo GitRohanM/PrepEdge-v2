@@ -22,7 +22,7 @@ export async function POST(request) {
     if (limited) return limited;
 
     await connectDB();
-    const user = await User.findById(login.id).select('isActive loginsValidFrom').lean();
+    const user = await User.findById(login.id).select('isActive loginsValidFrom demoExpiresAt').lean();
     if (!user?.isActive || !loginStillValid(login, user)) return expired();
 
     const response = NextResponse.json({ success: true });

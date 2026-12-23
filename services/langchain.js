@@ -190,8 +190,19 @@ const KEEP = 20;         // messages the student can scroll back through
 
 /** Read from MongoDB for every message. Several servers answer, so a copy in memory would go out of date. */
 export async function getCoachMemory(userId) {
-  const saved = await CoachMemoryModel.findOne({ user: userId }).lean();
-  return { messages: saved?.messages || [], summary: saved?.summary || '', lastUsedAt: saved?.lastUsedAt };
+  return { messages: [], summary: '', ...await CoachMemoryModel.findOne({ user: userId }).lean() };
+}
+
+/** The same, but a student who has no row yet gets one now, before the reply. So a reply only ever adds to a row. */
+async function openCoachMemory(userId) {
+  const memory = await getCoachMemory(userId);
+  if (memory._id) return memory;
+  try {
+    return (await CoachMemoryModel.create({ user: userId })).toObject();
+  } catch (err) {
+    if (err.code !== 11000) throw err;
+    return getCoachMemory(userId); // another first message has just made it
+  }
 }
 
 const WHOLE = 'stop';    // the reason the AI gives when it said everything it wanted to
@@ -205,7 +216,7 @@ const wordForWord = messages => messages.filter(message => !message.summarised);
  */
 export async function summariseCoachMemory(userId) {
   try {
-    const { messages, summary, lastUsedAt } = await getCoachMemory(userId);
+    const { _id, revision = null, messages, summary } = await getCoachMemory(userId);
     const waiting = wordForWord(messages);
     if (waiting.length < SUMMARISE_AT) return;
     const older = waiting.slice(0, -NEWEST);
@@ -220,33 +231,32 @@ export async function summariseCoachMemory(userId) {
     }, { ...timeLimit(), max_tokens: 600 });
     if (response_metadata?.finish_reason !== WHOLE || !shorter.trim()) return;
 
-    // A newer message or clearing changes lastUsedAt. Then this summary is out of date and must not replace anything.
-    await CoachMemoryModel.updateOne({ user: userId, lastUsedAt }, {
+    // A newer message or clearing changes the revision. Then this summary is out of date and must not replace anything.
+    await CoachMemoryModel.updateOne({ _id, user: userId, revision }, {
       $set: { summary: shorter, messages: messages.map(message => older.includes(message) ? { ...message, summarised: true } : message) },
+      $inc: { revision: 1 },
     });
   } catch (err) {
     logError('langchain.coach_summary_failed', { message: err.message });
   }
 }
 
-/** Forgets the conversation. The time stays, so that a reply still being written cannot bring it back. */
+/** Forgets the conversation. A reply still being written belongs to the generation before, so it cannot come back. */
 export async function clearCoachMemory(userId) {
-  const now = new Date();
-  await CoachMemoryModel.updateOne({ user: userId }, { $set: { messages: [], summary: '', clearedAt: now, lastUsedAt: now } }, { upsert: true });
-}
-
-/** Adds one question and its reply, unless the student cleared the conversation after asking. */
-async function rememberReply(userId, askedAt, question, reply) {
-  const save = upsert => CoachMemoryModel.updateOne({ user: userId, clearedAt: { $not: { $gt: askedAt } } }, {
-    $push: { messages: { $each: [{ role: 'user', content: question }, { role: 'assistant', content: reply }], $slice: -KEEP } },
-    $set: { lastUsedAt: new Date() },
-  }, { upsert });
-  // Each student has one row. So this error means it was cleared, or another first reply has just made it.
-  await save(true).catch(err => {
-    if (err.code !== 11000) throw err;
-    return save(false);
+  await CoachMemoryModel.updateOne({ user: userId }, {
+    $set: { messages: [], summary: '', lastUsedAt: new Date() }, $inc: { generation: 1, revision: 1 },
   });
 }
+
+/**
+ * Adds one question and its reply to the conversation they began in. Two replies at the same time are both kept.
+ * If the student has cleared it meanwhile, or the account is gone, nothing matches and nothing is saved.
+ * Rows from before there were generations have none, which null matches.
+ */
+const rememberReply = ({ _id, user, generation = null }, question, reply) => CoachMemoryModel.updateOne({ _id, user, generation }, {
+  $push: { messages: { $each: [{ role: 'user', content: question }, { role: 'assistant', content: reply }], $slice: -KEEP } },
+  $set: { lastUsedAt: new Date() }, $inc: { revision: 1 },
+});
 
 // ─────────────────────────────────────────────────────────────────
 // 1. EVALUATE ANSWER
@@ -457,8 +467,7 @@ Make questions practical. Mix conceptual and scenario-based.
  * Throws when the AI is unavailable or stops halfway. The message is then not counted and goes back to the student.
  */
 export async function* coachReply(userMessage, userId, userProfile = {}, remember = false) {
-  const askedAt = new Date();
-  const memory = remember ? await getCoachMemory(userId) : { messages: [], summary: '' };
+  const memory = remember ? await openCoachMemory(userId) : { messages: [], summary: '' };
 
   const profile = userProfile.role
     ? `${userProfile.name || 'Student'}, targeting ${userProfile.role}${userProfile.experience ? `, ${userProfile.experience} experience` : ''}`
@@ -485,7 +494,7 @@ Format with short headings, lists, bold text and code blocks only. Never use tab
   if (ending !== WHOLE || !reply.trim()) {
     throw Object.assign(new Error(reply ? 'The reply stopped halfway' : 'The model sent an empty reply'), { tooLong: ending === 'length' });
   }
-  if (remember) await rememberReply(userId, askedAt, userMessage, reply);
+  if (remember) await rememberReply(memory, userMessage, reply);
 }
 
 // ─────────────────────────────────────────────────────────────────
