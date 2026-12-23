@@ -120,13 +120,24 @@ function Applications({ applications, onBrowse }) {
   if (failed) return <ErrorCard message="We couldn’t load your applications." onRetry={retry} />;
   if (loading) return <SkeletonCard label="Loading your applications" />;
   if (!items.length) return <EmptyState icon={Briefcase} title="No applications yet" description="Jobs you apply for will appear here."><button type="button" className="ink-button small" onClick={onBrowse}>See openings</button></EmptyState>;
+  const shared = item => <SharedScore application={item} average={item.job && data?.mockScore} onChange={mockScore => setItems(all => all.map(row => row._id === item._id ? { ...row, mockScore } : row))} />;
   return (
     <ul className="connect-list">
       {items.map(item => item.job ? (
         <Job key={item._id} job={item.job} when={item.createdAt && 'Applied ' + day.format(new Date(item.createdAt))} action={<b className="stage" data-stage={item.status}>{stages[item.status] || item.status}</b>}>
-          <SharedScore application={item} average={data?.mockScore} onChange={mockScore => setItems(all => all.map(row => row._id === item._id ? { ...row, mockScore } : row))} />
+          {shared(item)}
         </Job>
-      ) : <li key={item._id}><div className="connect-row"><p>This listing was removed.</p><b className="stage" data-stage={item.status}>{stages[item.status] || item.status}</b></div></li>)}
+      ) : (
+        <li key={item._id}>
+          <div className="connect-row">
+            <div>
+              {item.removedJob ? <><h2>{item.removedJob.title}</h2><p><b>{item.removedJob.companyName}</b></p><p>The company removed this job, so the details you sent were erased.</p></> : <p>This listing was removed.</p>}
+              {item.mockScore != null && shared(item)}
+            </div>
+            <b className="stage" data-stage={item.status}>{stages[item.status] || item.status}</b>
+          </div>
+        </li>
+      ))}
     </ul>
   );
 }

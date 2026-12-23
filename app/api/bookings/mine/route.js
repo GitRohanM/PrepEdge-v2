@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Booking, TimeSlot, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
+import { bookingFields, bookingPeople } from '@/lib/booking-fields';
 import { formatBooking } from '@/lib/booking-time';
 import { meetingUrl } from '@/lib/interviewer-agenda';
 import { logError } from '@/lib/logger';
@@ -12,21 +13,21 @@ export async function GET(request) {
   if (auth.error) return auth.error;
   await connectDB();
 
-  const user = await User.findById(auth.userId);
+  const user = await User.findById(auth.userId).select('accountType').lean();
   let bookings;
   // An unpaid checkout is not a booking yet. Interviewers also never see failed claims.
 
   if (user.accountType === 'interviewer') {
     bookings = await Booking.find({ interviewer: auth.userId, status: { $nin: ['pending_payment', 'refund_due'] } })
-      .select('-razorpaySignature')
-      .populate('student', 'name email phone')
+      .select(bookingFields.interviewer)
+      .populate('student', bookingPeople.student)
       .populate('service', 'type duration price')
       .populate('slot', 'date startTime endTime isBooked')
       .sort({ createdAt: -1 });
   } else {
     bookings = await Booking.find({ student: auth.userId, status: { $ne: 'pending_payment' } })
-      .select('-razorpaySignature')
-      .populate('interviewer', 'name currentCompany expertise')
+      .select(bookingFields.student)
+      .populate('interviewer', bookingPeople.interviewer)
       .populate('service', 'type duration price')
       .populate('slot', 'date startTime endTime isBooked')
       .sort({ createdAt: -1 });
@@ -43,7 +44,8 @@ async function invite(booking, interviewerId) {
     const interviewer = await User.findById(interviewerId).select('name email').lean();
     const event = await createBookingCalendarEvent({
       title: 'PrepEdge Session: ' + booking.student.name + ' with ' + interviewer.name,
-      description: booking.studentNotes || 'PrepEdge mock interview session',
+      // The student's own notes stay in PrepEdge. A calendar event can be seen in more places.
+      description: 'PrepEdge session. Open PrepEdge to see the details.',
       date: booking.date,
       startTime: booking.startTime,
       durationMinutes: booking.service?.duration || 60,
@@ -96,9 +98,9 @@ export async function PUT(request) {
   const booking = await Booking.findOneAndUpdate(
     { _id: id, interviewer: auth.userId, status: transition?.from || { $in: ['paid', 'confirmed'] } },
     { $set: updates },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true, projection: bookingFields.interviewer }
   )
-    .populate('student', 'name email phone')
+    .populate('student', bookingPeople.student)
     .populate('service', 'type duration price')
     .populate('slot', 'date startTime endTime isBooked');
 

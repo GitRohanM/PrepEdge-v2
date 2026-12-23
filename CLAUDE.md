@@ -135,6 +135,10 @@ The look is a blue room: blue is the room, and yellow is only for the candidate'
 
 Styling combines Tailwind with CSS variables from `app/globals.css` and `app/design.css`. `app/workspace.css` and `app/public.css` cover the dashboard and public pages, and some routes add their own CSS file.
 
+### Personal details
+
+`lib/booking-fields.js` lists what each side of a booking may see; every booking response uses it. Student notes never go into a calendar event. Deleting a job erases what its applicants sent and leaves each student a line in `removedJob`.
+
 ## Tests
 
 Jest runs in jsdom by default. Route tests need `/** @jest-environment node */` on the first line, import the handlers directly, and mock `@/lib/db`, `@/lib/models` and `@/lib/middleware`. No test uses a real database. `jest.setup.js` mocks `next/navigation` and `fetch` globally.

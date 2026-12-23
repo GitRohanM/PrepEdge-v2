@@ -46,6 +46,24 @@ describe('jobs', () => {
     expect(screen.getByRole('button', { name: 'Your applications (1)' })).toBeVisible();
   });
 
+  test('a removed job stays listed, and an old shared score can still be hidden', async () => {
+    serve((url, method) => {
+      if (url.pathname === '/api/jobs') return page('jobs', []);
+      if (method === 'PUT') return { success: true, mockScore: null };
+      return { success: true, mockScore: 72, applications: [
+        { _id: 'a1', job: null, status: 'reviewed', mockScore: null, removedJob: { title: 'Data analyst', companyName: 'Test team' } },
+        { _id: 'a2', job: null, status: 'applied', mockScore: 64 }, // removed before details were erased
+      ] };
+    });
+    render(<JobBoardPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Your applications (2)' }));
+    expect(screen.getByRole('heading', { name: 'Data analyst' })).toBeVisible();
+    expect(screen.getByText(/the details you sent were erased/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop sharing' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /sharing|Share/ })).toBeNull());
+    expect(sent('PUT')).toEqual([{ appId: 'a2', shareScore: false }]);
+  });
+
   test('searches every job on the server and loads further pages without repeats', async () => {
     serve(url => {
       if (url.pathname !== '/api/jobs') return { success: true, applications: [] };

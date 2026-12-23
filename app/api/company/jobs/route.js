@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
-import { JobListing } from '@/lib/models';
+import { JobApplication, JobListing } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { jsonError, safeJson } from '@/lib/api';
 import { jobTypes } from '@/lib/hiring';
@@ -77,7 +77,15 @@ export async function DELETE(request) {
   const body = await safeJson(request);
   if (!validId(body?.id)) return jsonError('Invalid listing');
   await connectDB();
-  const removed = await JobListing.findOneAndDelete({ _id: body.id, company: auth.userId });
-  if (!removed) return jsonError('Listing not found', 404);
+  // Closing it first stops new applications. If a later step fails, the closed job can be deleted again.
+  const job = await JobListing.findOneAndUpdate({ _id: body.id, company: auth.userId }, { $set: { isActive: false } }).select('title companyName').lean();
+  if (!job) return jsonError('Listing not found', 404);
+  const eraseDetails = () => JobApplication.updateMany({ job: job._id }, {
+    $set: { mockScore: null, removedJob: { title: job.title, companyName: job.companyName } },
+    $unset: { name: 1, email: 1, message: 1, resumeUrl: 1 },
+  });
+  await eraseDetails();
+  await JobListing.deleteOne({ _id: job._id });
+  await eraseDetails(); // an application may have arrived in between
   return NextResponse.json({ success: true });
 }
