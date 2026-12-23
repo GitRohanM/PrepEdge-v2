@@ -2,6 +2,7 @@
 const {
   PLANS,
   PLAN_LIMITS,
+  PLAN_FEATURES,
   getEffectivePlan,
   getPlanLimits,
   planAllows,
@@ -110,6 +111,11 @@ describe('planAllows()', () => {
     const u = { plan: 'pro', planExpiresAt: past };
     expect(planAllows(u, 'studyPlanEnabled')).toBe(false);
   });
+});
+
+test('analytics are offered on Free, and never sold as a paid extra', () => {
+  expect(PLAN_FEATURES.free.join()).toMatch(/analytics/i);
+  expect([...PLAN_FEATURES.pro, ...PLAN_FEATURES.elite].join()).not.toMatch(/analytics/i);
 });
 
 describe('getPlanLimits() and quota numbers', () => {

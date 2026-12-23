@@ -8,7 +8,7 @@ import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { Confirm } from '@/components/practice/Confirm';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
-import { cycleDurationDays, PLAN_FEATURES, PLANS, priceFor } from '@/lib/plans';
+import { cycleDurationDays, PLAN_FEATURES, PLANS, priceFor, UNLIMITED_NOTE } from '@/lib/plans';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 import '../connect.css';
 import '../account.css';
@@ -159,6 +159,7 @@ export default function BillingPage() {
             );
           })}
         </div>
+        <p className="billing-help">{UNLIMITED_NOTE}</p>
         {notice && <p className="form-error" role="alert">{notice}</p>}
       </section>
 
