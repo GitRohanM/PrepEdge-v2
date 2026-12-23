@@ -152,7 +152,8 @@ const resumeParser = StructuredOutputParser.fromZodSchema(
 const questionsParser = StructuredOutputParser.fromZodSchema(
   z.array(z.object({
     text:        z.string(),
-    category:    z.string(),
+    kind:        z.string().describe('"Technical" or "Behavioural", whichever the question really is'),
+    category:    z.string().describe('The topic, for example "Databases" or "Teamwork"'),
     difficulty:  z.enum(['Easy','Medium','Hard']),
     keyConcepts: z.array(z.string()),
     followUp:    z.string(),
@@ -374,7 +375,18 @@ IMPORTANT RULES:
 // ─────────────────────────────────────────────────────────────────
 /** Gives `count` questions that fit the request, or fewer when the AI is unavailable and too few are built in. */
 /**
- * Questions for one round. The model's own are checked first: it can repeat itself or ignore the level.
+ * What kind of question this really is, or null when its own labels disagree or its words don't fit.
+ * A behavioural question always asks about the student, so "What is TCP?" can never pass as one.
+ */
+function kindOf({ text, kind, category }) {
+  const named = label => /^\s*(behaviou?ral|star|hr)\b/i.test(label) ? 'Behavioural' : /^\s*technical\s*$/i.test(label) ? 'Technical' : null;
+  const claimed = named(kind);
+  const agrees = [null, claimed].includes(named(category)); // most categories are topics, such as "Databases"
+  return agrees && (claimed !== 'Behavioural' || /\byour?\b/i.test(text)) ? claimed : null;
+}
+
+/**
+ * Questions for one round. The model's own are checked first: it can repeat itself or ignore the level or type.
  * Built-in ones fill what is missing, so fewer than `count` come back only when neither has enough.
  */
 export async function generateQuestions(role, difficulty, count, existingQuestions = [], questionType = 'Mixed') {
@@ -406,10 +418,10 @@ Make questions practical. Mix conceptual and scenario-based.
       format_instructions: formatInstructions,
     }, timeLimit());
 
-    const fitting = uniqueQuestions(questions, existingQuestions)
-      .map(question => /behaviou?ral/i.test(question.category) || questionType === 'Behavioural' ? { ...question, category: 'Behavioural' } : question)
-      .filter(question => (difficulty === 'Mixed' || question.difficulty === difficulty) && !(questionType === 'Technical' && question.category === 'Behavioural'))
-      .slice(0, count).map(question => ({ ...question, isAIGenerated: true }));
+    const asked = questions.map(question => ({ ...question, kind: kindOf(question) }))
+      .filter(({ kind, difficulty: level }) => kind && (questionType === 'Mixed' || kind === questionType) && (difficulty === 'Mixed' || level === difficulty));
+    const fitting = uniqueQuestions(asked, existingQuestions).slice(0, count)
+      .map(({ kind, ...question }) => ({ ...question, category: kind === 'Behavioural' ? kind : question.category, isAIGenerated: true }));
     if (fitting.length === count) return fitting;
 
     logWarn('langchain.questions_filled', { asked: count, sent: questions.length, fitting: fitting.length });

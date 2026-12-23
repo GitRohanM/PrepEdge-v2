@@ -24,7 +24,7 @@ const texts = async (role, difficulty, questionType = 'Technical') => (await gen
 
 const isDown = () => fetch.mockImplementation(async () => Response.json({ error: { message: 'Invalid API key' } }, { status: 401 }));
 const writes = list => fetch.mockImplementationOnce(async () => Response.json({ choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: JSON.stringify(list) } }], usage: {} }));
-const written = count => Array.from({ length: count }, (_, i) => ({ text: `Written question ${i}?`, category: 'Data', difficulty: 'Medium', keyConcepts: ['join'], followUp: '' }));
+const written = count => Array.from({ length: count }, (_, i) => ({ text: `Written question ${i}?`, kind: 'Technical', category: 'Data', difficulty: 'Medium', keyConcepts: ['join'], followUp: '' }));
 const prompt = () => JSON.parse(fetch.mock.calls[0][1].body).messages[0].content;
 const post = async (handler, body) => {
   const response = await handler(new Request('https://example.invalid/api', { method: 'POST', body: JSON.stringify(body) }));
@@ -130,12 +130,39 @@ test('when nothing the AI sent fits and too few are built in, the interview is g
   expect(await Session.countDocuments()).toBe(0);
 });
 
-test('a technical round leaves out behavioural questions, and a behavioural one is labelled as such', async () => {
-  const [first, ...rest] = written(3);
-  writes([{ ...first, category: 'Behavioral' }, ...rest]);
-  expect((await generateQuestions('Data Scientist', 'Medium', 3, [], 'Technical')).filter(question => question.isAIGenerated)).toHaveLength(2);
-  writes(written(3).map(question => ({ ...question, category: 'STAR' })));
-  expect((await generateQuestions('Data Scientist', 'Medium', 3, [], 'Behavioural')).map(question => question.category)).toEqual(['Behavioural', 'Behavioural', 'Behavioural']);
+describe('the type of a question from the AI', () => {
+  const [base] = written(1);
+  const about = (text, fields) => ({ ...base, text, kind: 'Behavioural', category: 'Teamwork', ...fields });
+  const fromAI = async (type, list) => {
+    writes(list);
+    const round = await generateQuestions('Data Scientist', 'Medium', 3, [], type);
+    expect(round).toHaveLength(3); // built-in ones fill the rest
+    return round.filter(question => question.isAIGenerated).map(({ text, category }) => [text, category]);
+  };
+
+  test('technical questions never pass as behavioural ones, whatever they are called', async () => {
+    expect(await fromAI('Behavioural', [
+      about('What is TCP?', { kind: 'Technical', category: 'Networking' }),
+      about('Define ACID.', { category: 'Databases' }), // the wrong kind, and nothing about the student
+      about('How do you index a table?', { category: 'Technical' }), // two labels that disagree
+    ])).toEqual([]);
+  });
+
+  test('real behavioural questions are kept, and get the name the app uses', async () => {
+    expect(await fromAI('Behavioural', [
+      about('Tell me about a conflict you solved.', { category: 'STAR method' }), about('Describe your proudest project.', { kind: 'behavioral' }), about('What is a join?'),
+    ])).toEqual([['Tell me about a conflict you solved.', 'Behavioural'], ['Describe your proudest project.', 'Behavioural']]);
+  });
+
+  test('a technical round leaves out behavioural ones and keeps the topics', async () => {
+    expect(await fromAI('Technical', [about('Tell me about a conflict you solved.'), about('What is a join?', { kind: 'Technical', category: 'Databases' }), about('What is a view?', { kind: '' })]))
+      .toEqual([['What is a join?', 'Databases']]);
+  });
+
+  test('a mixed round takes both', async () => {
+    expect(await fromAI('Mixed', [about('Tell me about a conflict you solved.'), about('What is a join?', { kind: 'Technical', category: 'Databases' }), about('What is a view?', { category: 'Technical' })]))
+      .toEqual([['Tell me about a conflict you solved.', 'Behavioural'], ['What is a join?', 'Databases']]);
+  });
 });
 
 test('a skipped question is not counted as answered when the round is opened again', async () => {
