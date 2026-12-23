@@ -6,13 +6,25 @@ import { listingState } from '@/lib/hiring';
 import { jsonError, safeJson } from '@/lib/api';
 import { requireAuth } from '@/lib/middleware';
 
+/**
+ * The student agrees to share one number, the one on their screen. If their average has changed since,
+ * nothing is shared or sent, and they see the new number first.
+ */
+async function agreedScore(userId, shownScore) {
+  const { score, rounds } = await applicationScore(userId);
+  if (score !== null && score === shownScore) return { score };
+  const message = score === null ? 'You have no interviews scored by AI to share right now.'
+    : `Your practice average is now ${score}%. Check the new number, then choose again.`;
+  return { changed: jsonError(message, 409, { code: 'SCORE_CHANGED', mockScore: score, scoredRounds: rounds }) };
+}
+
 // POST — student applies for a job
 export async function POST(request) {
   const auth = await requireAuth(request, { accountType: 'student' });
   if (auth.error) return auth.error;
   await connectDB();
 
-  const { jobId, message, shareScore } = await safeJson(request) || {};
+  const { jobId, message, shareScore, shownScore } = await safeJson(request) || {};
   if (typeof jobId !== 'string' || !/^[a-f\d]{24}$/i.test(jobId)) return NextResponse.json({ success:false, message:'Job ID required' }, { status:400 });
 
   const [user, job] = await Promise.all([
@@ -27,8 +39,11 @@ export async function POST(request) {
   const existing = await JobApplication.findOne({ job:jobId, student:auth.userId });
   if (existing) return NextResponse.json({ success:false, message:'You have already applied for this job', code:'ALREADY_APPLIED' }, { status:400 });
 
+  const { score = null, changed } = shareScore === true ? await agreedScore(auth.userId, shownScore) : {};
+  if (changed) return changed;
+
   const application = await JobApplication.create({
-    mockScore: shareScore === true ? (await applicationScore(auth.userId)).score : null,
+    mockScore: score,
     job:      jobId,
     student:  auth.userId,
     name:     user?.name,
@@ -66,13 +81,13 @@ export async function GET(request) {
 export async function PUT(request) {
   const auth = await requireAuth(request, { accountType: 'student' });
   if (auth.error) return auth.error;
-  const { appId, shareScore } = await safeJson(request) || {};
+  const { appId, shareScore, shownScore } = await safeJson(request) || {};
   if (typeof appId !== 'string' || !/^[a-f\d]{24}$/i.test(appId) || typeof shareScore !== 'boolean') {
     return jsonError('Invalid score sharing request');
   }
   await connectDB();
-  const mockScore = shareScore ? (await applicationScore(auth.userId)).score : null;
-  if (shareScore && mockScore === null) return jsonError('You have no interviews scored by AI yet, so there is nothing to share.');
+  const { score: mockScore = null, changed } = shareScore ? await agreedScore(auth.userId, shownScore) : {};
+  if (changed) return changed;
   const saved = await JobApplication.findOneAndUpdate(
     // Sharing can always be stopped, but not started again once the job is gone.
     { _id: appId, student: auth.userId, ...(shareScore && { removedJob: null }) }, { $set: { mockScore } }, { new: true, runValidators: true }

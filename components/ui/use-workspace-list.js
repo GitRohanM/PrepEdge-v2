@@ -29,5 +29,5 @@ export function useWorkspaceList(url, key) {
     return () => controller.abort();
   }, [url, key, attempt]);
 
-  return { items, setItems, data, loading, failed, retry: () => setAttempt(n => n + 1) };
+  return { items, setItems, data, setData, loading, failed, retry: () => setAttempt(n => n + 1) };
 }

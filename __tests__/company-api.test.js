@@ -3,8 +3,9 @@ import { PUT as stage } from '@/app/api/company/applicants/route';
 import { POST as create, PUT as update } from '@/app/api/company/jobs/route';
 import { GET as browse } from '@/app/api/jobs/route';
 import { POST as apply, PUT as share } from '@/app/api/jobs/apply/route';
-import { JobApplication, JobListing, Session, User } from '@/lib/models';
+import { JobApplication, JobListing, User } from '@/lib/models';
 import { sendNotification } from '@/lib/api';
+import { applicationScore } from '@/lib/application-score';
 import { sendApplicationStatusEmail } from '@/lib/email';
 import { listingWindow } from '@/lib/hiring';
 
@@ -17,6 +18,7 @@ jest.mock('@/lib/api', () => ({
   jsonError: (message, status = 400) => Response.json({ success: false, message }, { status }),
   sendNotification: jest.fn(),
 }));
+jest.mock('@/lib/application-score', () => ({ applicationScore: jest.fn() }));
 jest.mock('@/lib/email', () => ({ sendApplicationStatusEmail: jest.fn() }));
 jest.mock('@/lib/models', () => ({
   JobListing: {
@@ -24,7 +26,6 @@ jest.mock('@/lib/models', () => ({
     findOneAndUpdate: jest.fn(), aggregate: jest.fn(), countDocuments: jest.fn(),
   },
   JobApplication: { findOne: jest.fn(), findOneAndUpdate: jest.fn(), create: jest.fn() },
-  Session: { find: jest.fn() },
   User: { findById: jest.fn() },
 }));
 
@@ -125,20 +126,14 @@ test.each([{ ...live, isDraft: true }, { ...live, isActive: false }, { ...live, 
   }
 );
 
-test('applications ignore client scores, default to private and average only completed scored rounds on opt-in', async () => {
+test('an application is private unless the student agrees to share the average', async () => {
   JobListing.findById.mockReturnValue({ lean: async () => ({ ...live, createdAt: expired, publishedAt: new Date() }) });
   await apply(req({ jobId: id, mockScore: 100 }));
   expect(JobApplication.create).toHaveBeenCalledWith(expect.objectContaining({ mockScore: null }));
-  expect(Session.find).not.toHaveBeenCalled();
-  Session.find.mockReturnValue(selected([
-    { summary: { avgScore: 91, answeredQuestions: 4 } },
-    { summary: { avgScore: 0, answeredQuestions: 1 } },
-    { summary: { avgScore: 0, answeredQuestions: 0 } },
-    { summary: { avgScore: null } },
-    { summary: { avgScore: 90, answeredQuestions: 2 }, answers: [{ evaluation: { modelUsed: 'groq/test' } }, { evaluation: { modelUsed: 'rule-based-fallback' } }] },
-  ]));
-  await apply(req({ jobId: id, shareScore: true, mockScore: 100 }));
-  expect(Session.find).toHaveBeenCalledWith({ user: 'owner', status: 'completed' });
+  expect(applicationScore).not.toHaveBeenCalled();
+  applicationScore.mockResolvedValue({ score: 46, rounds: 2 });
+  await apply(req({ jobId: id, shareScore: true, shownScore: 46, mockScore: 100 }));
+  expect(applicationScore).toHaveBeenCalledWith('owner');
   expect(JobApplication.create).toHaveBeenLastCalledWith(expect.objectContaining({ mockScore: 46, student: 'owner' }));
 });
 
@@ -148,7 +143,7 @@ test('sharing can be withdrawn per owned application, and no score is invented f
   expect(JobApplication.findOneAndUpdate).toHaveBeenCalledWith(
     { _id: id, student: 'owner' }, { $set: { mockScore: null } }, expect.anything()
   );
-  Session.find.mockReturnValue(selected([]));
-  expect((await share(req({ appId: id, shareScore: true }))).status).toBe(400);
+  applicationScore.mockResolvedValue({ score: null, rounds: 0 });
+  expect((await share(req({ appId: id, shareScore: true, shownScore: null }))).status).toBe(409);
   expect(JobApplication.findOneAndUpdate).toHaveBeenCalledTimes(1);
 });

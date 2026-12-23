@@ -36,11 +36,22 @@ function Job({ job, when, children, action }) {
   );
 }
 
-function Apply({ job, average, rounds, applied, onApplied }) {
+/** Runs one request. If the average changed meanwhile, the page shows the new number before anything is shared. */
+async function withAverage(request, onAverage) {
+  try {
+    return await request();
+  } catch (problem) {
+    if (problem.data?.code === 'SCORE_CHANGED') onAverage(problem.data);
+    throw problem;
+  }
+}
+
+function Apply({ job, average, rounds, applied, onApplied, onAverage }) {
   const [message, setMessage] = useState('');
   const [shareScore, setShareScore] = useState(false);
   async function send() {
-    const data = await sendJson('/api/jobs/apply', 'POST', { jobId: job._id, message, shareScore });
+    const data = await withAverage(() => sendJson('/api/jobs/apply', 'POST', { jobId: job._id, message, shareScore, ...(shareScore && { shownScore: average }) }),
+      changed => { setShareScore(false); onAverage(changed); });
     onApplied({ ...data.application, job });
   }
   return (
@@ -58,16 +69,16 @@ function Apply({ job, average, rounds, applied, onApplied }) {
   );
 }
 
-function SharedScore({ application, average, onChange }) {
+function SharedScore({ application, average, onChange, onAverage }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const shared = application.mockScore != null;
-  if (!shared && average == null) return null;
+  if (!shared && average == null && !error) return null;
   async function toggle() {
     setBusy(true);
     setError('');
     try {
-      const data = await sendJson('/api/jobs/apply', 'PUT', { appId: application._id, shareScore: !shared });
+      const data = await withAverage(() => sendJson('/api/jobs/apply', 'PUT', { appId: application._id, shareScore: !shared, ...(!shared && { shownScore: average }) }), onAverage);
       onChange(data.mockScore);
     } catch (problem) {
       setError(problem.message);
@@ -77,7 +88,7 @@ function SharedScore({ application, average, onChange }) {
   return (
     <>
       <p className="shared-score">{shared ? `This company can see your practice average of ${application.mockScore}%.` : 'Your practice average is hidden from this company.'}{' '}
-        <button type="button" disabled={busy} onClick={toggle}>{busy ? 'Updating…' : shared ? 'Stop sharing' : `Share ${average}%`}</button>
+        {(shared || average != null) && <button type="button" disabled={busy} onClick={toggle}>{busy ? 'Updating…' : shared ? 'Stop sharing' : `Share ${average}%`}</button>}
       </p>
       {error && <p className="form-error" role="alert">{error}</p>}
     </>
@@ -106,7 +117,7 @@ function Openings({ applications }) {
           <ul className="connect-list">
             {list.items.map(job => (
               <Job key={job._id} job={job} when={listingAge(job)}
-                action={!applications.loading && <Apply job={job} average={applications.data?.mockScore} rounds={applications.data?.scoredRounds} applied={applied.has(job._id)} onApplied={saved => applications.setItems(all => [saved, ...all])} />} />
+                action={!applications.loading && <Apply job={job} average={applications.data?.mockScore} rounds={applications.data?.scoredRounds} applied={applied.has(job._id)} onAverage={applications.updateAverage} onApplied={saved => applications.setItems(all => [saved, ...all])} />} />
             ))}
           </ul>
           <LoadMore list={list} label="Show more jobs" />
@@ -120,7 +131,7 @@ function Applications({ applications, onBrowse }) {
   if (failed) return <ErrorCard message="We couldn’t load your applications." onRetry={retry} />;
   if (loading) return <SkeletonCard label="Loading your applications" />;
   if (!items.length) return <EmptyState icon={Briefcase} title="No applications yet" description="Jobs you apply for will appear here."><button type="button" className="ink-button small" onClick={onBrowse}>See openings</button></EmptyState>;
-  const shared = item => <SharedScore application={item} average={item.job && data?.mockScore} onChange={mockScore => setItems(all => all.map(row => row._id === item._id ? { ...row, mockScore } : row))} />;
+  const shared = item => <SharedScore application={item} average={item.job && data?.mockScore} onAverage={applications.updateAverage} onChange={mockScore => setItems(all => all.map(row => row._id === item._id ? { ...row, mockScore } : row))} />;
   return (
     <ul className="connect-list">
       {items.map(item => item.job ? (
@@ -143,7 +154,9 @@ function Applications({ applications, onBrowse }) {
 }
 
 export default function JobBoardPage() {
-  const applications = useWorkspaceList('/api/jobs/apply', 'applications');
+  const list = useWorkspaceList('/api/jobs/apply', 'applications');
+  const updateAverage = ({ mockScore, scoredRounds }) => list.setData(data => ({ ...data, mockScore, scoredRounds }));
+  const applications = { ...list, updateAverage };
   const [view, setView] = useState('openings');
   return (
     <div className="tool-page connect-page">
