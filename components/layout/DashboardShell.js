@@ -17,6 +17,7 @@ import { DemoBar } from '@/components/demo/DemoBar';
 import { DEMO } from '@/lib/demo/mode';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 
+const entrance = () => DEMO ? '/demo' : '/login'; // the demo has no passwords
 const UserContext = createContext(null);
 export const useWorkspaceUser = () => useContext(UserContext);
 
@@ -120,14 +121,14 @@ export default function DashboardShell({ children, navItems, roleName, accountTy
     fetchWithSession('/api/users/me', { cache: 'no-store', signal: controller.signal })
       .then(r => r.json())
       .then(data => {
-        if (!data.success || !data.user) return router.replace('/login');
+        if (!data.success || !data.user) return router.replace(entrance());
         if (accountTypeCheck && !accountTypeCheck(data.user)) {
           const destination = dashboardPath(data.user);
-          return router.replace(destination === basePath ? '/login' : destination);
+          return router.replace(destination === basePath ? entrance() : destination);
         }
         setUser(data.user);
       })
-      .catch(() => { if (!controller.signal.aborted) router.replace('/login'); });
+      .catch(() => { if (!controller.signal.aborted) router.replace(entrance()); });
     const refresh = e => { if (e.detail) setUser(e.detail); };
     window.addEventListener('prepedge:user-updated', refresh);
     return () => {
@@ -140,7 +141,7 @@ export default function DashboardShell({ children, navItems, roleName, accountTy
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
     localStorage.removeItem('user');
     localStorage.removeItem(DRAFT_KEY);
-    router.replace('/login');
+    router.replace(entrance());
   }
 
   if (!user) return <Loading />;

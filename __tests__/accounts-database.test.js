@@ -8,12 +8,14 @@ import { POST as socialLogin } from '@/app/api/auth/oauth-session/route';
 import { auth, authOptions } from '@/lib/auth-options';
 import { applyRouteRateLimit } from '@/lib/api';
 import { generateAccessToken, generateRefreshToken, verifyAccessToken } from '@/lib/auth';
+import { OWNER } from '@/lib/demo/visits';
 import { requireAuth } from '@/lib/middleware';
-import { CoachMemory, RateLimitCounter, User } from '@/lib/models';
+import * as models from '@/lib/models';
 import { findOrCreateSocialUser } from '@/lib/social-login';
 import { consumeUsage, releaseUsage } from '@/lib/usage';
 import { withTemporaryDatabase } from '../test-utils/database';
 
+const { CoachMemory, RateLimitCounter, User } = models;
 let mockCookies = [];
 jest.mock('@/lib/db', () => ({ connectDB: jest.fn() }));
 jest.mock('@/lib/auth', () => {
@@ -273,4 +275,15 @@ describe('renewing a login', () => {
     auth.mockResolvedValue(await provider());
     expect((await socialLogin()).status).toBe(200);
   });
+});
+
+test('only the demo site removes people by itself, never the main site', async () => {
+  for (const name of Object.keys(OWNER)) {
+    const timed = (await models[name].collection.indexes()).filter(index => 'expireAfterSeconds' in index);
+    expect([name, timed]).toEqual([name, []]);
+  }
+  const user = await User.create({ name: 'Asha', email: 'asha@example.com' });
+  await CoachMemory.create({ user: user._id });
+  expect(await stored('asha@example.com')).not.toHaveProperty('demoExpiresAt');
+  expect(await CoachMemory.findOne().lean()).not.toHaveProperty('demoExpiresAt');
 });
