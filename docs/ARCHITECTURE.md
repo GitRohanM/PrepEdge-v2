@@ -85,9 +85,9 @@ PrepEdge follows a **monolithic Next.js architecture** with clear separation of 
 │ accountType         │  │       │ mode                │
 │ plan (free/pro/elite)│ │       │ status              │
 │ usage {}            │  │       │ answers [] (embed)  │
-│ stats {}            │  │       │ summary {}          │
-│ isAdmin             │  │       │ completedAt         │
-│ provider            │  │       └─────────────────────┘
+│ isAdmin             │  │       │ summary {}          │
+│ provider            │  │       │ completedAt         │
+│                     │  │       └─────────────────────┘
 │ isVerified          │  │
 └─────────────────────┘  │       ┌─────────────────────┐
          │               │       │      RESUME         │

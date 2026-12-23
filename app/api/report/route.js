@@ -33,7 +33,7 @@ export async function GET(request) {
         .select('-answers.userAnswer') // trim payload — full answers only fetched per-session
         .lean(),
       User.findById(auth.userId)
-        .select('name email stats plan')
+        .select('name email plan')
         .lean(),
     ]);
 

@@ -101,7 +101,7 @@ const body = await safeJson(request); // null on invalid JSON; strips $-prefixed
 
 ### Data model
 
-All 16 Mongoose models are in `lib/models.js`. Interview answers and community replies are embedded documents. `User` holds the current plan, usage counters, lifetime stats and cached study plan, while `Subscription` holds payment history.
+All 16 Mongoose models are in `lib/models.js`. Interview answers and community replies are embedded documents. `User` holds the current plan, usage counters and cached study plan, while `Subscription` holds payment history. A student's averages and totals are never stored: `lib/student-rounds.js` loads their finished rounds without the long texts, and `lib/student-progress.js` works the numbers out, so deleting a round corrects them all.
 
 ### Plans and quotas
 

@@ -57,7 +57,6 @@ export async function POST() {
         role:        user.role,
         accountType: user.accountType,
         isAdmin:     user.isAdmin,
-        stats:       user.stats,
       },
     });
 
