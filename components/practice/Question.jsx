@@ -68,7 +68,7 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, o
 
   const left = SUGGESTED_SECONDS - elapsed;
   const status = {
-    idle: text ? 'Record more' : 'Record your answer', asking: 'Waiting for your microphone…',
+    idle: text ? 'Record more' : 'Record your answer in English', asking: 'Waiting for your microphone…',
     recording: 'Recording ' + clock(recorder.seconds), transcribing: 'Turning your voice into text…',
   }[recorder.status];
 

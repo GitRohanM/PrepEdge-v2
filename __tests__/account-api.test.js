@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'fs/promises';
 import { DELETE, GET, PUT } from '@/app/api/notifications/route';
 import { POST as upload } from '@/app/api/users/profile-photo/route';
 import { Notification, User } from '@/lib/models';
+import { photoProblem } from '@/lib/photo-rules';
 
 jest.mock('fs/promises', () => ({ mkdir: jest.fn(), writeFile: jest.fn() }));
 jest.mock('@/lib/db', () => ({ connectDB: jest.fn() }));
@@ -39,6 +40,25 @@ describe('profile photo', () => {
     const data = await (await upload(photo('page.html', 'image/png'))).json();
     expect(data.profilePhoto).toMatch(/\.png$/);
     expect((await upload(photo('a.svg', 'image/svg+xml'))).status).toBe(400);
+  });
+
+  test('the page and the server follow the same rules', async () => {
+    const sized = (type, size) => { const file = new File([new Uint8Array(size)], 'me', { type }); const form = new FormData(); form.append('file', file); return [photoProblem(file), new Request('http://test/api', { method: 'POST', body: form })]; };
+    User.findByIdAndUpdate.mockReturnValue({ lean: async () => null });
+    for (const [type, size, allowed] of [['image/webp', 2 * 1024 * 1024, true], ['image/png', 2 * 1024 * 1024 + 1, false], ['image/gif', 10, false], ['', 10, false], ['constructor', 10, false]]) {
+      const [problem, request] = sized(type, size);
+      expect([type, problem === null, (await upload(request)).status]).toEqual([type, allowed, allowed ? 200 : 400]);
+    }
+  });
+
+  test('a live site without photo storage says so, and never writes to its own disk', async () => {
+    jest.replaceProperty(process, 'env', { ...process.env, NODE_ENV: 'production', CLOUDINARY_CLOUD_NAME: '' });
+    const response = await upload(photo('me.png', 'image/png'));
+    expect(response.status).toBe(503);
+    expect((await response.json()).message).toMatch(/your photo hasn’t changed/);
+    expect(mkdir).not.toHaveBeenCalled();
+    expect(User.findByIdAndUpdate).not.toHaveBeenCalled();
+    jest.restoreAllMocks();
   });
 
   test('a host that cannot save files gives a clear message', async () => {

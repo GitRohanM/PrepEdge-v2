@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ProfileAvatar } from '@/components/ui/profile-avatar'
 import { fetchWithSession } from '@/lib/fetch-with-session';
+import { PHOTO_HELP, PHOTO_TYPES, photoProblem } from '@/lib/photo-rules';
 
 export function ProfilePhotoPicker({ value, onChange, name, square = false, title = 'Profile Photo', description = 'Upload an image from your device.' }) {
   const inputRef = useRef(null)
@@ -35,12 +36,10 @@ export function ProfilePhotoPicker({ value, onChange, name, square = false, titl
   const onFileChange = (event) => {
     const file = event.target.files?.[0]
     if (!file) return
-    if (!file.type.startsWith('image/')) {
-      setError('Please choose an image file.')
-      return
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      setError('Please choose an image smaller than 2 MB.')
+    const problem = photoProblem(file)
+    if (problem) {
+      setError(problem)
+      event.target.value = '' // lets the same file be chosen again
       return
     }
 
@@ -79,7 +78,7 @@ export function ProfilePhotoPicker({ value, onChange, name, square = false, titl
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <input aria-label={title} ref={inputRef} type="file" accept="image/*" className="hidden" onChange={onFileChange} />
+        <input aria-label={title} ref={inputRef} type="file" accept={Object.keys(PHOTO_TYPES).join(',')} className="hidden" onChange={onFileChange} />
         <Button type="button" onClick={openPicker} disabled={uploading}>{uploading ? 'Uploading...' : 'Upload From Device'}</Button>
         {value && (
           <Button type="button" variant="secondary" onClick={removePhoto} disabled={uploading}>
@@ -87,8 +86,8 @@ export function ProfilePhotoPicker({ value, onChange, name, square = false, titl
           </Button>
         )}
       </div>
-      <p className="text-xs text-muted-foreground mt-3">Accepted: JPG, PNG, WEBP. Max size: 2 MB.</p>
-      {error && <p className="text-xs text-negative mt-2">{error}</p>}
+      <p className="text-xs text-muted-foreground mt-3">{PHOTO_HELP}.</p>
+      {error && <p role="alert" className="text-xs text-negative mt-2">{error}</p>}
     </div>
   )
 }

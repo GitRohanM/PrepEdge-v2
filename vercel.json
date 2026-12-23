@@ -10,6 +10,9 @@
     "app/api/interviews/start/route.js": {
       "maxDuration": 30
     },
+    "app/api/interviews/transcribe/route.js": {
+      "maxDuration": 30
+    },
     "app/api/resume/analyze/route.js": {
       "maxDuration": 30
     },

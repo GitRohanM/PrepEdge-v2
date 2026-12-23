@@ -25,7 +25,7 @@ There is also a resume review, an AI coach, study plans, a community, paid exper
 
 ```mermaid
 flowchart LR
-    B["Browser<br/>React 19"] -->|"answers, bookings, jobs"| A["Next.js 16 on Vercel<br/>pages and 58 API routes"]
+    B["Browser<br/>React 19"] -->|"answers, bookings, jobs"| A["Next.js 16 on Vercel<br/>pages and 57 API routes"]
     A --> M[("MongoDB")]
     A -->|"scores, questions, transcripts"| G["Groq<br/>language model and Whisper"]
     A -->|"orders"| R["Razorpay"]
