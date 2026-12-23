@@ -48,7 +48,6 @@ test('a second try is kept beside the first answer, which still decides the scor
   scored(95);
   expect((await send(second, { retry: true })).status).toBe(200); // still possible from the results
   expect(await stored()).toMatchObject({ status: 'completed', summary: { avgScore: 40 }, answers: [{ userAnswer: first, retry: { evaluation: { score: 95 } } }, {}] });
-  expect((await User.findById(user._id)).stats).toMatchObject({ totalSessions: 1, bestScore: 40 });
 });
 
 test('a second try needs a first answer, enough words and the right owner', async () => {

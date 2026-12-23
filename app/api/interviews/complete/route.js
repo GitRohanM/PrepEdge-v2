@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
-import { Session, User } from '@/lib/models';
+import { Session } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
-import { safeJson } from '@/lib/api';
+import { jsonError, safeJson } from '@/lib/api';
+import { objectId } from '@/lib/admin/server';
 import { logError } from '@/lib/logger';
 
 export async function POST(request) {
@@ -12,44 +13,26 @@ export async function POST(request) {
   try {
     await connectDB();
 
-    const body = await safeJson(request);
-    const { sessionId } = body || {};
-    if (!sessionId) return NextResponse.json({ success: false, message: 'sessionId is required' }, { status: 400 });
+    const { sessionId } = await safeJson(request) || {};
+    if (!objectId(sessionId)) return jsonError('sessionId is required');
+    const own = { _id: sessionId, user: auth.userId };
 
-    const session = await Session.findById(sessionId);
-    if (!session || session.user.toString() !== auth.userId) {
-      return NextResponse.json({ success: false, message: 'Session not found' }, { status: 404 });
+    // Closing the round first means no answer can arrive after its summary is worked out.
+    const session = await Session.findOneAndUpdate(
+      { ...own, status: { $ne: 'completed' } },
+      { $set: { status: 'completed', completedAt: new Date() } },
+      { returnDocument: 'after' }
+    ) || await Session.findOne(own);
+    if (!session) return jsonError('Session not found', 404);
+
+    // A repeated request gets the saved summary, or finishes one that was interrupted.
+    if (!session.summary.totalQuestions) {
+      session.computeSummary();
+      await Session.updateOne(own, { $set: { summary: session.summary } });
     }
-
-    // Idempotent — return existing summary if already completed
-    if (session.status === 'completed') {
-      return NextResponse.json({ success: true, summary: session.summary });
-    }
-
-    session.computeSummary();
-    session.status      = 'completed';
-    session.completedAt = new Date();
-    await session.save();
-
-    // Update user lifetime stats — non-fatal if this fails
-    if (session.summary?.avgScore !== undefined) {
-      try {
-        const user = await User.findById(auth.userId);
-        if (user) {
-          await user.updateStats(
-            session.summary.avgScore,
-            session.summary.answeredQuestions || session.answers.length
-          );
-        }
-      } catch (statsErr) {
-        // Don't fail the whole request if stat update fails
-        logError('interviews.complete_stats_update_failed', { message: statsErr.message, sessionId });
-      }
-    }
-
     return NextResponse.json({ success: true, summary: session.summary });
   } catch (err) {
     logError('interviews.complete_failed', { message: err.message });
-    return NextResponse.json({ success: false, message: 'Failed to complete session. Please try again.' }, { status: 500 });
+    return jsonError('Failed to complete session. Please try again.', 500);
   }
 }

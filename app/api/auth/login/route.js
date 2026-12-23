@@ -59,7 +59,7 @@ export async function POST(request) {
 
     const response = NextResponse.json({
       success: true,
-      user: { id: user._id, name: user.name, email: user.email, role: user.role, stats: user.stats, isAdmin: user.isAdmin, accountType: user.accountType },
+      user: { id: user._id, name: user.name, email: user.email, role: user.role, isAdmin: user.isAdmin, accountType: user.accountType },
     });
     setAuthCookies(response, user._id);
     logInfo('auth.login_success', { ...getRequestMeta(request), userId: user._id.toString(), accountType: user.accountType });

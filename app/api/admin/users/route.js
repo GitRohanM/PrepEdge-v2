@@ -2,7 +2,7 @@ import { User } from '@/lib/models';
 import { jsonError, safeJson } from '@/lib/api';
 import { adminRoute, objectId, ok, pageOf, recordChange, searchFilter } from '@/lib/admin/server';
 
-const fields = 'name email role accountType stats isAdmin isActive isVerified createdAt lastLogin companyName currentCompany isApprovedInterviewer expertise yearsOfExperience interviewerBio city linkedin';
+const fields = 'name email role accountType isAdmin isActive isVerified createdAt lastLogin companyName currentCompany isApprovedInterviewer expertise yearsOfExperience interviewerBio city linkedin';
 export const GET = adminRoute(async (request, auth, params) => {
   const filter = searchFilter(params, ['name', 'email', 'companyName']);
   const role = params.get('role');
