@@ -7,14 +7,18 @@ import { SkeletonCard } from './skeleton-card';
 import { Button } from './button';
 import { Badge } from './badge';
 import { fetchWithSession } from '@/lib/fetch-with-session';
+import { sendJson } from '@/lib/send-json';
+
+/** Sent after a change. `detail.update` applies the same change to a list of notifications. */
+export const NOTIFICATIONS_CHANGED = 'prepedge:notifications-changed';
 
 export function NotificationBell({ className, basePath = '/dashboard' }) {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showDropdown, setShowDropdown] = useState(false);
   const [loading, setLoading] = useState(false);
-
   const [failed, setFailed] = useState(false);
+  const [error, setError] = useState('');
 
   const loadNotifications = async () => {
     setLoading(true);
@@ -24,7 +28,7 @@ export function NotificationBell({ className, basePath = '/dashboard' }) {
       if (!data.success || !Array.isArray(data.notifications)) throw new Error();
       setFailed(false);
       setNotifications(data.notifications);
-      setUnreadCount(data.notifications.filter(n => !n.isRead).length);
+      setUnreadCount(data.unreadCount);
     } catch {
       setFailed(true);
     }
@@ -32,73 +36,36 @@ export function NotificationBell({ className, basePath = '/dashboard' }) {
   };
 
   useEffect(() => {
+    // Check every 30 seconds, but only while someone can see the page.
+    const check = () => { if (!document.hidden) loadNotifications(); };
     loadNotifications();
-    // Poll for new notifications every 30 seconds
-    const interval = setInterval(loadNotifications, 30000);
-    window.addEventListener('prepedge:notifications-changed', loadNotifications);
+    const interval = setInterval(check, 30000);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener(NOTIFICATIONS_CHANGED, loadNotifications);
     return () => {
       clearInterval(interval);
-      window.removeEventListener('prepedge:notifications-changed', loadNotifications);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener(NOTIFICATIONS_CHANGED, loadNotifications);
     };
   }, []);
 
-  const markAsRead = async (notificationIds) => {
+  // Nothing changes on screen until the server agrees. The event then updates the count here and the list on the page.
+  async function change(method, body, update) {
+    setError('');
     try {
-      await fetchWithSession('/api/notifications', {
-        method: 'PUT',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notificationIds }),
-      });
-      setNotifications(prev =>
-        prev.map(n => notificationIds.includes(n._id) ? { ...n, isRead: true } : n)
-      );
-      setUnreadCount(prev => Math.max(0, prev - notificationIds.length));
-    } catch (err) {
-      console.error('Failed to mark as read:', err);
+      await sendJson('/api/notifications', method, body);
+      window.dispatchEvent(new CustomEvent(NOTIFICATIONS_CHANGED, { detail: { update } }));
+    } catch (problem) {
+      setError(problem.message);
     }
-  };
+  }
+  const markAsRead = ids => change('PUT', { notificationIds: ids }, all => all.map(n => ids.includes(n._id) ? { ...n, isRead: true } : n));
+  const markAllAsRead = () => change('PUT', { markAllRead: true }, all => all.map(n => ({ ...n, isRead: true })));
+  const deleteNotification = id => change('DELETE', { notificationId: id }, all => all.filter(n => n._id !== id));
 
-  const markAllAsRead = async () => {
-    try {
-      await fetchWithSession('/api/notifications', {
-        method: 'PUT',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ markAllRead: true }),
-      });
-      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
-      setUnreadCount(0);
-    } catch (err) {
-      console.error('Failed to mark all as read:', err);
-    }
-  };
-
-  const deleteNotification = async (notificationId) => {
-    try {
-      await fetchWithSession('/api/notifications', {
-        method: 'DELETE',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notificationId }),
-      });
-      setNotifications(prev => prev.filter(n => n._id !== notificationId));
-      const deleted = notifications.find(n => n._id === notificationId);
-      if (deleted && !deleted.isRead) {
-        setUnreadCount(prev => Math.max(0, prev - 1));
-      }
-    } catch (err) {
-      console.error('Failed to delete notification:', err);
-    }
-  };
-
-  const handleNotificationClick = (notification) => {
-    if (!notification.isRead) {
-      markAsRead([notification._id]);
-    }
-    if (notification.actionUrl) {
-      window.location.href = notification.actionUrl;
-    }
+  const handleNotificationClick = async (notification) => {
+    if (!notification.isRead) await markAsRead([notification._id]);
+    if (notification.actionUrl) window.location.href = notification.actionUrl;
   };
 
   return (
@@ -107,9 +74,9 @@ export function NotificationBell({ className, basePath = '/dashboard' }) {
         onClick={() => {
           const nextShow = !showDropdown;
           setShowDropdown(nextShow);
-          if (nextShow && unreadCount > 0) {
-            markAllAsRead();
-          }
+          // Opening it reads only what it shows. Older ones stay unread and stay in the count.
+          const shown = notifications.filter(n => !n.isRead).map(n => n._id);
+          if (nextShow && shown.length) markAsRead(shown);
         }}
         aria-label={unreadCount ? `Notifications, ${unreadCount > 9 ? '9+' : unreadCount} unread` : 'Notifications'} aria-expanded={showDropdown} className="relative icon-action"
       >
@@ -142,6 +109,7 @@ export function NotificationBell({ className, basePath = '/dashboard' }) {
             </div>
           </div>
 
+          {error && <p className="form-error p-4" role="alert">{error}</p>}
           <div className="max-h-96 overflow-y-auto">
             {loading && notifications.length === 0 ? (
               <SkeletonCard label="Loading notifications" />

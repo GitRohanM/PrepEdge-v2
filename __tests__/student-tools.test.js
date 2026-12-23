@@ -109,7 +109,7 @@ describe('study plan', () => {
   const plan = { priorityTopics: ['Caching'], weekPlan: [{ day: 'Days 1-7', focus: 'Databases', tasks: ['Read about indexes'], resources: ['React docs', 'PrepEdge Mock Interview'] }] };
 
   test('a failed new plan keeps the current one', async () => {
-    reply(url => json(url.includes('checkOnly') ? { success: true, hasSessions: true, currentRole: 'Backend Engineer', plan } : { success: false, message: 'Busy.' }));
+    reply((url, { method }) => json(method !== 'POST' ? { success: true, hasSessions: true, currentRole: 'Backend Engineer', plan } : { success: false, message: 'Busy.' }));
     render(<StudyPlanPage />);
     expect(await screen.findByText('Preparing for Backend Engineer.')).toBeVisible();
     expect(screen.getByText('Today')).toBeVisible();
@@ -122,11 +122,11 @@ describe('study plan', () => {
   });
 
   test('another role is sent as typed', async () => {
-    reply(url => json(url.includes('checkOnly') ? { success: true, hasSessions: true, currentRole: 'Software Developer' } : { success: true, plan }));
+    reply((url, { method }) => json(method !== 'POST' ? { success: true, hasSessions: true, currentRole: 'Software Developer' } : { success: true, plan }));
     render(<StudyPlanPage />);
     fireEvent.change(await screen.findByLabelText('Role name'), { target: { value: 'C++ & Games' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create my plan' }));
-    await waitFor(() => expect(fetch).toHaveBeenLastCalledWith('/api/users/study-plan?role=C%2B%2B%20%26%20Games', expect.anything()));
+    await waitFor(() => expect(fetch).toHaveBeenLastCalledWith('/api/users/study-plan', expect.objectContaining({ method: 'POST', body: JSON.stringify({ role: 'C++ & Games' }) })));
     expect(await screen.findByText('Preparing for C++ & Games.')).toBeVisible();
   });
 

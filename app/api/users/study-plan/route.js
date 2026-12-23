@@ -3,75 +3,69 @@ import { requireAuth } from '@/lib/middleware';
 import { generateStudyPlan } from '@/services/langchain';
 import { connectDB } from '@/lib/db';
 import { Session, User } from '@/lib/models';
-import { applyRouteRateLimit } from '@/lib/api';
+import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
+import { logError } from '@/lib/logger';
 import { planAllows, getEffectivePlan } from '@/lib/plans';
 import { upgradeRequired } from '@/lib/upgrade-required';
 
+const DEFAULT_ROLE = 'Software Developer';
+// A round finished without answers says nothing about what to study.
+const scoredRounds = userId => ({ user: userId, status: 'completed', 'summary.answeredQuestions': { $gt: 0 } });
+
+// Study plans are a Pro+ feature.
+async function studentWithPlan(userId) {
+  const user = await User.findById(userId).select('role studyPlan plan planStatus planExpiresAt').lean() || {};
+  const locked = !planAllows(user, 'studyPlanEnabled') && upgradeRequired({ feature: 'study_plan', requiredPlan: 'pro', currentPlan: getEffectivePlan(user) });
+  return { user, locked };
+}
+
+/** Shows the saved plan. It never makes one, so opening the page costs nothing. */
 export async function GET(request) {
   const auth = await requireAuth(request, { accountType: 'student', requireVerified: true });
   if (auth.error) return auth.error;
-  const rateLimitResponse = await applyRouteRateLimit(request, 'ai:study-plan', {
+  await connectDB();
+
+  const { user, locked } = await studentWithPlan(auth.userId);
+  if (locked) return locked;
+  return NextResponse.json({
+    success: true,
+    hasSessions: Boolean(await Session.exists(scoredRounds(auth.userId))),
+    currentRole: user.role || DEFAULT_ROLE,
+    plan: user.studyPlan || null,
+  });
+}
+
+/** Makes a new plan. Only this uses the AI and counts toward the hourly limit. */
+export async function POST(request) {
+  const auth = await requireAuth(request, { accountType: 'student', requireVerified: true });
+  if (auth.error) return auth.error;
+  await connectDB();
+
+  const { user, locked } = await studentWithPlan(auth.userId);
+  if (locked) return locked;
+
+  const wanted = (await safeJson(request))?.role;
+  const role = typeof wanted === 'string' && wanted.trim() ? wanted.trim().slice(0, 80) : user.role || DEFAULT_ROLE;
+  const sessions = await Session.find(scoredRounds(auth.userId)).select('role summary').sort({ completedAt: -1 }).limit(5).lean();
+  if (!sessions.length) return jsonError('Complete at least 1 interview session to generate your study plan.');
+
+  const limited = await applyRouteRateLimit(request, 'ai:study-plan', {
     subject: auth.userId,
     limit: Number(process.env.AI_RATE_LIMIT_PER_HOUR || 30),
     windowMs: 60 * 60 * 1000,
     message: 'Study plan generation limit reached for this hour.',
   });
-  if (rateLimitResponse) return rateLimitResponse;
-  await connectDB();
+  if (limited) return limited;
 
-  const user = await User.findById(auth.userId).lean();
-
-  // Plan gate: study plans are a Pro+ feature.
-  if (!planAllows(user || {}, 'studyPlanEnabled')) {
-    return upgradeRequired({
-      feature:      'study_plan',
-      requiredPlan: 'pro',
-      currentPlan:  getEffectivePlan(user || {}),
-    });
+  let plan;
+  try {
+    plan = await generateStudyPlan(sessions, role);
+  } catch (err) {
+    logError('study_plan.create_failed', { message: err.message, userId: auth.userId });
+    return jsonError('The AI isn’t available right now, so your plan and role haven’t changed. Please try again in a few minutes.', 503);
   }
 
-  const { searchParams } = new URL(request.url);
-  const checkOnly = searchParams.get('checkOnly') === 'true';
-  const forceRegenerate = searchParams.get('regenerate') === 'true';
-  const requestedRole = searchParams.get('role');
-
-  const sessions = await Session.find({ user: auth.userId, status: 'completed' })
-    .sort({ completedAt: -1 }).limit(5).lean();
-
-  if (checkOnly) {
-    return NextResponse.json({
-      success: true,
-      hasSessions: sessions.length > 0,
-      currentRole: user?.role || 'Software Developer',
-      hasPlan: !!user?.studyPlan,
-      plan: user?.studyPlan || null,
-    });
-  }
-
-  // If a plan already exists and we are not forcing regeneration or changing role, return it!
-  if (user?.studyPlan && !forceRegenerate && !requestedRole) {
-    return NextResponse.json({ success: true, plan: user.studyPlan });
-  }
-
-  let roleToUse = requestedRole || user?.role || 'Software Developer';
-
-  // If there are no completed sessions, we cannot generate a plan
-  if (sessions.length === 0) {
-    return NextResponse.json({
-      success: false,
-      message: 'Complete at least 1 interview session to generate your study plan.',
-    });
-  }
-
-  // Otherwise update database role if customized and generate new plan
-  if (requestedRole) {
-    await User.findByIdAndUpdate(auth.userId, { role: requestedRole });
-  }
-
-  const plan = await generateStudyPlan(sessions, roleToUse);
-
-  // Cache the generated plan on the User profile
-  await User.findByIdAndUpdate(auth.userId, { studyPlan: plan });
-
+  // The role and its plan are saved together, so they always match.
+  await User.updateOne({ _id: auth.userId }, { $set: { role, studyPlan: plan } });
   return NextResponse.json({ success: true, plan });
 }

@@ -7,7 +7,7 @@ import { Notification, User } from '@/lib/models';
 jest.mock('fs/promises', () => ({ mkdir: jest.fn(), writeFile: jest.fn() }));
 jest.mock('@/lib/db', () => ({ connectDB: jest.fn() }));
 jest.mock('@/lib/middleware', () => ({ requireAuth: jest.fn(async () => ({ userId: 'me' })) }));
-jest.mock('@/lib/models', () => ({ Notification: { find: jest.fn(), updateMany: jest.fn(), findOneAndDelete: jest.fn() }, User: { findByIdAndUpdate: jest.fn() } }));
+jest.mock('@/lib/models', () => ({ Notification: { find: jest.fn(), countDocuments: jest.fn(async () => 14), updateMany: jest.fn(), findOneAndDelete: jest.fn() }, User: { findByIdAndUpdate: jest.fn() } }));
 
 beforeEach(() => jest.clearAllMocks());
 const send = (method, body) => new Request('http://test/api/notifications', { method, headers: { 'Content-Type': 'application/json' }, body });
@@ -17,7 +17,8 @@ test('older notifications can be reached, and only the owner’s are read', asyn
   for (const name of ['sort', 'skip', 'limit']) query[name] = jest.fn(() => query);
   Notification.find.mockReturnValue(query);
   const data = await (await GET(new Request('http://test/api/notifications?limit=2&page=2'))).json();
-  expect(data).toMatchObject({ notifications: [{ _id: 1 }, { _id: 2 }], pagination: { page: 2, hasMore: true } });
+  expect(data).toMatchObject({ notifications: [{ _id: 1 }, { _id: 2 }], pagination: { page: 2, hasMore: true }, unreadCount: 14 });
+  expect(Notification.countDocuments).toHaveBeenCalledWith({ user: 'me', isRead: false });
   expect(query.skip).toHaveBeenCalledWith(2);
   expect(Notification.find).toHaveBeenCalledWith({ user: 'me' });
 });

@@ -480,17 +480,17 @@ Give COMPLETE, detailed answers with code examples. When asked to explain a topi
 // 5. STUDY PLAN  (SequentialChain via LCEL — two chained RunnableSequence)
 //    Chain 1: analyse weak areas  →  Chain 2: build study plan
 // ─────────────────────────────────────────────────────────────────
+/** Builds a week from the student's scored rounds. Throws when the AI is unavailable, so a general plan is never saved as theirs. */
 export async function generateStudyPlan(sessions, userRole) {
-  if (!sessions || sessions.length === 0) return null;
-
   const sessionSummaries = sessions.slice(0, 5).map((s, i) =>
     `Session ${i+1}: ${s.role} | Score: ${s.summary?.avgScore||0}% | Weak: ${getWeakDims(s.summary)}`
   ).join('\n');
 
   const limit = timeLimit();
   // ── Chain 1: weak area analysis ──────────────────────────────
-  let weakAreas = ['Communication Clarity','Real-World Application','Problem-Solving'];
-  let pattern   = 'Needs more structured answers with real-world examples';
+  // Until the AI answers, these are simply the student's own lowest scores.
+  let weakAreas = weakestSkills(sessions);
+  let pattern   = 'These are their lowest scores';
 
   try {
     const chain1Prompt = ChatPromptTemplate.fromMessages([
@@ -511,25 +511,22 @@ export async function generateStudyPlan(sessions, userRole) {
   }
 
   // ── Chain 2: study plan generation ───────────────────────────
-  try {
-    const chain2Prompt = ChatPromptTemplate.fromMessages([
-      ['system', `Create a focused 7-day study plan for a {role} interview candidate.
+  const chain2Prompt = ChatPromptTemplate.fromMessages([
+    ['system', `Create a focused 7-day study plan for a {role} interview candidate.
 Weak areas: {weakAreas}
 Pattern: {pattern}
 {format_instructions}`],
-      ['human', 'Generate the 7-day study plan now.'],
-    ]);
-    const chain2 = RunnableSequence.from([chain2Prompt, getFastModel(), studyPlanParser]);
-    return await chain2.invoke({ 
-      role: userRole, 
-      weakAreas: weakAreas.join(', '), 
-      pattern,
-      format_instructions: studyPlanParser.getFormatInstructions()
-    }, limit);
-  } catch (e) {
-    logError('langchain.studyplan_step2_failed', { message: e.message });
-    return fallbackStudyPlan(weakAreas, userRole);
-  }
+    ['human', 'Generate the 7-day study plan now.'],
+  ]);
+  const chain2 = RunnableSequence.from([chain2Prompt, getFastModel(), studyPlanParser]);
+  const plan = await chain2.invoke({
+    role: userRole,
+    weakAreas: weakAreas.join(', '),
+    pattern,
+    format_instructions: studyPlanParser.getFormatInstructions()
+  }, limit);
+  if (!plan.weekPlan?.length) throw new Error('The model sent a plan without any days');
+  return plan;
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -618,82 +615,13 @@ function generateQuestionsFallback(role, difficulty, count, questionType, taken)
   return shuffled([...technical.slice(0, Math.ceil(count / 2)), ...behavioural].slice(0, count));
 }
 
-function fallbackStudyPlan(weakAreas, role = 'Software Developer') {
-  const r = role.toLowerCase();
-  
-  // Custom tasks and resources per role category
-  let roleFocus = 'Core Concepts';
-  let roleTasks = ['Review basic data structures', 'Practice coding exercises', 'Study technical docs'];
-  let roleResources = ['MDN Docs', 'LeetCode'];
-  let advancedTasks = ['Study advanced architecture', 'Solve medium/hard questions', 'Peer coding mock'];
-  let advancedResources = ['System Design Primer'];
-
-  if (r.includes('frontend') || r.includes('react')) {
-    roleFocus = 'React & Web Architecture';
-    roleTasks = ['Deep dive into React lifecycle & Hooks', 'Practice state management patterns', 'Review CSS layouts & DOM performance'];
-    roleResources = ['React Docs', 'MDN Web Docs'];
-    advancedTasks = ['Solve advanced coding tasks', 'Optimize slow components', 'Mock interactive dashboard design'];
-    advancedResources = ['Frontend Masters', 'CSS-Tricks'];
-  } else if (r.includes('backend') || r.includes('node')) {
-    roleFocus = 'APIs & Server Architecture';
-    roleTasks = ['Study REST & GraphQL API design guidelines', 'Review SQL vs NoSQL schema design', 'Explain authentication & sessions (JWT, OAuth)'];
-    roleResources = ['Node.js Docs', 'SQL Zoo'];
-    advancedTasks = ['Architect distributed caching', 'Solve database scalability challenges', 'Mock database optimization & indexing'];
-    advancedResources = ['Designing Data-Intensive Applications'];
-  } else if (r.includes('data scientist') || r.includes('ml')) {
-    roleFocus = 'Machine Learning & Stats';
-    roleTasks = ['Review core ML algorithms (SVM, Trees)', 'Solve probability & statistics problems', 'Clean and preprocess a raw dataset'];
-    roleResources = ['Kaggle', 'Scikit-Learn Docs'];
-    advancedTasks = ['Study transformer models', 'Optimize model evaluation metrics', 'Practice machine learning system design'];
-    advancedResources = ['Hugging Face', 'StatQuest'];
-  } else if (r.includes('devops') || r.includes('infrastructure')) {
-    roleFocus = 'Containers & CI/CD Pipeline';
-    roleTasks = ['Write Dockerfiles and compose files', 'Build CI/CD pipelines in GitHub Actions', 'Review Linux networking and security'];
-    roleResources = ['Docker Docs', 'Linux Journey'];
-    advancedTasks = ['Design highly-available Kubernetes clusters', 'Implement infrastructure as code (Terraform)', 'Mock site reliability & monitoring'];
-    advancedResources = ['Kubernetes Handbook'];
-  } else if (r.includes('full stack') || r.includes('software')) {
-    roleFocus = 'Full Stack System Architecture';
-    roleTasks = ['Connect a full stack application CRUD flow', 'Review JWT and session auth patterns', 'Optimize client-server payload latency'];
-    roleResources = ['MDN Web Docs', 'freeCodeCamp'];
-    advancedTasks = ['Design scalable microservices', 'Architect caching (Redis) & message queues', 'Mock full stack production deployment'];
-    advancedResources = ['Grokking System Design'];
-  }
-
-  return {
-    weekPlan: [
-      {
-        day: 'Day 1-2',
-        focus: `${weakAreas[0] || 'Core Concepts'} (${roleFocus})`,
-        tasks: roleTasks,
-        resources: ['PrepEdge Mock Interview', ...roleResources]
-      },
-      {
-        day: 'Day 3-4',
-        focus: weakAreas[1] || 'Real-World Application',
-        tasks: ['Build a small responsive demo application', 'Refactor complex code for clean architecture', 'Practice explaining projects in STAR format'],
-        resources: ['GitHub', 'PrepEdge AI Coach']
-      },
-      {
-        day: 'Day 5-6',
-        focus: `${weakAreas[2] || 'Advanced Practice'} (Scalability)`,
-        tasks: advancedTasks,
-        resources: advancedResources
-      },
-      {
-        day: 'Day 7',
-        focus: 'Full Mock Interview',
-        tasks: ['Run a fully timed 5-question mock interview', 'Review scorecard feedback metrics', 'Review weak area suggestions on PrepEdge dashboard'],
-        resources: ['PrepEdge Mock Interview']
-      }
-    ],
-    priorityTopics: [roleFocus, ...weakAreas],
-    estimatedReadyDate: '2 weeks with daily practice',
-  };
-}
+const SUMMARY_SKILLS = [['Concept Understanding', 'avgConceptUnderstanding'], ['Communication Clarity', 'avgCommunicationClarity'], ['Real-World Application', 'avgRealWorldApplication'], ['Problem-Solving', 'avgProblemSolvingApproach']];
 
 function getWeakDims(summary) {
-  if (!summary) return 'unknown';
-  return [['Concept',summary.avgConceptUnderstanding],['Clarity',summary.avgCommunicationClarity],['Application',summary.avgRealWorldApplication],['Problem-Solving',summary.avgProblemSolvingApproach]]
-    .filter(([,v])=>v&&v<60).map(([k])=>k).join(', ')||'none';
+  return SUMMARY_SKILLS.filter(([, key]) => summary?.[key] < 60).map(([name]) => name).join(', ') || 'none';
+}
+
+function weakestSkills(sessions) {
+  const total = key => sessions.reduce((sum, session) => sum + (session.summary?.[key] || 0), 0);
+  return [...SUMMARY_SKILLS].sort(([, a], [, b]) => total(a) - total(b)).slice(0, 3).map(([name]) => name);
 }

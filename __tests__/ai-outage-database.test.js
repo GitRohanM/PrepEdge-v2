@@ -2,8 +2,10 @@
 // Runs the real LangChain and Groq client against a temporary database; only the network is replaced.
 import { POST as analyze } from '@/app/api/resume/analyze/route';
 import { GET as conversation, POST as coach } from '@/app/api/users/coach/route';
-import { CoachMemory, Resume, User } from '@/lib/models';
+import { GET as openPlan, POST as makePlan } from '@/app/api/users/study-plan/route';
+import { CoachMemory, Resume, Session, User } from '@/lib/models';
 import { currentUsageDay, currentUsagePeriod } from '@/lib/plans';
+import { applyRateLimit } from '@/lib/rate-limit';
 import { withTemporaryDatabase } from '../test-utils/database';
 import { functions } from '../vercel.json';
 
@@ -153,5 +155,52 @@ describe('coach', () => {
     expect(await stored()).toMatchObject({ summary: 'They talked about objects.' });
     expect((await stored()).messages.map(item => item.content).slice(-3)).toEqual(['First reply.', 'One more', 'Second reply.']);
     expect((await stored()).messages).toHaveLength(7);
+  });
+});
+
+describe('study plan', () => {
+  const saved = { weekPlan: [{ day: 'Day 1', focus: 'Statistics', tasks: ['Read'], resources: [] }], priorityTopics: ['Statistics'], estimatedReadyDate: '2 weeks' };
+  const fresh = { ...saved, weekPlan: [{ day: 'Day 1', focus: 'React hooks', tasks: ['Practise'], resources: ['React docs'] }] };
+  const read = async response => ({ status: response.status, ...await response.json() });
+  const open = async () => read(await openPlan(new Request('https://example.invalid/api')));
+  const make = async role => read(await makePlan(new Request('https://example.invalid/api', { method: 'POST', body: JSON.stringify({ role }) })));
+  const practise = (answeredQuestions, summary) => Session.create({ user: mockUserId, role: 'Data Scientist', status: 'completed', completedAt: new Date(), summary: { answeredQuestions, avgScore: 50, ...summary } });
+  beforeEach(async () => {
+    applyRateLimit.mockClear();
+    await goPro();
+    await User.updateOne({ _id: mockUserId }, { studyPlan: saved });
+  });
+
+  test('opening the page only reads: no AI, no hourly limit, no change', async () => {
+    await practise(3);
+    expect(await open()).toMatchObject({ status: 200, plan: saved, hasSessions: true, currentRole: 'Data Scientist' });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(applyRateLimit).not.toHaveBeenCalled();
+    await User.updateOne({ _id: mockUserId }, { plan: 'free' });
+    expect((await open()).status).toBe(402);
+    expect((await make('Frontend Engineer')).status).toBe(402);
+  });
+
+  test.each([['refuses', isDown], ['never replies', hangs]])('a new one that fails keeps the old plan and role when the AI %s', async (name, fail) => {
+    await practise(3);
+    fail();
+    expect(await make('Frontend Engineer')).toMatchObject({ status: 503, success: false, message: expect.stringContaining('haven’t changed') });
+    expect(await account()).toMatchObject({ role: 'Data Scientist', studyPlan: saved });
+  });
+
+  test('a new one is saved together with its role, and is built from the student’s own weakest skills', async () => {
+    await practise(3, { avgConceptUnderstanding: 80, avgCommunicationClarity: 30, avgRealWorldApplication: 45, avgProblemSolvingApproach: 70 });
+    says('not json'); // the first step fails
+    says(JSON.stringify(fresh));
+    expect(await make('  Frontend Engineer ')).toMatchObject({ status: 200, plan: fresh });
+    expect(await account()).toMatchObject({ role: 'Frontend Engineer', studyPlan: fresh });
+    expect(JSON.stringify(sent(1))).toContain('Weak areas: Communication Clarity, Real-World Application, Problem-Solving');
+  });
+
+  test('a round finished without answers is not enough to plan from', async () => {
+    await practise(0);
+    expect((await open()).hasSessions).toBe(false);
+    expect((await make('Frontend Engineer')).status).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
