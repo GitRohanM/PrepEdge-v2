@@ -104,6 +104,7 @@ const body = await safeJson(request); // null on invalid JSON; strips $-prefixed
 - Rate limits are keyed by IP, not by user, and are skipped in development.
 - Admin routes use `adminRoute`, `pageOf`, `searchFilter` and `recordChange` from `lib/admin/server.js`. Call `recordChange` only after the change has succeeded.
 - Status changes (bookings, applications, listings) put the expected current state in the `findOneAndUpdate` filter and return 409 when nothing matches. Keep that pattern so stale tabs and double clicks cannot apply a change twice.
+- Changes that must happen together use `transaction` from `lib/transaction.js`. MongoDB may run the callback more than once, so nothing in it may send a message or call another service, and every query needs the `session`. Two requests exclude each other only if both write to the same document. Transactions need a replica set, also locally (`docs/setup.md`).
 
 ### Data model
 
@@ -115,7 +116,7 @@ All 16 Mongoose models are in `lib/models.js`. Interview answers and community r
 
 ### Payments
 
-Amounts are always derived on the server. A plan is paid for only on the Billing page; the pricing page leads there. Subscriptions create a `pending` row with the order, then `/api/subscriptions/verify` and the Razorpay webhook both activate it through `lib/subscriptions.js`. Paying again for the same plan adds time; a different plan starts at once and replaces the time left. Refunds go through `lib/refunds.js`: each one is saved on its payment, a part refund changes nothing else, and a full one makes `recalculatePlan` rebuild the plan from the orders that still count, or opens the booked slot again. Bookings hold the slot and create a `pending_payment` row with the order, then the browser and the webhook both settle it through `lib/booking-payments.js`, and the interviewer confirms or declines it. Simulated booking checkout works only in development with both Razorpay keys unset. Subscriptions have no simulated mode.
+Amounts are always derived on the server. A plan is paid for only on the Billing page; the pricing page leads there. Subscriptions create a `pending` row with the order, then `/api/subscriptions/verify` and the Razorpay webhook both activate it through `lib/subscriptions.js`. Paying again for the same plan adds time; a different plan starts at once and replaces the time left. Refunds go through `lib/refunds.js`: each one is saved on its payment, a part refund changes nothing else, and a full one makes `recalculatePlan` rebuild the plan from the orders that still count, or opens the booked slot again. Every change to an expert's times (saving, removing, holding, paying, declining, refunding) goes through `withCalendar` in `lib/booking-payments.js`, which also checks the expert's other times that overlap. Bookings hold the slot and create a `pending_payment` row together, before Razorpay is asked for an order; then the browser and the webhook both settle it, and the interviewer confirms or declines it. A payment that finds its time taken becomes `refund_due`. Simulated booking checkout works only in development with both Razorpay keys unset. Subscriptions have no simulated mode.
 
 ### AI
 
@@ -125,7 +126,7 @@ Practice questions come from the admin's question bank first, then the AI, then 
 
 ### Dates and shared rules
 
-Booking dates and times are stored as IST strings (`YYYY-MM-DD`, `HH:MM`). Use `lib/booking-time.js` rather than parsing them with `new Date()`. Open times for one expert are saved one request at a time (`inTurn` in `app/api/slots/route.js`), so they cannot overlap. Student progress and admin charts also use IST. Job stages, job types and the 15-day listing window are in `lib/hiring.js`. Interviewers are public only when they match `publicInterviewer` in `lib/interviewer-visibility.js`.
+Booking dates and times are stored as IST strings (`YYYY-MM-DD`, `HH:MM`). Use `lib/booking-time.js` rather than parsing them with `new Date()`. Open times of one expert cannot overlap; `scripts/check-data.mjs` finds older ones that do. Student progress and admin charts also use IST. Job stages, job types and the 15-day listing window are in `lib/hiring.js`. Interviewers are public only when they match `publicInterviewer` in `lib/interviewer-visibility.js`.
 
 ### Frontend
 
@@ -145,7 +146,7 @@ Styling combines Tailwind with CSS variables from `app/globals.css` and `app/des
 
 ## Tests
 
-Jest runs in jsdom by default. Route tests need `/** @jest-environment node */` on the first line, import the handlers directly, and mock `@/lib/db`, `@/lib/models` and `@/lib/middleware`. No test uses a real database. `jest.setup.js` mocks `next/navigation` and `fetch` globally.
+Jest runs in jsdom by default. Route tests need `/** @jest-environment node */` on the first line, import the handlers directly, and mock `@/lib/db` and `@/lib/middleware`. Files named `*-database.test.js` call `withTemporaryDatabase` (`test-utils/database.js`), which starts a temporary MongoDB replica set; the others mock `@/lib/models` too. No test uses the database in `.env`. `jest.setup.js` mocks `next/navigation` and `fetch` globally.
 
 ## Documentation accuracy
 

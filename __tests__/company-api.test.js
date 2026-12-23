@@ -2,10 +2,9 @@
 import { PUT as stage } from '@/app/api/company/applicants/route';
 import { POST as create, PUT as update } from '@/app/api/company/jobs/route';
 import { GET as browse } from '@/app/api/jobs/route';
-import { POST as apply, PUT as share } from '@/app/api/jobs/apply/route';
+import { POST as apply } from '@/app/api/jobs/apply/route';
 import { JobApplication, JobListing, User } from '@/lib/models';
 import { sendNotification } from '@/lib/api';
-import { applicationScore } from '@/lib/application-score';
 import { sendApplicationStatusEmail } from '@/lib/email';
 import { listingWindow } from '@/lib/hiring';
 
@@ -18,11 +17,10 @@ jest.mock('@/lib/api', () => ({
   jsonError: (message, status = 400) => Response.json({ success: false, message }, { status }),
   sendNotification: jest.fn(),
 }));
-jest.mock('@/lib/application-score', () => ({ applicationScore: jest.fn() }));
 jest.mock('@/lib/email', () => ({ sendApplicationStatusEmail: jest.fn() }));
 jest.mock('@/lib/models', () => ({
   JobListing: {
-    find: jest.fn(), findById: jest.fn(), updateOne: jest.fn(), create: jest.fn(),
+    find: jest.fn(), findById: jest.fn(), create: jest.fn(),
     findOneAndUpdate: jest.fn(), aggregate: jest.fn(), countDocuments: jest.fn(),
   },
   JobApplication: { findOne: jest.fn(), findOneAndUpdate: jest.fn(), create: jest.fn() },
@@ -40,7 +38,6 @@ beforeEach(() => {
   JobListing.find.mockReturnValue(selected([{ _id: 'owned-job' }]));
   User.findById.mockReturnValue({ lean: async () => ({ name: 'Candidate' }) });
   JobListing.findById.mockReturnValue({ lean: async () => live });
-  JobListing.updateOne.mockResolvedValue({ matchedCount: 1 });
   sendApplicationStatusEmail.mockResolvedValue(undefined);
 });
 
@@ -71,7 +68,7 @@ test.each(['interviewed', 'hired', 'rejected'])('records %s and the previous sta
   expect(JobApplication.findOneAndUpdate).toHaveBeenCalledWith(
     { _id: id, status: 'shortlisted', job: { $in: ['owned-job'] } },
     { $set: { status }, $addToSet: { stagesReached: { $each: ['shortlisted', status] } } },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
   expect(sendApplicationStatusEmail).toHaveBeenCalledTimes(1);
   expect(sendNotification).toHaveBeenCalledTimes(1);
@@ -125,25 +122,3 @@ test.each([{ ...live, isDraft: true }, { ...live, isActive: false }, { ...live, 
     expect(JobApplication.create).not.toHaveBeenCalled();
   }
 );
-
-test('an application is private unless the student agrees to share the average', async () => {
-  JobListing.findById.mockReturnValue({ lean: async () => ({ ...live, createdAt: expired, publishedAt: new Date() }) });
-  await apply(req({ jobId: id, mockScore: 100 }));
-  expect(JobApplication.create).toHaveBeenCalledWith(expect.objectContaining({ mockScore: null }));
-  expect(applicationScore).not.toHaveBeenCalled();
-  applicationScore.mockResolvedValue({ score: 46, rounds: 2 });
-  await apply(req({ jobId: id, shareScore: true, shownScore: 46, mockScore: 100 }));
-  expect(applicationScore).toHaveBeenCalledWith('owner');
-  expect(JobApplication.create).toHaveBeenLastCalledWith(expect.objectContaining({ mockScore: 46, student: 'owner' }));
-});
-
-test('sharing can be withdrawn per owned application, and no score is invented for empty history', async () => {
-  JobApplication.findOneAndUpdate.mockResolvedValueOnce({ mockScore: null });
-  expect((await share(req({ appId: id, shareScore: false }))).status).toBe(200);
-  expect(JobApplication.findOneAndUpdate).toHaveBeenCalledWith(
-    { _id: id, student: 'owner' }, { $set: { mockScore: null } }, expect.anything()
-  );
-  applicationScore.mockResolvedValue({ score: null, rounds: 0 });
-  expect((await share(req({ appId: id, shareScore: true, shownScore: null }))).status).toBe(409);
-  expect(JobApplication.findOneAndUpdate).toHaveBeenCalledTimes(1);
-});

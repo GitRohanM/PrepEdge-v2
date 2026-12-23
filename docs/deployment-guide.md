@@ -21,7 +21,7 @@ Create `.env.local` with all required variables:
 
 ```bash
 # Database
-MONGODB_URI=mongodb://localhost:27017/prepedge
+MONGODB_URI=mongodb://127.0.0.1:27017/prepedge?replicaSet=rs0
 
 # Authentication
 JWT_ACCESS_SECRET=your-super-secure-access-secret-here

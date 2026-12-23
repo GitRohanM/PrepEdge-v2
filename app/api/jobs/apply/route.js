@@ -5,6 +5,7 @@ import { applicationScore } from '@/lib/application-score';
 import { listingState } from '@/lib/hiring';
 import { jsonError, safeJson } from '@/lib/api';
 import { requireAuth } from '@/lib/middleware';
+import { transaction } from '@/lib/transaction';
 
 /**
  * The student agrees to share one number, the one on their screen. If their average has changed since,
@@ -35,29 +36,28 @@ export async function POST(request) {
   if (!job) return NextResponse.json({ success:false, message:'Job not found' }, { status:404 });
   if (listingState(job) !== 'Active') return NextResponse.json({ success:false, message:'This job is no longer active' }, { status:400 });
 
-  // Check already applied
-  const existing = await JobApplication.findOne({ job:jobId, student:auth.userId });
-  if (existing) return NextResponse.json({ success:false, message:'You have already applied for this job', code:'ALREADY_APPLIED' }, { status:400 });
-
   const { score = null, changed } = shareScore === true ? await agreedScore(auth.userId, shownScore) : {};
   if (changed) return changed;
 
-  const application = await JobApplication.create({
-    mockScore: score,
-    job:      jobId,
-    student:  auth.userId,
-    name:     user?.name,
-    email:    user?.email,
-    message:  message || '',
-    status:   'applied',
+  const { application, refused } = await transaction(async session => {
+    if (await JobApplication.exists({ job: jobId, student: auth.userId }).session(session)) {
+      return { refused: ['You have already applied for this job', 400, { code: 'ALREADY_APPLIED' }] };
+    }
+    // The company may have closed or deleted the job a moment ago. Then nothing may stay behind.
+    const counted = await JobListing.updateOne({ _id: jobId, isActive: true }, { $inc: { applicants: 1 } }, { session });
+    if (!counted.matchedCount) return { refused: ['This job is no longer active'] };
+    const [created] = await JobApplication.create([{
+      mockScore: score,
+      job:      jobId,
+      student:  auth.userId,
+      name:     user?.name,
+      email:    user?.email,
+      message:  message || '',
+      status:   'applied',
+    }], { session });
+    return { application: created };
   });
-
-  // The company may have deleted the job a moment ago. Then nothing may stay behind.
-  const counted = await JobListing.updateOne({ _id: jobId }, { $inc: { applicants: 1 } });
-  if (!counted.matchedCount) {
-    await JobApplication.deleteOne({ _id: application._id });
-    return jsonError('This job is no longer active');
-  }
+  if (refused) return jsonError(...refused);
 
   return NextResponse.json({ success: true, application, message: 'Application submitted successfully!' });
 }
@@ -86,12 +86,17 @@ export async function PUT(request) {
     return jsonError('Invalid score sharing request');
   }
   await connectDB();
+  const application = { _id: appId, student: auth.userId };
+  // Sharing can always be stopped, but not started again once the job is gone.
+  if (shareScore) {
+    application.removedJob = null;
+    const found = await JobApplication.findOne(application).select('job').lean();
+    if (!found || !await JobListing.exists({ _id: found.job })) return jsonError('This job was removed, so your score can’t be shared with it.', 404);
+  }
   const { score: mockScore = null, changed } = shareScore ? await agreedScore(auth.userId, shownScore) : {};
   if (changed) return changed;
-  const saved = await JobApplication.findOneAndUpdate(
-    // Sharing can always be stopped, but not started again once the job is gone.
-    { _id: appId, student: auth.userId, ...(shareScore && { removedJob: null }) }, { $set: { mockScore } }, { new: true, runValidators: true }
-  );
+  // Deleting the job marks this application in the same step, so `removedJob` also covers a deletion since the check above.
+  const saved = await JobApplication.findOneAndUpdate(application, { $set: { mockScore } }, { returnDocument: 'after', runValidators: true });
   if (!saved) return jsonError('Application not found', 404);
   return NextResponse.json({ success: true, mockScore: saved.mockScore });
 }

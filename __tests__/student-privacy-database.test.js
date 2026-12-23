@@ -4,6 +4,7 @@ import { GET as bookings, PUT as updateBooking } from '@/app/api/bookings/mine/r
 import { DELETE as deleteJob } from '@/app/api/company/jobs/route';
 import { GET as applications, POST as apply, PUT as share } from '@/app/api/jobs/apply/route';
 import { createBookingCalendarEvent } from '@/lib/calendar';
+import { eraseForgottenApplications, forgottenApplications, overlappingTimes } from '@/lib/data-check';
 import { Booking, InterviewerService, JobApplication, JobListing, Session, TimeSlot, User } from '@/lib/models';
 import { withTemporaryDatabase } from '../test-utils/database';
 
@@ -88,6 +89,41 @@ describe('deleting a job', () => {
     expect((await as(asha, share, { appId: mine._id, shareScore: false })).status).toBe(200);
   });
 
+  test('counts one application when a student presses Apply twice', async () => {
+    const replies = await Promise.all([1, 2, 3].map(() => as(asha, apply, { jobId: job.id, message: 'Hello' })));
+    expect(replies.map(reply => reply.status).sort()).toEqual([200, 400, 400]);
+    expect(replies.filter(reply => reply.code === 'ALREADY_APPLIED')).toHaveLength(2);
+    expect(await JobApplication.countDocuments()).toBe(1);
+    expect((await JobListing.findById(job._id)).applicants).toBe(1);
+  });
+
+  test('erases a score that is shared at the same moment', async () => {
+    for (let round = 0; round < 6; round++) {
+      const next = await JobListing.create({ company: company._id, companyName: 'Orbit', title: 'Designer' });
+      const { application } = await as(asha, apply, { jobId: next.id, message: 'Call me' });
+      const both = [
+        () => as(asha, share, { appId: application._id, shareScore: true, shownScore: 80 }),
+        () => as(company, deleteJob, { id: next.id }),
+      ];
+      const running = [];
+      for (const call of round % 2 ? both.reverse() : both) { running.push(call()); await Promise.resolve(); }
+      await Promise.all(running);
+      const row = await JobApplication.findById(application._id).lean();
+      expect(row).toMatchObject({ mockScore: null, removedJob: { title: 'Designer' } });
+      for (const field of ['name', 'email', 'message']) expect(row).not.toHaveProperty(field);
+    }
+  });
+
+  test('is all or nothing: when the details cannot be erased, the job stays', async () => {
+    await as(asha, apply, { jobId: job.id, message: 'Hello' });
+    const broken = jest.spyOn(JobApplication, 'updateMany').mockImplementationOnce(() => { throw new Error('offline'); });
+    await expect(as(company, deleteJob, { id: job.id })).rejects.toThrow('offline');
+    broken.mockRestore();
+    expect(await JobListing.countDocuments()).toBe(1);
+    expect(await JobApplication.findOne().lean()).toMatchObject({ message: 'Hello' });
+    expect((await as(company, deleteJob, { id: job.id })).status).toBe(200);
+  });
+
   test('leaves no details behind from students applying at the same moment', async () => {
     const students = await Promise.all(Array.from({ length: 8 }, (_, i) => person('student' + i)));
     await Promise.all([
@@ -98,4 +134,48 @@ describe('deleting a job', () => {
     expect(await JobListing.countDocuments()).toBe(0);
     expect(await JobApplication.countDocuments({ $or: [{ email: { $exists: true } }, { message: { $exists: true } }, { removedJob: null }] })).toBe(0);
   });
+
+  // Jobs deleted before the app erased anything left applications like this one behind.
+  describe('that was deleted long ago', () => {
+    let left, kept;
+    beforeEach(async () => {
+      const other = await JobListing.create({ company: company._id, companyName: 'Orbit', title: 'Designer' });
+      left = (await as(asha, apply, { jobId: job.id, message: 'Call me on 9000000001', shareScore: true, shownScore: 80 })).application;
+      kept = (await as(asha, apply, { jobId: other.id, message: 'Hello', shareScore: true, shownScore: 80 })).application;
+      await JobListing.deleteOne({ _id: job._id });
+    });
+
+    test('gets no new score, but a shared one can still be taken back', async () => {
+      expect((await as(asha, share, { appId: left._id, shareScore: false })).status).toBe(200);
+      expect(await as(asha, share, { appId: left._id, shareScore: true, shownScore: 80 })).toMatchObject({ status: 404, message: expect.stringContaining('job was removed') });
+      expect((await JobApplication.findById(left._id)).mockScore).toBeNull();
+      expect((await as(asha, share, { appId: kept._id, shareScore: true, shownScore: 80 })).status).toBe(200);
+    });
+
+    test('has its applications erased by the check of older data, once', async () => {
+      // An erased one that kept a detail by mistake is found too, and keeps its own line.
+      const half = await JobApplication.create({ job: job._id, student: company._id, email: 'left@example.com', removedJob: { title: 'Developer', companyName: 'Orbit' } });
+      expect((await forgottenApplications()).map(row => String(row._id)).sort()).toEqual([left._id, half.id].map(String).sort());
+      expect(await eraseForgottenApplications(1)).toBe(2);
+      for (const [id, title] of [[left._id, 'Removed job'], [half._id, 'Developer']]) {
+        const row = await JobApplication.findById(id).lean();
+        expect(row).toMatchObject({ mockScore: null, removedJob: { title } });
+        for (const field of ['name', 'email', 'message', 'resumeUrl']) expect(row).not.toHaveProperty(field);
+      }
+      expect(await eraseForgottenApplications()).toBe(0);
+      expect(await JobApplication.findById(kept._id).lean()).toMatchObject({ name: 'asha', message: 'Hello', mockScore: 80 });
+    });
+  });
+});
+
+test('the check of older data finds times that overlap, not times that touch', async () => {
+  const [coach, other] = await Promise.all([person('coach'), person('other')]);
+  const add = (expert, startTime, endTime, date = '2035-05-01') => TimeSlot.create({ interviewer: expert._id, date, startTime, endTime });
+  await add(coach, '09:00', '13:00');
+  await add(coach, '10:00', '10:30'); // inside the long one
+  await add(coach, '11:00', '12:00'); // also inside it, and after the short one
+  await add(coach, '13:00', '14:00');
+  await add(coach, '09:30', '10:30', '2035-05-02');
+  await add(other, '09:30', '10:30');
+  expect((await overlappingTimes()).map(pair => pair.map(slot => slot.startTime))).toEqual([['09:00', '10:00'], ['09:00', '11:00']]);
 });

@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 import { POST as startCheckout } from '@/app/api/razorpay/order/route';
 import { POST as confirm } from '@/app/api/bookings/create/route';
 import { GET as listBookings, PUT as updateBooking } from '@/app/api/bookings/mine/route';
-import { DELETE as deleteSlot } from '@/app/api/slots/route';
+import { DELETE as deleteSlot, GET as openTimes } from '@/app/api/slots/route';
 import { POST as webhook } from '@/app/api/razorpay/webhook/route';
 import { GET as billing } from '@/app/api/subscriptions/me/route';
 import { POST as verifyPlan } from '@/app/api/subscriptions/verify/route';
@@ -150,6 +150,112 @@ describe('booking payments', () => {
     expect(orders).toHaveLength(1);
   });
 
+  // Older data can hold times that overlap. New ones are refused when the expert saves them.
+  const time = (startTime, endTime) => TimeSlot.create({ interviewer: coach._id, date: '2035-05-01', startTime, endTime });
+  const reservations = async () => (await TimeSlot.find({ $or: [{ isBooked: true }, { holdUntil: { $gt: new Date() } }] }).sort({ startTime: 1 }).lean()).map(row => row.startTime);
+  const holdsEnd = () => TimeSlot.updateMany({}, { holdUntil: new Date(Date.now() - 1000) });
+  const together = async (...calls) => {
+    const running = [];
+    for (const [user, body] of calls) {
+      running.push(checkout(user, body));
+      await Promise.resolve(); // each request reads its user before the first database call
+    }
+    return Promise.all(running);
+  };
+
+  test('two students cannot both reach payment for times that overlap', async () => {
+    const quarterPast = await time('10:15', '11:15');
+    for (let round = 0; round < 5; round++) {
+      const replies = await together([asha], [ravi, { slotId: quarterPast.id }]);
+      expect(replies.map(reply => reply.status).sort()).toEqual([200, 409]);
+      expect(await reservations()).toHaveLength(1);
+      expect(await Booking.countDocuments()).toBe(1);
+      await Promise.all([Booking.deleteMany({}), holdsEnd()]);
+    }
+    expect(orders).toHaveLength(5);
+  });
+
+  test('a time that only touches a reserved one can still be booked', async () => {
+    const [before, over, after] = await Promise.all([time('09:00', '10:00'), time('10:59', '11:59'), time('11:00', '12:00')]);
+    expect((await checkout(asha)).status).toBe(200);
+    expect((await checkout(ravi, { slotId: over.id })).status).toBe(409);
+    expect((await checkout(asha, { slotId: over.id })).status).toBe(409); // not even the same student
+    expect((await checkout(ravi, { slotId: before.id })).status).toBe(200);
+    expect((await checkout(ravi, { slotId: after.id })).status).toBe(200);
+    expect(await reservations()).toEqual(['09:00', '10:00', '11:00']);
+  });
+
+  test.each([['first', [0, 1]], ['last', [1, 0]], ['together', null]])('of two payments for overlapping times, only the one that arrives %s wins', async (name, order) => {
+    const quarterPast = await time('10:15', '11:15');
+    const paid = [(await checkout(asha)).order.id];
+    await holdsEnd();
+    paid.push((await checkout(ravi, { slotId: quarterPast.id })).order.id);
+    await holdsEnd(); // both windows stayed open for too long, and both students pay
+
+    const arrive = async index => expect((await event('payment.captured', paid[index])).status).toBe(200);
+    if (order) for (const index of order) await arrive(index);
+    else await Promise.all([arrive(0), arrive(1)]);
+    for (const index of [0, 1, 0, 1]) await arrive(index); // Razorpay repeats itself
+
+    const rows = await Booking.find().lean();
+    expect(rows.map(row => row.status).sort()).toEqual(['paid', 'refund_due']);
+    if (order) expect(rows.find(row => row.status === 'paid').razorpayOrderId).toBe(paid[order[0]]);
+    expect(await reservations()).toHaveLength(1);
+    expect(await Notification.countDocuments({ title: 'New booking request' })).toBe(1);
+    expect(await Notification.countDocuments({ title: 'Payment received' })).toBe(1);
+    expect(await Notification.countDocuments({ title: 'Payment received, slot unavailable' })).toBe(1);
+  });
+
+  test('a double click opens one payment, not two', async () => {
+    const [one, two] = await together([asha, { studentNotes: 'React' }], [asha, { studentNotes: 'React' }]);
+    expect([one.status, two.status]).toEqual([200, 200]);
+    expect(one.order).toEqual(two.order);
+    expect(await Booking.find().lean()).toEqual([expect.objectContaining({ status: 'pending_payment', razorpayOrderId: one.order.id })]);
+  });
+
+  test('the expert sees their times, but not who is paying for one', async () => {
+    const { order } = await checkout(asha);
+    const seen = async () => {
+      mockUserId = coach._id;
+      return (await (await openTimes(new Request('https://example.invalid/api/slots'))).json()).slots;
+    };
+    const held = await seen();
+    await as(asha, confirm, payment(order.id));
+    const booked = await seen();
+    expect([held, booked].map(slots => slots.map(row => [row.startTime, row.isBooked]))).toEqual([[['10:00', false]], [['10:00', true]]]);
+    expect(JSON.stringify([held, booked])).not.toMatch(/heldBy|holdBooking|bookedBy/);
+  });
+
+  test('when Razorpay cannot open an order, nothing stays reserved', async () => {
+    const working = global.fetch;
+    global.fetch = jest.fn(async () => { throw new Error('Razorpay is down'); });
+    expect((await checkout(asha)).status).toBe(502);
+    expect(await Booking.countDocuments()).toBe(0);
+    expect(await reservations()).toEqual([]);
+
+    // One click fails, and the other one at the same moment does not. Its payment window must keep its time.
+    let calls = 0;
+    global.fetch = jest.fn(async (...args) => { if (!calls++) throw new Error('Razorpay is down'); await new Promise(done => setTimeout(done, 20)); return working(...args); });
+    const replies = await together([asha], [asha]);
+    expect(replies.some(reply => reply.status === 502)).toBe(true);
+    for (const reply of replies.filter(({ status }) => status === 200)) {
+      expect((await as(asha, confirm, payment(reply.order.id))).status).toBe(200);
+    }
+    if (replies.every(reply => reply.status === 502)) expect(await reservations()).toEqual([]);
+  });
+
+  test('a time cannot be removed and reserved at the same moment', async () => {
+    for (let round = 0; round < 5; round++) {
+      const next = await time('15:00', '16:00');
+      const buying = checkout(asha, { slotId: next.id });
+      await Promise.resolve();
+      const [bought, removed] = await Promise.all([buying, as(coach, deleteSlot, { id: next.id })]);
+      expect([bought.status, removed.status].sort()).toEqual([200, 409]);
+      expect(await TimeSlot.countDocuments({ _id: next._id })).toBe(bought.status === 200 ? 1 : 0);
+      await Promise.all([Booking.deleteMany({}), TimeSlot.deleteOne({ _id: next._id })]);
+    }
+  });
+
   test('an overlapping copy of a booked time cannot be sold', async () => {
     const copy = await TimeSlot.create({ interviewer: coach._id, date: '2035-05-01', startTime: '09:30', endTime: '10:30' });
     const next = await TimeSlot.create({ interviewer: coach._id, date: '2035-05-01', startTime: '11:00', endTime: '12:00' });
@@ -174,10 +280,10 @@ describe('booking payments', () => {
 
   test('a failed save is reported to Razorpay, and its retry finishes the booking', async () => {
     const { order } = await checkout(asha);
-    jest.spyOn(Booking, 'findOneAndUpdate').mockImplementationOnce(() => ({ lean: async () => { throw new Error('offline'); } }));
+    jest.spyOn(Booking, 'findByIdAndUpdate').mockImplementationOnce(() => ({ lean: async () => { throw new Error('offline'); } }));
     expect((await event('payment.captured', order.id)).status).toBe(500);
-    // The slot was claimed before the failure. The retry must recognise its own claim.
-    expect((await TimeSlot.findById(slot._id).lean()).isBooked).toBe(true);
+    // The slot is taken together with the booking, so a failure leaves neither half done.
+    expect((await TimeSlot.findById(slot._id).lean()).isBooked).toBe(false);
     expect((await event('payment.captured', order.id)).status).toBe(200);
     expect((await Booking.findOne().lean()).status).toBe('paid');
   });
@@ -230,13 +336,14 @@ describe('booking payments', () => {
   });
 
   test('a refund that arrives while the payment is being saved leaves the slot open', async () => {
-    const { order } = await checkout(asha);
-    const claim = TimeSlot.findOneAndUpdate.bind(TimeSlot);
-    jest.spyOn(TimeSlot, 'findOneAndUpdate').mockImplementationOnce((...args) => ({
-      lean: async () => { const row = await claim(...args).lean(); await Booking.updateOne({}, { status: 'refunded' }); return row; },
-    }));
-    expect((await as(asha, confirm, payment(order.id))).status).toBe(409);
-    expect((await TimeSlot.findById(slot._id).lean()).isBooked).toBe(false);
+    for (let round = 0; round < 5; round++) {
+      const { order } = await checkout(asha);
+      const both = [() => as(asha, confirm, payment(order.id)), () => refund(order.id, 50000)];
+      await Promise.all((round % 2 ? both.reverse() : both).map(call => call()));
+      expect((await Booking.findOne({ razorpayOrderId: order.id }).lean()).status).toBe('refunded');
+      expect((await TimeSlot.findById(slot._id).lean()).isBooked).toBe(false);
+      await holdsEnd();
+    }
   });
 
   test('the database itself refuses a second booking for one payment', async () => {

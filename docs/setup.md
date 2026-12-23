@@ -6,7 +6,16 @@ Everything needed to run, configure and deploy PrepEdge. For an overview of the 
 
 ## Install
 
-Use **Node.js 22** with npm, Git, and either a local MongoDB server or an Atlas cluster. CI also tests Node.js 20. The locked Mongoose version requires at least Node.js 20.19.0.
+Use **Node.js 22** with npm, Git, and either a free Atlas cluster or a local MongoDB server. CI also tests Node.js 20. The locked Mongoose version requires at least Node.js 20.19.0.
+
+Bookings, job applications and the first admin are saved with transactions, which MongoDB allows only on a replica set. Atlas always is one. A local server becomes one when you start it with a name and set it up once:
+
+```sh
+mongod --dbpath <an empty folder> --replSet rs0   # keep this running
+mongosh --eval "rs.initiate()"                    # only the first time
+```
+
+Without this, those actions fail with `Transaction numbers are only allowed on a replica set member or mongos`.
 
 For a first look at the public pages, install dependencies and run `npm run dev`. Signing in and practicing need the configuration below.
 
@@ -36,7 +45,7 @@ Replace sample values and clear unused provider keys. Keep real credentials out 
 
 | Variable | Local value |
 | --- | --- |
-| `MONGODB_URI` | Your connection string, for example `mongodb://127.0.0.1:27017/prepedge` for a local database |
+| `MONGODB_URI` | Your connection string, for example `mongodb://127.0.0.1:27017/prepedge?replicaSet=rs0` for a local database |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `NEXTAUTH_SECRET`, `ADMIN_SECRET` | A separate random value for each secret |
 | `NEXTAUTH_URL`, `NEXT_PUBLIC_BASE_URL` | `http://localhost:3000` for both |
 | `GROQ_API_KEY` | Your Groq key for AI features and audio transcription |
@@ -116,6 +125,16 @@ Activity history starts when the new admin handlers are deployed. It records the
 
 Register and verify the account first. From a local API client, send a JSON body with the registered `email` and a `secret` matching your server's `ADMIN_SECRET` to [`POST /api/admin/make-admin`](../app/api/admin/make-admin/route.js). Sign in again and open [the admin panel](http://localhost:3000/admin). This works only while the site has no active admin; after that, an admin gives access under Users. Remove `ADMIN_SECRET` once you have an admin.
 
+**If every admin is suspended,** nobody can use the admin panel. To recover, set `ADMIN_SECRET` again and send the same request with `"recover": true` for a verified, active account. The activity log shows it as "Restored admin access". Without `recover`, a site that has already had an admin refuses the request.
+
+### Check older data
+
+```sh
+node --env-file=.env.local scripts/check-data.mjs
+```
+
+This looks for records that today's rules no longer allow: times of one expert that overlap, and applications that still hold a student's details although the job is gone. It only reads, and prints ids instead of names. Add `--fix` to erase the details in those applications. Overlapping times are left for a person to decide, and checkout already refuses the second of them.
+
 ## Demo site
 
 The demo is this same app on a second address, with its own database of made-up people. One click opens it as a student, interviewer, company or admin, without a password. A visitor gets their own student account and can practice in it. Every other change is refused on the server.
@@ -168,7 +187,7 @@ For resume analysis, send `multipart/form-data` with a `resume` file and optiona
 | `npm run lint` | ESLint across the repository |
 | `npm test` | Jest test suites |
 | `npm test -- --runInBand __tests__/email-sender.test.js` | Check sender selection, links, and email artwork with mocked delivery |
-| `npm test -- database` | Payment, account and limit rules against a temporary local MongoDB. The first run downloads MongoDB 7.0.24. |
+| `npm test -- database` | Payment, account and limit rules against a temporary local MongoDB replica set. The first run downloads MongoDB 7.0.24. |
 | `npm run test:watch` | Rerun affected tests as files change |
 | `npm run test:coverage` | Jest with a coverage report in `coverage/` |
 | `npm run test:ci` | Noninteractive Jest run with coverage |

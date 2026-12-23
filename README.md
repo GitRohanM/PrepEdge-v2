@@ -47,8 +47,8 @@ The 500 interviews were test data. The coach and live word times are from a few 
 **The code was on the wrong side of the world.** Pages felt slow although the queries were simple. A health check showed why: the server ran in Washington and the database is in Mumbai, so each round trip to the database took 213 ms. One line of configuration moved the code to Mumbai.
 [`vercel.json`](vercel.json) · [`health/route.js`](app/api/health/route.js)
 
-**One hour, one student, one payment.** Two requests to save open times could both pass the overlap check before either had saved, so the same hour could be sold twice. Saves for one expert now take turns, and the database refuses exact copies. Payment works the same way: the browser and the payment webhook can both report it, and each change applies only if the booking is still in the expected state.
-[`slots/route.js`](app/api/slots/route.js) · [`booking-payments.js`](lib/booking-payments.js) · [`payments-database.test.js`](__tests__/payments-database.test.js)
+**One hour, one student, one payment.** Two students could each start paying for 10:00 to 11:00 and 10:15 to 11:15, because each request checked only its own time and both checks passed before either had saved. Now every change to an expert's times is a database transaction that also writes to the expert's own record. Two of them can't run side by side: MongoDB undoes one, and it starts again and sees what the first one saved. The whole hour is checked once more when the money arrives, and a payment that comes too late is marked for a refund.
+[`booking-payments.js`](lib/booking-payments.js) · [`transaction.js`](lib/transaction.js) · [`payments-database.test.js`](__tests__/payments-database.test.js)
 
 **Half a reply looked like a whole one.** The coach's reply is sent while it is written. When the connection dropped, the AI library ended normally, as if nothing was missing. A reply now counts only if the model says it finished. Otherwise the student's message goes back in the box and doesn't use up their allowance.
 [`langchain.js`](services/langchain.js) · [`coach/route.js`](app/api/users/coach/route.js)
@@ -97,7 +97,7 @@ The [setup guide](docs/setup.md) explains each setting, along with email, sign-i
 npm run check   # lint, build, then every test
 ```
 
-More than 430 tests cover the pages, the API and the rules for payments, accounts and scoring. Eleven of the test files run against a real temporary MongoDB, because fake data can't prove what happens when two requests arrive together. GitHub Actions runs them on Node.js 20 and 22 for every pull request to `main`, together with a security audit.
+More than 480 tests cover the pages, the API and the rules for payments, accounts and scoring. The ones for bookings, accounts, jobs, practice and the demo run against a real temporary MongoDB, because fake data can't prove what happens when two requests arrive together. GitHub Actions runs them on Node.js 20 and 22 for every pull request to `main`, together with a security audit.
 
 ## Where things are
 

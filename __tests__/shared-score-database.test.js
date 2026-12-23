@@ -48,6 +48,21 @@ test('the company gets the number the student agreed to, or nothing', async () =
   expect((await call(apply, { jobId: job, shareScore: true, shownScore: 65 })).application.mockScore).toBe(65);
 });
 
+test('an application is private unless the student agrees, and a score sent by the browser is ignored', async () => {
+  await round(46, answer('groq/test'));
+  const plain = await call(apply, { jobId: await jobId(), mockScore: 100 });
+  expect(plain).toMatchObject({ status: 200, application: { mockScore: null } });
+  const shared = await call(apply, { jobId: await jobId(), shareScore: true, shownScore: 46, mockScore: 100 });
+  expect(shared).toMatchObject({ status: 200, application: { mockScore: 46, student: String(mockUserId) } });
+
+  // Nobody else can change it.
+  const owner = mockUserId;
+  mockUserId = (await User.create({ name: 'Ravi', email: 'ravi@example.com' }))._id;
+  for (const shareScore of [true, false]) expect((await call(share, { appId: shared.application._id, shareScore, shownScore: 46 })).status).toBe(404);
+  mockUserId = owner;
+  expect((await JobApplication.findById(shared.application._id)).mockScore).toBe(46);
+});
+
 test('sharing later follows the same rule, and stopping always works', async () => {
   const { application } = await call(apply, { jobId: await jobId() });
   expect(application.mockScore).toBeNull();

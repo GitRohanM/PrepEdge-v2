@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
-import { Booking, TimeSlot, User } from '@/lib/models';
+import { Booking, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { bookingFields, bookingPeople } from '@/lib/booking-fields';
+import { releaseBookedSlot, withCalendar } from '@/lib/booking-payments';
 import { formatBooking } from '@/lib/booking-time';
 import { meetingUrl } from '@/lib/interviewer-agenda';
 import { logError } from '@/lib/logger';
@@ -95,29 +96,28 @@ export async function PUT(request) {
   }
 
   await connectDB();
-  const booking = await Booking.findOneAndUpdate(
+  const save = session => Booking.findOneAndUpdate(
     { _id: id, interviewer: auth.userId, status: transition?.from || { $in: ['paid', 'confirmed'] } },
-    { $set: updates },
-    { returnDocument: 'after', runValidators: true, projection: bookingFields.interviewer }
-  )
-    .populate('student', bookingPeople.student)
-    .populate('service', 'type duration price')
-    .populate('slot', 'date startTime endTime isBooked');
+    { $set: updates }, { runValidators: true, session }
+  ).select('slot').lean();
+  // Declining also opens the time again, in the same step.
+  const saved = status !== 'cancelled' ? await save() : await withCalendar(auth.userId, async session => {
+    const declined = await save(session);
+    if (declined?.slot) await releaseBookedSlot(declined.slot, declined._id, session);
+    return declined;
+  });
 
-  if (!booking) {
+  if (!saved) {
     if (!await Booking.exists({ _id: id, interviewer: auth.userId })) {
       return NextResponse.json({ success: false, message: 'Booking not found' }, { status: 404 });
     }
     return NextResponse.json({ success: false, message: 'Booking unavailable or already updated. Refresh to see the latest status.' }, { status: 409 });
   }
 
-  if (status === 'cancelled' && booking.slot) {
-    const released = await TimeSlot.updateOne(
-      { _id: booking.slot._id, interviewer: auth.userId, isBooked: true },
-      { $set: { isBooked: false }, $unset: { bookedBy: 1 } }
-    );
-    if (released.modifiedCount) booking.slot.isBooked = false;
-  }
+  const booking = await Booking.findById(id).select(bookingFields.interviewer)
+    .populate('student', bookingPeople.student)
+    .populate('service', 'type duration price')
+    .populate('slot', 'date startTime endTime isBooked');
   if (status === 'confirmed') await invite(booking, auth.userId);
   if (transition && booking.student) {
     await sendNotification(
