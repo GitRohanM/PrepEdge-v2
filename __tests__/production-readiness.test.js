@@ -100,6 +100,14 @@ test('the health check tells which commit is live, the way the last check after 
   delete mongoose.connection.db;
 });
 
+test('the last check after a merge gives up before GitHub stops it, so it can say what is wrong', () => {
+  const [, job] = readFileSync('.github/workflows/ci.yml', 'utf8').split('\n  deploy:');
+  const seconds = pattern => Number(pattern.exec(job)[1]);
+  // It can start one more try just before its own limit.
+  const longest = seconds(/-lt (\d+)/) + seconds(/--max-time (\d+)/) + seconds(/timeout (\d+) git/) + seconds(/sleep (\d+)/);
+  expect(longest).toBeLessThan((seconds(/timeout-minutes: (\d+)/) - 1) * 60);
+});
+
 test('the README gives the real number of API routes', () => {
   const routes = readdirSync('app/api', { recursive: true }).filter(name => /(^|[\\/])route\.js$/.test(name)).length;
   expect(readFileSync('README.md', 'utf8')).toContain(`${routes} API routes`);

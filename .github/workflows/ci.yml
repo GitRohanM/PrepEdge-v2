@@ -69,35 +69,41 @@ jobs:
           exit 1
         fi
 
+  # Vercel deploys main by itself. When several merges arrive together, it builds only the newest one.
+  # So this asks each site which commit it runs, and a newer version of main is fine as well.
   deploy:
     runs-on: ubuntu-latest
     needs: [test, security]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    permissions:
-      contents: read
+    strategy:
+      fail-fast: false # each site gets its own answer and its own time
+      matrix:
+        site: [prepedge-v2, prepedge-demo]
+    permissions: {}
     timeout-minutes: 15
 
     steps:
-    # Vercel deploys main by itself. When several merges arrive together, it builds only the newest one.
-    # So this asks both sites which commit they run, and a newer one than this is fine as well.
-    - name: Check that both sites run this version
+    - name: Check that the live site runs this version
       env:
-        GH_TOKEN: ${{ github.token }}
+        SITE: https://${{ matrix.site }}.vercel.app
       shell: bash
       run: |
-        set -uo pipefail
-        runs_this_version() {
-          local live order
-          live=$(curl -sf --max-time 20 "$1/api/health" | grep -oE '"commit":"[0-9a-f]{40}"' | cut -d'"' -f4) || return 1
-          order=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$live" --jq .status) || return 1
-          echo "$1 runs ${live:0:7}. Compared with this commit it is: $order."
-          [ "$order" = identical ] || [ "$order" = ahead ]
-        }
-        for site in https://prepedge-v2.vercel.app https://prepedge-demo.vercel.app; do
-          for attempt in {1..40}; do
-            runs_this_version "$site" && continue 2
-            sleep 15
-          done
-          echo "::error::$site does not run $GITHUB_SHA. Look at $site/api/health and at its deployments on Vercel."
-          exit 1
+        set +e # GitHub stops a step at the first error, but a site may be down for a moment
+        # Only the list of commits is needed, so this copy has no files in it.
+        git clone -q --bare --single-branch --branch main --filter=tree:0 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" main.git || exit 1
+
+        # Stops after 12 minutes, so there is time left to say what is wrong.
+        while [ "$SECONDS" -lt 720 ]; do
+          live=$(curl -sf --max-time 20 "$SITE/api/health" | grep -oE '"commit":"[0-9a-f]{40}"' | cut -d'"' -f4)
+          timeout 30 git -C main.git fetch -q origin +main:main
+          # Every version main has had since this commit. A branch that isn't merged is not in this list.
+          versions=$(git -C main.git rev-list --first-parent "$GITHUB_SHA^..main")
+          if [ -n "$live" ] && [[ "$versions" == *"$live"* ]]; then
+            echo "$SITE runs ${live:0:7}, which is this version or a newer one."
+            exit 0
+          fi
+          echo "$SITE runs ${live:-no version it names}. Waiting for ${GITHUB_SHA:0:7}."
+          sleep 15
         done
+        echo "::error::$SITE does not run $GITHUB_SHA. Look at $SITE/api/health and at the project's deployments on Vercel."
+        exit 1

@@ -203,9 +203,9 @@ The [CI workflow](../.github/workflows/ci.yml) runs lint, coverage tests, and a 
 
 ## Deployment
 
-The [Vercel Git integration](https://vercel.com/docs/git) deploys `main` to production for the `prepedge-v2` project. Deployment starts on push, independently of GitHub Actions. After tests and security checks pass, the [workflow](../.github/workflows/ci.yml) asks both sites which commit they run (`commit` in `/api/health`) and waits until it is the pushed one or a newer one. It needs no Vercel credentials.
+The [Vercel Git integration](https://vercel.com/docs/git) deploys `main` to production for the `prepedge-v2` project. Deployment starts on push, independently of GitHub Actions. After tests and security checks pass, the [workflow](../.github/workflows/ci.yml) asks both sites which commit they run (`commit` in `/api/health`) and waits up to 12 minutes until it is the pushed one, or a newer version of `main`. Any other commit, for example from a branch that isn't merged, fails the check. It needs no Vercel credentials.
 
-If that check fails, open `/api/health` on the site it names and look at the project's deployments on Vercel. If a site gets another address, change it in the workflow.
+If that check fails, open `/api/health` on the site it names and look at the project's deployments on Vercel. If a project gets another name, change it in the workflow.
 
 **Turn off Vercel's own marks on commits.** When several merges arrive together, Vercel builds only the newest and marks the others as failed, although nothing is wrong. `autoJobCancelation` in `vercel.json` is meant to prevent that, but had no effect when it was tried on the Hobby plan. So both projects have their commit status turned off, under Settings → Git. The workflow runs the same build and checks the live sites, so a real failure still shows.
 
