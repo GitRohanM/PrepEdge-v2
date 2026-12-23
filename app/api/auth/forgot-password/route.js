@@ -5,8 +5,11 @@ import { User } from '@/lib/models';
 import crypto from 'crypto';
 import { applyRouteRateLimit, safeJson, normalizeEmail } from '@/lib/api';
 import { logError } from '@/lib/logger';
+import { refuseInDemo } from '@/lib/demo/rules';
 
 export async function POST(request) {
+  const refused = refuseInDemo(request);
+  if (refused) return refused;
   if (!mailConfigured()) {
     return NextResponse.json({ success: false, message: 'Email delivery is temporarily unavailable. Please try again later.' }, { status: 503 });
   }

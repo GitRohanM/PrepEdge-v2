@@ -6,6 +6,7 @@ import { activateSubscription } from '@/lib/subscriptions';
 import { settleBookingPayment } from '@/lib/booking-payments';
 import { settleRefund } from '@/lib/refunds';
 import { logError, logWarn } from '@/lib/logger';
+import { refuseInDemo } from '@/lib/demo/rules';
 
 // Our own records decide what an order was for. Notes in the event are not trusted.
 async function settleOrder(orderId, paymentId) {
@@ -16,6 +17,8 @@ async function settleOrder(orderId, paymentId) {
 }
 
 export async function POST(request) {
+  const refused = refuseInDemo(request);
+  if (refused) return refused;
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
   if (!secret?.trim() || secret === 'your_razorpay_webhook_secret') {
     return NextResponse.json({ success: false, message: 'Webhook secret not configured' }, { status: 503 });

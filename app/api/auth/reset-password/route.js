@@ -4,8 +4,11 @@ import { hashPassword, User } from '@/lib/models';
 import { jsonError, safeJson } from '@/lib/api';
 import { logError } from '@/lib/logger';
 import { parseWithSchema, resetPasswordSchema } from '@/lib/validation';
+import { refuseInDemo } from '@/lib/demo/rules';
 
 export async function POST(request) {
+  const refused = refuseInDemo(request);
+  if (refused) return refused;
   try {
     const parsed = parseWithSchema(resetPasswordSchema, await safeJson(request) || {});
     if (!parsed.success) return jsonError(parsed.message);

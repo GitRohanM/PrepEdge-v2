@@ -8,6 +8,7 @@ import Providers from './providers';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/next';
+import { DEMO } from '@/lib/demo/mode';
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
 
@@ -28,7 +29,7 @@ export const metadata = {
     images: [{ url: '/landing/share.jpg', width: 1200, height: 630, alt: 'Rehearse the room, in 3D letters above a blue interview desk' }],
   },
   twitter: { card: 'summary_large_image', title: 'PrepEdge', description: 'Practice mock interviews and get feedback on each answer.' },
-  robots: { index: true, follow: true },
+  robots: { index: !DEMO, follow: !DEMO }, // search results should lead to the real site
   icons: {
     icon: [
       { url: '/mark.svg', type: 'image/svg+xml' }

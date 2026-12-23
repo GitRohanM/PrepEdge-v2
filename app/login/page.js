@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
 import { AuthLayout, SocialLogin, PasswordField, ResendEmail } from '@/components/layout/AuthLayout';
 import { dashboardPath } from '@/lib/dashboard-path';
+import { DEMO_LINK } from '@/lib/demo/mode';
 
 function LoginForm() {
   const router = useRouter();
@@ -63,6 +64,7 @@ function LoginForm() {
         <button className="ink-button" type="submit" disabled={busy}>{busy ? 'Logging in…' : 'Log in'} <ArrowRight size={18}/></button>
       </form>
       <p className="form-switch">New to PrepEdge? <Link className="text-link" href="/signup">Sign up free</Link></p>
+      {DEMO_LINK && <p className="form-switch">Just looking? <a className="text-link" href={DEMO_LINK}>Try the demo without an account</a></p>}
     </AuthLayout>
   );
 }

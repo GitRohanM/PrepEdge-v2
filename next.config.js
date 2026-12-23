@@ -36,7 +36,15 @@ const nextConfig = {
     ];
   },
   async redirects() {
+    // The demo site has no accounts of its own.
+    const main = (process.env.NEXT_PUBLIC_MAIN_SITE || 'https://prepedge-v2.vercel.app').replace(/\/+$/, '');
+    const demo = process.env.NEXT_PUBLIC_DEMO_MODE !== '1' ? [] : [
+      { source: '/login', destination: '/demo', permanent: false },
+      { source: '/signup', destination: main + '/signup', permanent: false },
+      { source: '/forgot-password', destination: main + '/forgot-password', permanent: false },
+    ];
     return [
+      ...demo,
       {
         source: '/favicon.ico',
         destination: '/mark.svg',

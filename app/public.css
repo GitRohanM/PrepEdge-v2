@@ -117,3 +117,5 @@ h1 + .form-stack { margin-top: 25px; }
   .inquiry-types button { padding: 12px 5px; font-size: 12px; gap: 5px; justify-content: center; }
   .billing-cycle button { padding: 8px 12px; }
 }
+.demo-roles .demo-note { margin-top: 8px; font-weight: 650; color: var(--ink); }
+.demo-roles button:disabled { cursor: progress; }

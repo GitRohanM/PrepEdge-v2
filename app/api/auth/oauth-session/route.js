@@ -4,8 +4,11 @@ import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
 import { loginStillValid, setAuthCookies } from '@/lib/auth';
 import { logError, logWarn } from '@/lib/logger';
+import { refuseInDemo } from '@/lib/demo/rules';
 
-export async function POST() {
+export async function POST(request) {
+  const refused = refuseInDemo(request);
+  if (refused) return refused;
   try {
     const session = await auth();
 

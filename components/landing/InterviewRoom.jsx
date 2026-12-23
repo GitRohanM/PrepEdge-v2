@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { DEMO_LINK } from '@/lib/demo/mode';
 import { rounds } from './sampleRounds';
 
 // Keep in step with the "tall room" media query in app/landing.css.
@@ -94,7 +95,10 @@ export function InterviewRoom({ user, ctaHref, seated, onSeat, onLeave }) {
       ) : (
         <div className="room-floor">
           <p>Practice real interview questions out loud, get a score, then answer again.</p>
-          <button ref={seatButton} type="button" className="ink-button light-button" onClick={onSeat}>Take a seat</button>
+          <div className="room-start">
+            <button ref={seatButton} type="button" className="ink-button light-button" onClick={onSeat}>Take a seat</button>
+            {DEMO_LINK && <a className="room-demo" href={DEMO_LINK}>Try the full demo <ArrowRight size={18} aria-hidden="true" /></a>}
+          </div>
         </div>
       )}
     </section>
