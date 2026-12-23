@@ -84,6 +84,8 @@ body :is(a, button, input, select, textarea, summary, [tabindex], [role=button])
 ::selection { background: #ffdc73; color: #07183f; }
 section[id], div[id] { scroll-margin-top: calc(var(--nav-height) + 12px); }
 .wordmark { display: inline-flex; align-items: center; gap: .32em; color: var(--ink); font-weight: 800; line-height: 1; letter-spacing: -.055em; }
+/* The logo's tile is the same blue as the room, so blue areas set --mark-edge to give it a white outline. */
+.wordmark img { border: var(--mark-edge, 0) solid #fff; border-radius: 20%; }
 .ink-button, .outline-button {
   display: inline-flex; align-items: center; justify-content: center; gap: 12px;
   border-radius: 6px; background: var(--button-fill); color: #fff;
