@@ -119,6 +119,32 @@ describe('coach', () => {
     expect(within(screen.getByRole('log')).queryByText(/My long question|Half an/)).not.toBeInTheDocument();
   });
 
+  test('a failed reply never replaces what the student is typing next, and both can still be sent', async () => {
+    const { more, end } = talks();
+    render(<CoachPage />);
+    await screen.findByText('What do you want to get better at?');
+    ask('What is scope?');
+    await screen.findByText('Your coach is thinking…');
+    const box = screen.getByLabelText('Message your coach');
+    fireEvent.change(box, { target: { value: 'And closures?' } });
+    await more({ error: 'The coach stopped halfway.' });
+    await end();
+    expect(await screen.findByRole('alert')).toHaveTextContent('The coach stopped halfway. Send “What is scope?” again');
+    expect(box).toHaveValue('And closures?');
+
+    const second = talks();
+    fireEvent.click(screen.getByRole('button', { name: 'Send “What is scope?” again' }));
+    await screen.findByText('Your coach is thinking…');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(box).toHaveValue('And closures?');
+    await second.more({ text: 'Where a name works.' });
+    await second.more({ done: true });
+    await second.end();
+    expect(box).toHaveValue('And closures?');
+    expect(fetch.mock.calls.filter(([, options]) => options?.method === 'POST').map(([, { body }]) => JSON.parse(body).message).slice(-1)).toEqual(['What is scope?']);
+    expect(within(screen.getByRole('log')).getByText('Where a name works.')).toBeVisible();
+  });
+
   test('the question stays at the top while the reply grows, until the student scrolls', async () => {
     const { more } = talks();
     render(<CoachPage />);

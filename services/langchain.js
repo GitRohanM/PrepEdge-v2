@@ -9,7 +9,6 @@
  *   ChatGroq                  → @langchain/groq
  *   ChatPromptTemplate        → @langchain/core/prompts
  *   StructuredOutputParser    → @langchain/core/output_parsers
- *   StringOutputParser        → @langchain/core/output_parsers
  *   RunnableSequence          → @langchain/core/runnables
  *   RunnablePassthrough       → @langchain/core/runnables
  *   HumanMessage,SystemMessage→ @langchain/core/messages
@@ -18,8 +17,7 @@
 
 import { ChatGroq }                           from '@langchain/groq';
 import { ChatPromptTemplate }                 from '@langchain/core/prompts';
-import { StructuredOutputParser,
-         StringOutputParser }                 from '@langchain/core/output_parsers';
+import { StructuredOutputParser }             from '@langchain/core/output_parsers';
 import { RunnableSequence,
          RunnablePassthrough }                from '@langchain/core/runnables';
 import { AIMessage, HumanMessage,
@@ -195,6 +193,8 @@ export async function getCoachMemory(userId) {
   return { messages: saved?.messages || [], summary: saved?.summary || '', lastUsedAt: saved?.lastUsedAt };
 }
 
+const WHOLE = 'stop';    // the reason the AI gives when it said everything it wanted to
+
 const wordForWord = messages => messages.filter(message => !message.summarised);
 
 /**
@@ -213,13 +213,13 @@ export async function summariseCoachMemory(userId) {
       ['system', 'Summarise the following conversation in 3-5 sentences. Return only the summary, no preamble.'],
       ['human', 'Existing summary:\n{summary}\n\nNew messages:\n{messages}'],
     ]);
-    const shorter = await RunnableSequence.from([prompt, getFastModel(), new StringOutputParser()]).invoke({
+    const { content: shorter, response_metadata } = await RunnableSequence.from([prompt, getFastModel()]).invoke({
       summary:  summary || 'None',
       messages: older.map(message => `${message.role}: ${message.content}`).join('\n'),
     }, { ...timeLimit(), max_tokens: 600 });
-    if (!shorter.trim()) return;
+    if (response_metadata?.finish_reason !== WHOLE || !shorter.trim()) return;
 
-    // A newer message changes lastUsedAt. Then this summary is out of date and must not replace anything.
+    // A newer message or clearing changes lastUsedAt. Then this summary is out of date and must not replace anything.
     await CoachMemoryModel.updateOne({ user: userId, lastUsedAt }, {
       $set: { summary: shorter, messages: messages.map(message => older.includes(message) ? { ...message, summarised: true } : message) },
     });
@@ -228,8 +228,23 @@ export async function summariseCoachMemory(userId) {
   }
 }
 
+/** Forgets the conversation. The time stays, so that a reply still being written cannot bring it back. */
 export async function clearCoachMemory(userId) {
-  await CoachMemoryModel.deleteOne({ user: userId });
+  const now = new Date();
+  await CoachMemoryModel.updateOne({ user: userId }, { $set: { messages: [], summary: '', clearedAt: now, lastUsedAt: now } }, { upsert: true });
+}
+
+/** Adds one question and its reply, unless the student cleared the conversation after asking. */
+async function rememberReply(userId, askedAt, question, reply) {
+  const save = upsert => CoachMemoryModel.updateOne({ user: userId, clearedAt: { $not: { $gt: askedAt } } }, {
+    $push: { messages: { $each: [{ role: 'user', content: question }, { role: 'assistant', content: reply }], $slice: -KEEP } },
+    $set: { lastUsedAt: new Date() },
+  }, { upsert });
+  // Each student has one row. So this error means it was cleared, or another first reply has just made it.
+  await save(true).catch(err => {
+    if (err.code !== 11000) throw err;
+    return save(false);
+  });
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -430,6 +445,7 @@ Make questions practical. Mix conceptual and scenario-based.
  * Throws when the AI is unavailable or stops halfway. The message is then not counted and goes back to the student.
  */
 export async function* coachReply(userMessage, userId, userProfile = {}, remember = false) {
+  const askedAt = new Date();
   const memory = remember ? await getCoachMemory(userId) : { messages: [], summary: '' };
 
   const profile = userProfile.role
@@ -446,22 +462,18 @@ Format with short headings, lists, bold text and code blocks only. Never use tab
     new HumanMessage(userMessage),
   ];
 
-  let reply = '', finished = false;
+  let reply = '', ending;
   for await (const { content, response_metadata } of await getFastModel().stream(messages, timeLimit())) {
-    finished ||= Boolean(response_metadata?.finish_reason);
+    ending = response_metadata?.finish_reason || ending;
     if (!content) continue;
     reply += content;
     yield content;
   }
-  // The time limit or a dropped connection ends the words quietly. Only a complete reply says why it finished.
-  if (!finished || !reply.trim()) throw new Error(reply ? 'The reply stopped halfway' : 'The model sent an empty reply');
-
-  if (!remember) return;
-  await CoachMemoryModel.updateOne({ user: userId }, { $set: {
-    summary: memory.summary,
-    messages: [...memory.messages, { role: 'user', content: userMessage }, { role: 'assistant', content: reply }].slice(-KEEP),
-    lastUsedAt: new Date(),
-  } }, { upsert: true });
+  // The time limit or a dropped connection ends the words quietly, and a reply that hits the length limit says so.
+  if (ending !== WHOLE || !reply.trim()) {
+    throw Object.assign(new Error(reply ? 'The reply stopped halfway' : 'The model sent an empty reply'), { tooLong: ending === 'length' });
+  }
+  if (remember) await rememberReply(userId, askedAt, userMessage, reply);
 }
 
 // ─────────────────────────────────────────────────────────────────

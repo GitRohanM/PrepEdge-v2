@@ -6,6 +6,7 @@ import { GET as openPlan, POST as makePlan } from '@/app/api/users/study-plan/ro
 import { CoachMemory, Resume, Session, User } from '@/lib/models';
 import { currentUsageDay, currentUsagePeriod } from '@/lib/plans';
 import { applyRateLimit } from '@/lib/rate-limit';
+import { clearCoachMemory } from '@/services/langchain';
 import { withTemporaryDatabase } from '../test-utils/database';
 import { functions } from '../vercel.json';
 
@@ -143,6 +144,8 @@ describe('coach', () => {
       } })));
     },
     'the AI reports an error': () => fetch.mockImplementationOnce(async () => new Response(sse([words(half), { error: { message: 'Overloaded' } }]))),
+    'it reaches the length limit': () => fetch.mockImplementationOnce(async () => new Response(sse([words(half), words('', 'length'), '[DONE]']))),
+    'the AI holds it back': () => fetch.mockImplementationOnce(async () => new Response(sse([words(half), words('', 'content_filter'), '[DONE]']))),
   };
   test.each(Object.entries(stopsHalfway))('a reply that stops halfway because %s is not counted or remembered', async (name, fail) => {
     await goPro();
@@ -193,6 +196,46 @@ describe('coach', () => {
     expect((await account()).usageDay.coachMessages).toBe(5);
   });
 
+  describe('clearing the conversation', () => {
+    const clear = async () => (await coach(new Request('https://example.invalid/api', { method: 'POST', body: JSON.stringify({ clearMemory: true }) }))).status;
+    // The AI has started its reply. The rest only comes after `meanwhile`.
+    const writes = (first, rest, meanwhile) => fetch.mockImplementationOnce(async () => {
+      let sentFirst = false;
+      return new Response(new ReadableStream({ async pull(controller) {
+        const encode = pieces => new TextEncoder().encode(sse(pieces));
+        if (!sentFirst) { sentFirst = true; return controller.enqueue(encode([words(first)])); }
+        await meanwhile();
+        controller.enqueue(encode([words(rest), words('', 'stop'), '[DONE]']));
+        controller.close();
+      } }, { highWaterMark: 0 }));
+    });
+    beforeEach(goPro);
+
+    test('is final, even while a reply is still being written', async () => {
+      says('A join combines rows.'); await ask('Explain SQL joins');
+      writes('A left join ', 'keeps every row.', async () => { expect(await clear()).toBe(200); });
+      expect(await ask('And a left join?')).toMatchObject({ reply: 'A left join keeps every row.', end: { done: true } });
+      expect(await shown()).toEqual([]);
+      expect(await memory()).toMatchObject({ messages: [], summary: '' });
+
+      says('Hello.'); await ask('Hi');
+      expect(sent(2)).toHaveLength(2); // nothing from before goes to the AI either
+      expect(await shown()).toEqual(['Hi', 'Hello.']);
+    });
+
+    test('also holds for the very first question', async () => {
+      writes('A join ', 'combines rows.', async () => { await clear(); says('Hello.'); await read(await send('Hi')); await clear(); });
+      await ask('Explain SQL joins');
+      expect(await shown()).toEqual([]);
+    });
+
+    test('two replies written at the same time are both remembered', async () => {
+      writes('A join ', 'combines rows.', async () => { says('Hello.'); await read(await send('Hi')); });
+      await ask('Explain SQL joins');
+      expect(await shown()).toEqual(['Hi', 'Hello.', 'Explain SQL joins', 'A join combines rows.']);
+    });
+  });
+
   describe('a long conversation', () => {
     const talk = count => Array.from({ length: count }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `Part ${i}: const a = { b: ${i} };` }));
     beforeEach(goPro);
@@ -228,6 +271,16 @@ describe('coach', () => {
       expect((await memory()).summary).toBe('They talked about objects.');
     });
 
+    test('a summary that was cut off is not used', async () => {
+      await CoachMemory.create({ user: mockUserId, messages: talk(6) });
+      says('First reply.');
+      fetch.mockImplementationOnce(async () => Response.json({ choices: [{ index: 0, finish_reason: 'length', message: { role: 'assistant', content: 'They talked ab' } }], usage: {} }));
+      await ask('Next one');
+      const { summary, messages } = await memory();
+      expect(summary).toBe('');
+      expect(messages.some(item => item.summarised)).toBe(false);
+    });
+
     test('a slow summary never replaces a newer message, or brings back a cleared conversation', async () => {
       const slowly = meanwhile => fetch.mockImplementationOnce(async () => { await meanwhile(); return Response.json(message('Out of date.')); });
       await CoachMemory.create({ user: mockUserId, messages: talk(6) });
@@ -238,9 +291,9 @@ describe('coach', () => {
       expect((await shown()).at(-1)).toBe('Newer');
 
       says('Second reply.');
-      slowly(() => CoachMemory.deleteOne({ user: mockUserId }));
+      slowly(() => clearCoachMemory(mockUserId));
       await ask('One more');
-      expect(await CoachMemory.countDocuments()).toBe(0);
+      expect(await memory()).toMatchObject({ messages: [], summary: '' });
     });
 
     test('sends a bounded part of it to the AI, however long it gets', async () => {
