@@ -5,7 +5,7 @@ import { Collection, Confirm, Modal, Tag, number } from './shared';
 const roles = ['Frontend Developer', 'Backend Engineer', 'Full Stack Developer', 'Data Scientist',
   'ML Engineer', 'DevOps Engineer', 'Android Developer', 'System Design'];
 const levels = ['Easy', 'Medium', 'Hard'];
-const categories = ['Technical', 'Behavioural', 'Mixed'];
+const categories = ['Technical', 'Behavioural'];
 
 function QuestionEditor({ question: q, onSaved }) {
   const title = q ? 'Edit question' : 'Add question';
@@ -36,7 +36,7 @@ function QuestionEditor({ question: q, onSaved }) {
 }
 
 export function Questions() {
-  return <Collection endpoint="questions" title="Question bank" description="Questions used in mock interviews."
+  return <Collection endpoint="questions" title="Question bank" description="Questions used in mock interviews. Behavioural rounds never ask the AI, so check that yours ask about something the student did."
     action={onSaved => <QuestionEditor onSaved={onSaved} />}
     search="Search question bank" empty="No matching questions"
     initial={{ status: 'active' }} filters={[

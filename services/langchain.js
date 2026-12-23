@@ -26,10 +26,9 @@ import { z }                                  from 'zod';
 import { CoachMemory as CoachMemoryModel }    from '@/lib/models';
 import { logError, logWarn }                  from '@/lib/logger';
 import { MIN_ANSWER, SKIPPED }                from '@/lib/practice-answers';
-import { BEHAVIOURAL_QUESTIONS,
-         TECHNICAL_QUESTIONS }                from '@/lib/built-in-questions';
-import { practiceRole }                       from '@/lib/practice-roles';
-import { uniqueQuestions }                    from '@/lib/unique-questions';
+import { builtInTechnical }                   from '@/lib/built-in-questions';
+import { freshFirst, shuffled,
+         uniqueQuestions }                    from '@/lib/unique-questions';
 
 // ─────────────────────────────────────────────────────────────────
 // MODELS  (ChatGroq — real LangChain class)
@@ -388,34 +387,22 @@ IMPORTANT RULES:
 // 3. GENERATE QUESTIONS
 //    LCEL chain: ChatPromptTemplate | fastModel | StructuredOutputParser
 // ─────────────────────────────────────────────────────────────────
-/** Gives `count` questions that fit the request, or fewer when the AI is unavailable and too few are built in. */
-/**
- * What kind of question this really is, or null when its own labels disagree or its words don't fit.
- * A behavioural question always asks about the student, so "What is TCP?" can never pass as one.
- */
-function kindOf({ text, kind, category }) {
-  const named = label => /^\s*(behaviou?ral|star|hr)\b/i.test(label) ? 'Behavioural' : /^\s*technical\s*$/i.test(label) ? 'Technical' : null;
-  const claimed = named(kind);
-  const agrees = [null, claimed].includes(named(category)); // most categories are topics, such as "Databases"
-  return agrees && (claimed !== 'Behavioural' || /\byour?\b/i.test(text)) ? claimed : null;
-}
+// It is only asked for technical questions, but sometimes sends others. Most categories are topics, such as "Databases".
+const isTechnical = ({ kind, category }) => /^\s*technical\s*$/i.test(kind) && !/^\s*(behaviou?ral|star|hr)\b/i.test(category);
 
 /**
- * Questions for one round. The model's own are checked first: it can repeat itself or ignore the level or type.
+ * Technical questions for one round. The AI's own are checked first: it can repeat itself or ignore the level.
  * Built-in ones fill what is missing, so fewer than `count` come back only when neither has enough.
+ * It never writes behavioural questions (lib/built-in-questions.js says why). `taken` are in this round already,
+ * and `seen` were in the student's earlier ones, the latest first.
  */
-export async function generateQuestions(role, difficulty, count, existingQuestions = [], questionType = 'Mixed') {
-  const typeMap = {
-    Technical:   'technical / coding / system design',
-    Behavioural: 'behavioural / STAR-method / HR',
-    Mixed:       'mixed technical and behavioural',
-  };
-
+export async function generateQuestions(role, difficulty, count, taken = [], seen = []) {
+  const builtIn = (missing, added = []) => freshFirst(uniqueQuestions(shuffled(builtInTechnical(role, difficulty)), [...taken, ...added]), seen).slice(0, missing);
   try {
     const formatInstructions = questionsParser.getFormatInstructions();
 
     const prompt = ChatPromptTemplate.fromMessages([
-      ['system', `You are a senior technical interviewer. Generate {count} UNIQUE {type} interview questions for {role}.
+      ['system', `You are a senior technical interviewer. Generate {count} UNIQUE technical / coding / system design interview questions for {role}.
 Difficulty: {difficulty}. Avoid: {existing}.
 Make questions practical. Mix conceptual and scenario-based.
 {format_instructions}`],
@@ -428,23 +415,19 @@ Make questions practical. Mix conceptual and scenario-based.
       count,
       role,
       difficulty:          difficulty === 'Mixed' ? 'a mix of Easy, Medium and Hard' : difficulty,
-      type:                typeMap[questionType] || 'mixed',
-      existing:            existingQuestions.slice(0, 8).map(text => text.slice(0, 50)).join(' | ') || 'none',
+      existing:            [...taken, ...seen].slice(0, 12).map(text => text.slice(0, 50)).join(' | ') || 'none',
       format_instructions: formatInstructions,
     }, timeLimit());
 
-    const asked = questions.map(question => ({ ...question, kind: kindOf(question) }))
-      .filter(({ kind, difficulty: level }) => kind && (questionType === 'Mixed' || kind === questionType) && (difficulty === 'Mixed' || level === difficulty));
-    const fitting = uniqueQuestions(asked, existingQuestions).slice(0, count)
-      .map(({ kind, ...question }) => ({ ...question, category: kind === 'Behavioural' ? kind : question.category, isAIGenerated: true }));
+    const asked = questions.filter(question => isTechnical(question) && (difficulty === 'Mixed' || question.difficulty === difficulty));
+    const fitting = freshFirst(uniqueQuestions(asked, taken), seen).slice(0, count).map(({ kind, ...question }) => ({ ...question, isAIGenerated: true }));
     if (fitting.length === count) return fitting;
 
     logWarn('langchain.questions_filled', { asked: count, sent: questions.length, fitting: fitting.length });
-    const taken = [...existingQuestions, ...fitting.map(({ text }) => text)];
-    return [...fitting, ...generateQuestionsFallback(role, difficulty, count - fitting.length, questionType, taken)];
+    return [...fitting, ...builtIn(count - fitting.length, fitting.map(({ text }) => text))];
   } catch (err) {
     logError('langchain.questions_failed', { message: err.message });
-    return generateQuestionsFallback(role, difficulty, count, questionType, existingQuestions);
+    return builtIn(count);
   }
 }
 
@@ -583,22 +566,6 @@ function skillCheck(resumeText, requiredSkills) {
  * Built-in questions that fit the role, level and type. It never offers another role or level
  * instead, so there may be fewer than `count`, or none. `taken` holds questions already in the round.
  */
-function generateQuestionsFallback(role, difficulty, count, questionType, taken) {
-  const shuffled = list => list.map(item => [Math.random(), item]).sort(([a], [b]) => a - b).map(([, item]) => item);
-  const mixedLevels = difficulty === 'Mixed';
-  const technical = uniqueQuestions(shuffled(TECHNICAL_QUESTIONS[practiceRole(role)] || [])
-    .filter(([level]) => mixedLevels || level === difficulty)
-    .map(([level, category, text, keyConcepts]) => ({ text, category, difficulty: level, keyConcepts, isAIGenerated: false })), taken);
-  const behavioural = uniqueQuestions(shuffled(BEHAVIOURAL_QUESTIONS).map(text => ({
-    text, category: 'Behavioural', difficulty: mixedLevels ? 'Medium' : difficulty,
-    keyConcepts: ['situation', 'task', 'action', 'result'], isAIGenerated: false,
-  })), taken);
-
-  if (questionType === 'Behavioural') return behavioural.slice(0, count);
-  if (questionType === 'Technical' || !technical.length) return technical.slice(0, count);
-  return shuffled([...technical.slice(0, Math.ceil(count / 2)), ...behavioural].slice(0, count));
-}
-
 const SUMMARY_SKILLS = [['Concept Understanding', 'avgConceptUnderstanding'], ['Communication Clarity', 'avgCommunicationClarity'], ['Real-World Application', 'avgRealWorldApplication'], ['Problem-Solving', 'avgProblemSolvingApproach']];
 
 function getWeakDims(summary) {
