@@ -11,6 +11,7 @@ import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { RichText } from '@/components/student/rich-text';
 import { handleUpgradeRequired } from '@/lib/handle-upgrade-required';
 import { fetchWithSession } from '@/lib/fetch-with-session';
+import { readLines } from '@/lib/read-lines';
 import '../tools.css';
 
 const MAX_MESSAGE = 2000;
@@ -34,6 +35,8 @@ export default function CoachPage() {
   const list = useRef(null);
   const box = useRef(null);
   const busy = useRef(false);
+  const following = useRef(true); // false once the student scrolls by hand
+  const settledAt = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -49,30 +52,44 @@ export default function CoachPage() {
     return () => controller.abort();
   }, [attempt]);
 
+  // The newest question stays at the top, so a reply can be read from its start while it grows below.
   useEffect(() => {
-    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+    const pane = list.current;
+    const question = [...pane?.querySelectorAll('.from-you') || []].at(-1);
+    if (!question || !following.current) return;
+    pane.scrollTop += question.getBoundingClientRect().top - pane.getBoundingClientRect().top - 12;
+    settledAt.current = pane.scrollTop;
   }, [messages, replying]);
 
   async function send(text) {
     const message = text.trim();
     if (!message || busy.current || history !== 'ready') return;
     busy.current = true;
+    following.current = true;
     setReplying(true);
     setError('');
     setInput('');
-    setMessages(all => [...all, { role: 'user', content: message }]);
-    // An unanswered message goes back in the box, so nothing has to be typed twice.
+    const asked = [...messages, { role: 'user', content: message }];
+    setMessages(asked);
+    // Without a whole reply, the message goes back in the box, so nothing has to be typed twice.
     const giveBack = problem => {
-      setMessages(all => all.slice(0, -1));
+      setMessages(messages);
       setInput(message);
       setError(problem);
     };
     try {
       const response = await post({ message });
-      const data = await response.json();
-      if (handleUpgradeRequired(response, data, router)) giveBack('');
-      else if (!data.success) giveBack(data.message || 'The coach couldn’t reply. Please try again.');
-      else setMessages(all => [...all, { role: 'assistant', content: data.reply }]);
+      if (!response.headers.get('content-type')?.includes('ndjson')) {
+        const data = await response.json();
+        giveBack(handleUpgradeRequired(response, data, router) ? '' : data.message || 'The coach couldn’t reply. Please try again.');
+      } else {
+        let content = '', end;
+        for await (const line of readLines(response)) {
+          if (line.text) setMessages([...asked, { role: 'assistant', content: content += line.text }]);
+          else end = line;
+        }
+        if (!end?.done) giveBack(end?.error || 'We lost the connection before the reply finished. Check your internet and try again.');
+      }
     } catch {
       giveBack('We couldn’t reach the coach. Check your internet and try again.');
     }
@@ -102,7 +119,7 @@ export default function CoachPage() {
         {messages.length > 0 && <button type="button" className="text-link" disabled={replying} onClick={() => setClearing(true)}>Clear conversation</button>}
       </header>
 
-      <div className="coach-messages" ref={list}>
+      <div className="coach-messages" ref={list} onScroll={({ currentTarget: pane }) => { if (Math.abs(pane.scrollTop - settledAt.current) > 40) following.current = false; }}>
         {history === 'loading' && <SkeletonCard label="Loading your conversation" />}
         {history === 'failed' && <ErrorCard compact message="We couldn’t load your conversation." onRetry={() => { setHistory('loading'); setAttempt(n => n + 1); }} />}
         {history === 'ready' && !messages.length && (
@@ -112,7 +129,8 @@ export default function CoachPage() {
             <div>{topics.map(topic => <button type="button" key={topic} onClick={() => send(topic)}>{topic}</button>)}</div>
           </div>
         )}
-        <ol role="log" aria-label="Conversation">
+        {/* While it is busy, screen readers wait and then read the whole reply once. */}
+        <ol role="log" aria-label="Conversation" aria-busy={replying}>
           {messages.map(({ role, content }, i) => (
             <li key={i} className={role === 'user' ? 'from-you' : 'from-coach'}>
               <span className="sr-only">{role === 'user' ? 'You said' : 'Coach said'}</span>
@@ -120,7 +138,7 @@ export default function CoachPage() {
             </li>
           ))}
         </ol>
-        {replying && <p className="coach-thinking" role="status">Your coach is thinking…</p>}
+        {replying && messages.at(-1)?.role === 'user' && <p className="coach-thinking" role="status">Your coach is thinking…</p>}
       </div>
 
       {error && <p className="form-error" role="alert">{error}</p>}

@@ -10,6 +10,8 @@ import { withTemporaryDatabase } from '../test-utils/database';
 import { functions } from '../vercel.json';
 
 let mockUserId;
+let mockLater = []; // work that Next.js runs once the student has the reply
+jest.mock('next/server', () => ({ ...jest.requireActual('next/server'), after: work => mockLater.push(work) }));
 jest.mock('@/lib/db', () => ({ connectDB: jest.fn() }));
 jest.mock('@/lib/middleware', () => ({ requireAuth: async () => ({ userId: String(mockUserId) }) }));
 jest.mock('@/lib/rate-limit', () => ({ applyRateLimit: jest.fn(async () => ({ ok: true })) }));
@@ -22,7 +24,11 @@ const later = setTimeout;
 global.setTimeout = (...args) => later(...args).unref();
 
 const message = content => ({ choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content } }], usage: {} });
-const says = content => fetch.mockImplementationOnce(async () => Response.json(message(content)));
+const sse = pieces => pieces.map(piece => `data: ${typeof piece === 'string' ? piece : JSON.stringify(piece)}\n\n`).join('');
+const words = (content, finish_reason = null) => ({ choices: [{ index: 0, finish_reason, delta: { role: 'assistant', content } }] });
+// The coach asks for its reply bit by bit. Everything else asks for all of it at once.
+const says = content => fetch.mockImplementationOnce(async (url, { body }) => !JSON.parse(body).stream ? Response.json(message(content))
+  : new Response(sse([words(''), ...content.split(/(?<= )/).map(word => words(word)), words('', 'stop'), '[DONE]']), { headers: { 'content-type': 'text/event-stream' } }));
 const isDown = () => fetch.mockImplementation(async () => Response.json({ error: { message: 'Invalid API key' } }, { status: 401 }));
 const asked = call => JSON.parse(fetch.mock.calls[call][1].body);
 const sent = call => asked(call).messages.map(({ role, content }) => [role, content]);
@@ -99,11 +105,19 @@ describe('resume check', () => {
 });
 
 describe('coach', () => {
+  const send = text => coach(new Request('https://example.invalid/api', { method: 'POST', body: JSON.stringify({ message: text }) }));
+  const read = async response => (await response.text()).trim().split('\n').map(line => JSON.parse(line));
+  const later = async () => { for (const work of mockLater.splice(0)) await work(); };
   async function ask(text) {
-    const response = await coach(new Request('https://example.invalid/api', { method: 'POST', body: JSON.stringify({ message: text }) }));
-    return { status: response.status, ...await response.json() };
+    const response = await send(text);
+    if (response.status !== 200) return { status: response.status, ...await response.json() };
+    const lines = await read(response);
+    await later();
+    return { status: 200, reply: lines.map(line => line.text || '').join(''), end: lines.at(-1) };
   }
   const shown = async () => (await (await conversation(new Request('https://example.invalid/api'))).json()).messages.map(item => item.content);
+  const memory = () => CoachMemory.findOne({ user: mockUserId }).lean();
+  beforeEach(() => { mockLater = []; });
 
   test.each([['refuses', isDown], ['never replies', hangs], ['sends nothing back', () => says('')]])('a message is not counted when the AI %s', async (name, fail) => {
     await goPro();
@@ -115,9 +129,38 @@ describe('coach', () => {
     expect(await CoachMemory.countDocuments()).toBe(0);
   });
 
+  // The AI library treats the first two as a normal ending, so half a reply must not pass as a whole one.
+  const half = 'A join combines ';
+  const stopsHalfway = {
+    'the connection drops': () => fetch.mockImplementationOnce(async () => new Response(sse([words(half)]))),
+    'time runs out': () => {
+      const stop = new AbortController();
+      jest.spyOn(AbortSignal, 'timeout').mockReturnValue(stop.signal);
+      fetch.mockImplementationOnce(async () => new Response(new ReadableStream({ start(controller) {
+        controller.enqueue(new TextEncoder().encode(sse([words(half)])));
+        stop.signal.addEventListener('abort', () => controller.error(stop.signal.reason));
+        setTimeout(() => stop.abort(new DOMException('Too slow', 'TimeoutError')), 50);
+      } })));
+    },
+    'the AI reports an error': () => fetch.mockImplementationOnce(async () => new Response(sse([words(half), { error: { message: 'Overloaded' } }]))),
+  };
+  test.each(Object.entries(stopsHalfway))('a reply that stops halfway because %s is not counted or remembered', async (name, fail) => {
+    await goPro();
+    fail();
+    const { reply, end } = await ask('Explain SQL joins');
+    expect(reply).toBe(half);
+    expect(end).toEqual({ error: expect.stringContaining('wasn’t counted') });
+    expect((await account()).usageDay.coachMessages).toBe(4);
+    expect(await CoachMemory.countDocuments()).toBe(0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   test('on Free each message is sent once, on its own, and nothing is saved', async () => {
     says('A join combines rows.');
-    expect(await ask('Explain SQL joins')).toMatchObject({ success: true, reply: 'A join combines rows.' });
+    const response = await send('Explain SQL joins');
+    expect(response.headers.get('content-type')).toContain('ndjson');
+    expect(await read(response)).toEqual([{ text: 'A ' }, { text: 'join ' }, { text: 'combines ' }, { text: 'rows.' }, { done: true }]);
+    await later();
     expect(sent(0)).toEqual([['system', expect.stringContaining('Data Scientist')], ['user', 'Explain SQL joins']]);
     expect(asked(0).reasoning_effort).toBe('low');
     expect((await account()).usageDay.coachMessages).toBe(5);
@@ -139,22 +182,73 @@ describe('coach', () => {
     expect(await shown()).toHaveLength(4);
   });
 
-  test('older messages are summarised, even with code in them, and kept if that fails', async () => {
+  test('a reply is finished and remembered even if the student leaves the page', async () => {
     await goPro();
-    const messages = Array.from({ length: 8 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `Part ${i}: const a = { b: ${i} };` }));
-    const { _id } = await CoachMemory.create({ user: mockUserId, messages });
-    const stored = () => CoachMemory.findById(_id).lean();
+    says('A join combines rows.');
+    const reader = (await send('Explain SQL joins')).body.getReader();
+    await reader.read();
+    await reader.cancel();
+    await later();
+    expect(await shown()).toEqual(['Explain SQL joins', 'A join combines rows.']);
+    expect((await account()).usageDay.coachMessages).toBe(5);
+  });
 
-    fetch.mockImplementationOnce(async () => Response.json({ error: { message: 'Bad request' } }, { status: 400 }));
-    says('First reply.'); await ask('Next one');
-    expect((await stored()).messages).toHaveLength(10);
+  describe('a long conversation', () => {
+    const talk = count => Array.from({ length: count }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `Part ${i}: const a = { b: ${i} };` }));
+    beforeEach(goPro);
 
-    says('They talked about objects.'); says('Second reply.'); await ask('One more');
-    expect(sent(2)[1][1]).toContain('user: Part 0: const a = { b: 0 };');
-    expect(sent(3)[1]).toEqual(['system', expect.stringContaining('They talked about objects.')]);
-    expect(await stored()).toMatchObject({ summary: 'They talked about objects.' });
-    expect((await stored()).messages.map(item => item.content).slice(-3)).toEqual(['First reply.', 'One more', 'Second reply.']);
-    expect((await stored()).messages).toHaveLength(7);
+    test('is summarised after the reply, so nobody waits for it, and stays readable', async () => {
+      await CoachMemory.create({ user: mockUserId, messages: talk(6) });
+      says('First reply.');
+      await read(await send('Next one'));
+      expect(fetch).toHaveBeenCalledTimes(1); // the student already has the whole reply
+      expect(sent(0)).toHaveLength(8);
+
+      says('They talked about objects.'); await later();
+      expect(sent(1)[1][1]).toContain('user: Part 0: const a = { b: 0 };');
+      expect(sent(1)[1][1]).not.toContain('Part 4');
+      expect(asked(1).max_completion_tokens).toBe(600);
+      expect((await memory()).summary).toBe('They talked about objects.');
+      expect(await shown()).toHaveLength(8);
+
+      says('Second reply.'); await ask('One more');
+      expect(fetch).toHaveBeenCalledTimes(3); // not after every message
+      expect(sent(2).slice(1).map(([, text]) => text)).toEqual([expect.stringContaining('They talked about objects.'),
+        'Part 4: const a = { b: 4 };', 'Part 5: const a = { b: 5 };', 'Next one', 'First reply.', 'One more']);
+      expect(await shown()).toHaveLength(10);
+    });
+
+    test('keeps its messages when the summary fails, and tries again next time', async () => {
+      await CoachMemory.create({ user: mockUserId, messages: talk(6) });
+      says('First reply.');
+      fetch.mockImplementationOnce(async () => Response.json({ error: { message: 'Bad request' } }, { status: 400 }));
+      expect((await ask('Next one')).end).toEqual({ done: true });
+      expect(await memory()).toMatchObject({ summary: '', messages: talk(6).concat([{ content: 'Next one' }, { content: 'First reply.' }]) });
+      says('Second reply.'); says('They talked about objects.'); await ask('One more');
+      expect((await memory()).summary).toBe('They talked about objects.');
+    });
+
+    test('a slow summary never replaces a newer message, or brings back a cleared conversation', async () => {
+      const slowly = meanwhile => fetch.mockImplementationOnce(async () => { await meanwhile(); return Response.json(message('Out of date.')); });
+      await CoachMemory.create({ user: mockUserId, messages: talk(6) });
+      says('First reply.');
+      slowly(() => CoachMemory.updateOne({ user: mockUserId }, { $set: { lastUsedAt: new Date(Date.now() + 5) }, $push: { messages: { role: 'user', content: 'Newer' } } }));
+      await ask('Next one');
+      expect(await memory()).toMatchObject({ summary: '' });
+      expect((await shown()).at(-1)).toBe('Newer');
+
+      says('Second reply.');
+      slowly(() => CoachMemory.deleteOne({ user: mockUserId }));
+      await ask('One more');
+      expect(await CoachMemory.countDocuments()).toBe(0);
+    });
+
+    test('sends a bounded part of it to the AI, however long it gets', async () => {
+      await CoachMemory.create({ user: mockUserId, messages: talk(20) });
+      says('Reply.'); says('Summary.'); await ask('Next one');
+      expect(sent(0)).toHaveLength(10); // the instructions, eight earlier messages and the new one
+      expect(await shown()).toHaveLength(20);
+    });
   });
 });
 
@@ -190,11 +284,12 @@ describe('study plan', () => {
 
   test('a new one is saved together with its role, and is built from the student’s own weakest skills', async () => {
     await practise(3, { avgConceptUnderstanding: 80, avgCommunicationClarity: 30, avgRealWorldApplication: 45, avgProblemSolvingApproach: 70 });
-    says('not json'); // the first step fails
     says(JSON.stringify(fresh));
     expect(await make('  Frontend Engineer ')).toMatchObject({ status: 200, plan: fresh });
     expect(await account()).toMatchObject({ role: 'Frontend Engineer', studyPlan: fresh });
-    expect(JSON.stringify(sent(1))).toContain('Weak areas: Communication Clarity, Real-World Application, Problem-Solving');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(sent(0)[0][1]).toContain('lowest scores overall are: Communication Clarity, Real-World Application, Problem-Solving.');
+    expect(sent(0)[1][1]).toContain('Session 1: Data Scientist | Score: 50% | Weak: Communication Clarity, Real-World Application');
   });
 
   test('a round finished without answers is not enough to plan from', async () => {

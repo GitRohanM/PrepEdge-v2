@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { ReadableStream } from 'node:stream/web';
+import { TextDecoder, TextEncoder } from 'node:util';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import ResumePage from '@/app/dashboard/resume/page';
 import CoachPage from '@/app/dashboard/coach/page';
 import StudyPlanPage from '@/app/dashboard/study-plan/page';
@@ -8,7 +10,10 @@ import { resourceUrl } from '@/lib/study-resources';
 
 jest.mock('@/components/layout/DashboardShell', () => ({ useWorkspaceUser: () => ({ name: 'Asha', planSummary: { limits: {} } }) }));
 
-const json = (data, status = 200) => ({ status, json: async () => data });
+// The test browser has no text decoder of its own.
+Object.assign(global, { TextDecoder, TextEncoder });
+const type = contentType => ({ get: () => contentType });
+const json = (data, status = 200) => ({ status, headers: type('application/json'), json: async () => data });
 const reply = handler => { fetch.mockReset(); fetch.mockImplementation(async (url, options = {}) => handler(url, options)); };
 
 describe('resume check', () => {
@@ -65,15 +70,75 @@ describe('coach', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
   };
 
-  test('a reply joins the conversation without invented scores', async () => {
-    reply((url, { method }) => json(method === 'POST' ? { success: true, reply: 'Use **closures**.' } : { success: true, messages: [] }));
+  // A reply that arrives piece by piece. `more` sends the next line, `end` closes the connection.
+  function talks() {
+    let pipe;
+    const body = new ReadableStream({ start(controller) { pipe = controller; } });
+    const raw = text => act(async () => { pipe.enqueue(new TextEncoder().encode(text)); await new Promise(resolve => setTimeout(resolve)); });
+    reply((url, { method }) => method === 'POST' ? { status: 200, headers: type('application/x-ndjson; charset=utf-8'), body } : json({ success: true, messages: [] }));
+    return { raw, more: line => raw(JSON.stringify(line) + '\n'), end: () => act(async () => { pipe.close(); await new Promise(resolve => setTimeout(resolve)); }) };
+  }
+
+  test('a reply appears as it is written, without invented scores', async () => {
+    const { raw, more, end } = talks();
     render(<CoachPage />);
     await screen.findByText('What do you want to get better at?');
     ask('What is scope?');
+    expect(await screen.findByText('Your coach is thinking…')).toBeVisible();
     const log = within(screen.getByRole('log'));
-    expect(await log.findByText('closures')).toBeVisible();
+    await more({ text: 'Use ' });
+    expect(log.getByText('Use')).toBeVisible();
+    expect(screen.queryByText('Your coach is thinking…')).not.toBeInTheDocument();
+    expect(screen.getByRole('log')).toHaveAttribute('aria-busy', 'true');
+    fireEvent.change(screen.getByLabelText('Message your coach'), { target: { value: 'Next' } });
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled();
+    // A line can arrive in two parts.
+    await raw('{"text":"**clos');
+    await raw('ures** ✓"}\n{"done":true}\n');
+    await end();
+    expect(log.getByText('closures').tagName).toBe('STRONG');
     expect(log.getByText('What is scope?')).toBeVisible();
+    expect(screen.getByRole('log')).toHaveAttribute('aria-busy', 'false');
+    expect(screen.getByLabelText('Message your coach')).toHaveValue('Next');
     expect(screen.queryByText(/Confidence|Improvement|Coaching hours/i)).not.toBeInTheDocument();
+  });
+
+  test.each([
+    ['the coach stops', [{ text: 'Half an ans' }, { error: 'The coach stopped halfway, so this message wasn’t counted.' }], 'stopped halfway'],
+    ['the connection drops', [{ text: 'Half an ans' }], 'lost the connection'],
+  ])('half a reply is taken back when %s', async (name, lines, problem) => {
+    const { more, end } = talks();
+    render(<CoachPage />);
+    await screen.findByText('What do you want to get better at?');
+    ask('My long question');
+    await screen.findByText('Your coach is thinking…');
+    for (const line of lines) await more(line);
+    await end();
+    expect(await screen.findByRole('alert')).toHaveTextContent(problem);
+    expect(screen.getByLabelText('Message your coach')).toHaveValue('My long question');
+    expect(within(screen.getByRole('log')).queryByText(/My long question|Half an/)).not.toBeInTheDocument();
+  });
+
+  test('the question stays at the top while the reply grows, until the student scrolls', async () => {
+    const { more } = talks();
+    render(<CoachPage />);
+    await screen.findByText('What do you want to get better at?');
+    const pane = screen.getByRole('log').parentElement;
+    // The question sits 600 pixels down. Until the reply is long enough, the page cannot scroll that far.
+    let furthest = 100, at = 0;
+    Object.defineProperty(pane, 'scrollTop', { get: () => at, set: value => { at = Math.max(0, Math.min(value, furthest)); } });
+    jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function () { return { top: this.className === 'from-you' ? 600 - at : 0 }; });
+    ask('What is scope?');
+    await screen.findByText('Your coach is thinking…');
+    expect(at).toBe(100);
+    furthest = 2000; await more({ text: 'One ' });
+    expect(at).toBe(588);
+    furthest = 4000; await more({ text: 'two ' });
+    expect(at).toBe(588);
+    at = 900; fireEvent.scroll(pane);
+    await more({ text: 'three' });
+    expect(at).toBe(900);
+    jest.restoreAllMocks();
   });
 
   test('a message without a reply goes back in the box', async () => {
@@ -102,6 +167,12 @@ describe('coach', () => {
     expect(container.querySelectorAll('ol li')).toHaveLength(2);
     expect(container.querySelector('li code')).toHaveTextContent('map');
     expect(container.querySelector('img')).toBeNull();
+  });
+
+  test('replies hide Markdown marks that the page has no style for', () => {
+    const { container } = render(<RichText text={'It is *hoisted*, so 2 * 3 * 4 and `a*b*c` stay.\n\n---\n\n> Say this out loud.\n***\n- One'} />);
+    expect(container.querySelector('em')).toHaveTextContent('hoisted');
+    expect(container.textContent).toBe('It is hoisted, so 2 * 3 * 4 and a*b*c stay.Say this out loud.One');
   });
 });
 

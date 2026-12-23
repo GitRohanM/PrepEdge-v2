@@ -158,13 +158,6 @@ const questionsParser = StructuredOutputParser.fromZodSchema(
   }))
 );
 
-const weakAreasParser = StructuredOutputParser.fromZodSchema(
-  z.object({
-    weakAreas: z.array(z.string()),
-    pattern:   z.string(),
-  })
-);
-
 const studyPlanParser = StructuredOutputParser.fromZodSchema(
   z.object({
     weekPlan: z.array(z.object({
@@ -187,78 +180,51 @@ async function runChain(chain, input) {
 }
 
 // ─────────────────────────────────────────────────────────────────
-// CONVERSATION MEMORY  (manual ConversationSummaryMemory pattern)
-// LangChain's ConversationSummaryMemory lives in langchain/memory
-// which has broken CJS/ESM exports in Next.js 14 App Router.
-// We implement the same pattern manually using @langchain/core only.
+// WHAT THE COACH REMEMBERS
+// The newest messages go to the AI word for word. Older ones are covered by a short summary, and
+// stay saved only so that the student can still read them.
 // ─────────────────────────────────────────────────────────────────
-class ConversationMemory {
-  constructor(initial = {}) {
-    this.messages  = Array.isArray(initial.messages) ? initial.messages : [];   // { role: 'user'|'assistant', content: string }
-    this.summary   = initial.summary || '';
-    this.maxWindow = 6;
-  }
+const NEWEST = 4;        // messages that a new summary leaves word for word
+const SUMMARISE_AT = 8;  // long replies fill the AI's allowance per minute, so never send more than this
+const KEEP = 20;         // messages the student can scroll back through
 
-  add(role, content) {
-    this.messages.push({ role, content });
-  }
-
-  async getContextMessages(limit) {
-    const old = this.messages.slice(0, -this.maxWindow);
-    if (old.length) {
-      // Summarise older messages with a real LangChain LLM call. Until that works, they stay as they are.
-      try {
-        const summaryPrompt = ChatPromptTemplate.fromMessages([
-          ['system', 'Summarise the following conversation in 3-5 sentences. Return only the summary, no preamble.'],
-          ['human', 'Existing summary:\n{summary}\n\nNew messages:\n{messages}'],
-        ]);
-        const summaryChain = RunnableSequence.from([summaryPrompt, getFastModel(), new StringOutputParser()]);
-        this.summary = await summaryChain.invoke({
-          summary:  this.summary || 'None',
-          messages: old.map(m => `${m.role}: ${m.content}`).join('\n'),
-        }, limit);
-        this.messages = this.messages.slice(-this.maxWindow);
-      } catch (err) {
-        logError('langchain.coach_summary_failed', { message: err.message });
-      }
-    }
-    return this._toLC(this.messages);
-  }
-
-  _toLC(msgs) {
-    const result = [];
-    if (this.summary) result.push(new SystemMessage(`Conversation summary so far:\n${this.summary}`));
-    for (const m of msgs) {
-      result.push(m.role === 'user' ? new HumanMessage(m.content) : new AIMessage(m.content));
-    }
-    return result;
-  }
-
-  clear() { this.messages = []; this.summary = ''; }
-}
-
-// Coach memory is loaded fresh from MongoDB on every call and persisted back
-// after each turn. We deliberately avoid an in-memory `Map` cache — it leaked
-// memory in long-running deployments (one entry per ever-active user, never
-// evicted) and broke horizontal scaling because two server instances would
-// have divergent state.
+/** Read from MongoDB for every message. Several servers answer, so a copy in memory would go out of date. */
 export async function getCoachMemory(userId) {
-  const existing = await CoachMemoryModel.findOne({ user: userId }).lean();
-  return new ConversationMemory(existing || {});
+  const saved = await CoachMemoryModel.findOne({ user: userId }).lean();
+  return { messages: saved?.messages || [], summary: saved?.summary || '', lastUsedAt: saved?.lastUsedAt };
 }
 
-async function persistCoachMemory(userId, memory) {
-  await CoachMemoryModel.findOneAndUpdate(
-    { user: userId },
-    {
-      $set: {
-        summary: memory.summary,
-        messages: memory.messages.slice(-12),
-        lastUsedAt: new Date(),
-      },
-    },
-    { upsert: true }
-  );
+const wordForWord = messages => messages.filter(message => !message.summarised);
+
+/**
+ * Shortens what the coach has to read next time. It runs after the reply, so nobody waits for it,
+ * and only once enough has built up, because every AI request counts toward a small daily limit.
+ * If it fails, the messages stay as they are and the next reply tries again.
+ */
+export async function summariseCoachMemory(userId) {
+  try {
+    const { messages, summary, lastUsedAt } = await getCoachMemory(userId);
+    const waiting = wordForWord(messages);
+    if (waiting.length < SUMMARISE_AT) return;
+    const older = waiting.slice(0, -NEWEST);
+
+    const prompt = ChatPromptTemplate.fromMessages([
+      ['system', 'Summarise the following conversation in 3-5 sentences. Return only the summary, no preamble.'],
+      ['human', 'Existing summary:\n{summary}\n\nNew messages:\n{messages}'],
+    ]);
+    const shorter = await RunnableSequence.from([prompt, getFastModel(), new StringOutputParser()]).invoke({
+      summary:  summary || 'None',
+      messages: older.map(message => `${message.role}: ${message.content}`).join('\n'),
+    }, { ...timeLimit(), max_tokens: 600 });
+    if (!shorter.trim()) return;
+
+    // A newer message changes lastUsedAt. Then this summary is out of date and must not replace anything.
+    await CoachMemoryModel.updateOne({ user: userId, lastUsedAt }, {
+      $set: { summary: shorter, messages: messages.map(message => older.includes(message) ? { ...message, summarised: true } : message) },
+    });
+  } catch (err) {
+    logError('langchain.coach_summary_failed', { message: err.message });
+  }
 }
 
 export async function clearCoachMemory(userId) {
@@ -448,83 +414,65 @@ Make questions practical. Mix conceptual and scenario-based.
 //    Uses ConversationMemory (manual) + ChatGroq (real LangChain)
 // ─────────────────────────────────────────────────────────────────
 /**
- * Answers one message. Without `remember`, nothing is read or saved, so each message stands alone.
- * Throws when the AI is unavailable. The message is then not counted and goes back to the student.
+ * Answers one message, a few words at a time. Without `remember`, nothing is read or saved, so each message stands alone.
+ * Throws when the AI is unavailable or stops halfway. The message is then not counted and goes back to the student.
  */
-export async function coachResponse(userMessage, userId, userProfile = {}, remember = false) {
-  const memory = remember ? await getCoachMemory(userId) : new ConversationMemory();
-  memory.add('user', userMessage);
+export async function* coachReply(userMessage, userId, userProfile = {}, remember = false) {
+  const memory = remember ? await getCoachMemory(userId) : { messages: [], summary: '' };
 
   const profile = userProfile.role
     ? `${userProfile.name || 'Student'}, targeting ${userProfile.role}${userProfile.experience ? `, ${userProfile.experience} experience` : ''}`
     : 'software engineering student';
 
-  const limit = timeLimit();
   const messages = [
     new SystemMessage(`You are PrepEdge Coach — an expert interview coach for Indian tech companies.
 Student profile: ${profile}
-Give COMPLETE, detailed answers with code examples. When asked to explain a topic: full explanation + code + why it matters + common mistakes. Be encouraging, 200-400 words.`),
-    ...await memory.getContextMessages(limit),
+Give COMPLETE, detailed answers with code examples. When asked to explain a topic: full explanation + code + why it matters + common mistakes. Be encouraging, 200-400 words.
+Format with short headings, lists, bold text and code blocks only. Never use tables, quote marks at the start of a line, or horizontal lines.`),
+    ...(memory.summary ? [new SystemMessage(`Conversation summary so far:\n${memory.summary}`)] : []),
+    ...wordForWord(memory.messages).slice(-SUMMARISE_AT).map(({ role, content }) => role === 'user' ? new HumanMessage(content) : new AIMessage(content)),
+    new HumanMessage(userMessage),
   ];
-  const reply = await RunnableSequence.from([getFastModel(), new StringOutputParser()]).invoke(messages, limit);
-  if (!reply.trim()) throw new Error('The model sent an empty reply');
 
-  if (remember) {
-    memory.add('assistant', reply);
-    await persistCoachMemory(userId, memory);
+  let reply = '', finished = false;
+  for await (const { content, response_metadata } of await getFastModel().stream(messages, timeLimit())) {
+    finished ||= Boolean(response_metadata?.finish_reason);
+    if (!content) continue;
+    reply += content;
+    yield content;
   }
-  return reply;
+  // The time limit or a dropped connection ends the words quietly. Only a complete reply says why it finished.
+  if (!finished || !reply.trim()) throw new Error(reply ? 'The reply stopped halfway' : 'The model sent an empty reply');
+
+  if (!remember) return;
+  await CoachMemoryModel.updateOne({ user: userId }, { $set: {
+    summary: memory.summary,
+    messages: [...memory.messages, { role: 'user', content: userMessage }, { role: 'assistant', content: reply }].slice(-KEEP),
+    lastUsedAt: new Date(),
+  } }, { upsert: true });
 }
 
 // ─────────────────────────────────────────────────────────────────
-// 5. STUDY PLAN  (SequentialChain via LCEL — two chained RunnableSequence)
-//    Chain 1: analyse weak areas  →  Chain 2: build study plan
+// 5. STUDY PLAN
+//    One request finds the weak areas and plans the week, because requests are limited each day.
 // ─────────────────────────────────────────────────────────────────
 /** Builds a week from the student's scored rounds. Throws when the AI is unavailable, so a general plan is never saved as theirs. */
 export async function generateStudyPlan(sessions, userRole) {
-  const sessionSummaries = sessions.slice(0, 5).map((s, i) =>
-    `Session ${i+1}: ${s.role} | Score: ${s.summary?.avgScore||0}% | Weak: ${getWeakDims(s.summary)}`
-  ).join('\n');
-
-  const limit = timeLimit();
-  // ── Chain 1: weak area analysis ──────────────────────────────
-  // Until the AI answers, these are simply the student's own lowest scores.
-  let weakAreas = weakestSkills(sessions);
-  let pattern   = 'These are their lowest scores';
-
-  try {
-    const chain1Prompt = ChatPromptTemplate.fromMessages([
-      ['system', `Analyse interview sessions for a {role} candidate. Identify top 3 weak areas.
+  const prompt = ChatPromptTemplate.fromMessages([
+    ['system', `You plan interview practice for a {role} candidate. Their latest scored interviews are below.
+First work out their top 3 weak areas and what those have in common. Their lowest scores overall are: {lowest}.
+Then create a focused 7-day study plan that works on those areas for this role. List the weak areas in priorityTopics.
 {format_instructions}`],
-      ['human', '{sessions}'],
-    ]);
-    const chain1 = RunnableSequence.from([chain1Prompt, getFastModel(), weakAreasParser]);
-    const analysis = await chain1.invoke({ 
-      role: userRole, 
-      sessions: sessionSummaries,
-      format_instructions: weakAreasParser.getFormatInstructions()
-    }, limit);
-    weakAreas = analysis.weakAreas || weakAreas;
-    pattern   = analysis.pattern   || pattern;
-  } catch (e) {
-    logError('langchain.studyplan_step1_failed', { message: e.message });
-  }
-
-  // ── Chain 2: study plan generation ───────────────────────────
-  const chain2Prompt = ChatPromptTemplate.fromMessages([
-    ['system', `Create a focused 7-day study plan for a {role} interview candidate.
-Weak areas: {weakAreas}
-Pattern: {pattern}
-{format_instructions}`],
-    ['human', 'Generate the 7-day study plan now.'],
+    ['human', '{sessions}\n\nGenerate the 7-day study plan now.'],
   ]);
-  const chain2 = RunnableSequence.from([chain2Prompt, getFastModel(), studyPlanParser]);
-  const plan = await chain2.invoke({
+  const plan = await RunnableSequence.from([prompt, getFastModel(), studyPlanParser]).invoke({
     role: userRole,
-    weakAreas: weakAreas.join(', '),
-    pattern,
-    format_instructions: studyPlanParser.getFormatInstructions()
-  }, limit);
+    lowest: weakestSkills(sessions).join(', '),
+    sessions: sessions.slice(0, 5).map((s, i) =>
+      `Session ${i+1}: ${s.role} | Score: ${s.summary?.avgScore||0}% | Weak: ${getWeakDims(s.summary)}`
+    ).join('\n'),
+    format_instructions: studyPlanParser.getFormatInstructions(),
+  }, timeLimit());
   if (!plan.weekPlan?.length) throw new Error('The model sent a plan without any days');
   return plan;
 }

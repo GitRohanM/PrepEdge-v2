@@ -1,6 +1,6 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/middleware';
-import { coachResponse, clearCoachMemory } from '@/services/langchain';
+import { clearCoachMemory, coachReply, summariseCoachMemory } from '@/services/langchain';
 import { connectDB } from '@/lib/db';
 import { User, CoachMemory } from '@/lib/models';
 import { applyRouteRateLimit, safeJson } from '@/lib/api';
@@ -67,21 +67,54 @@ export async function POST(request) {
     });
   }
 
-  let reply;
-  try {
-    reply = await coachResponse(message, auth.userId, {
-      name:       user?.name,
-      role:       user?.role,
-      experience: user?.experience,
-    }, memoryEnabled);
-  } catch (err) {
+  const giveBack = async err => {
     await releaseUsage(auth.userId, 'coachMessages').catch(() => {});
     logError('coach.reply_failed', { message: err.message, userId: auth.userId });
+  };
+
+  // Wait for the first words before answering, so that a coach who isn't available still gets a normal error.
+  const words = coachReply(message, auth.userId, {
+    name:       user?.name,
+    role:       user?.role,
+    experience: user?.experience,
+  }, memoryEnabled);
+  let first;
+  try {
+    first = await words.next();
+  } catch (err) {
+    await giveBack(err);
     return NextResponse.json({
       success: false,
       message: 'The coach isn’t available right now, so this message wasn’t counted. Please try again in a few minutes.',
     }, { status: 503 });
   }
 
-  return NextResponse.json({ success: true, reply, memoryEnabled });
+  // Each line is { text }. The last one is { done } or { error }, so the page knows whether the reply is whole.
+  let finished;
+  const lines = new ReadableStream({
+    start(controller) {
+      const encoder = new TextEncoder();
+      // A student who leaves closes the stream. The reply is still finished and remembered.
+      const send = line => { try { controller.enqueue(encoder.encode(JSON.stringify(line) + '\n')); } catch {} };
+      finished = (async () => {
+        try {
+          send({ text: first.value });
+          for await (const text of words) send({ text });
+          send({ done: true });
+          return true;
+        } catch (err) {
+          await giveBack(err);
+          send({ error: 'The coach stopped halfway, so this message wasn’t counted. Please try again.' });
+          return false;
+        } finally {
+          try { controller.close(); } catch {}
+        }
+      })();
+    },
+  });
+  after(async () => {
+    if (await finished && memoryEnabled) await summariseCoachMemory(auth.userId);
+  });
+
+  return new Response(lines, { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' } });
 }
