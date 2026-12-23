@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { POST as createBooking } from '@/app/api/bookings/create/route';
 import { POST as verifySubscription } from '@/app/api/subscriptions/verify/route';
 import { POST as order } from '@/app/api/razorpay/order/route';
@@ -83,4 +83,9 @@ test('deployment functions exist and voice interviews can use the microphone', a
   expect(headers.find(rule => rule.source === '/api/:path*').headers).toContainEqual({
     key: 'Cache-Control', value: 'private, no-store',
   });
+});
+
+test('the README gives the real number of API routes', () => {
+  const routes = readdirSync('app/api', { recursive: true }).filter(name => /(^|[\\/])route\.js$/.test(name)).length;
+  expect(readFileSync('README.md', 'utf8')).toContain(`${routes} API routes`);
 });

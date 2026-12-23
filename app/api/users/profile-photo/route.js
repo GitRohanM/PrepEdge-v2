@@ -6,13 +6,12 @@ import { connectDB } from '@/lib/db'
 import { User } from '@/lib/models'
 import { requireAuth } from '@/lib/middleware'
 import { logError } from '@/lib/logger'
+import { PHOTO_TYPES, photoProblem } from '@/lib/photo-rules'
 import { planSummaryFor } from '@/lib/plans'
 
-const MAX_SIZE = 4 * 1024 * 1024
 const CLOUDINARY_FOLDER = process.env.CLOUDINARY_FOLDER || 'prepedge/profile-photos'
 
-// The file name comes from the visitor, so the extension is chosen from this list instead.
-const EXTENSIONS = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' }
+const unavailable = () => NextResponse.json({ success: false, message: 'Photo uploads aren’t available right now, so your photo hasn’t changed. Please try again later.' }, { status: 503 })
 
 function getCloudinaryConfig() {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME
@@ -63,14 +62,8 @@ export async function POST(request) {
     return NextResponse.json({ success: false, message: 'Image file is required' }, { status: 400 })
   }
 
-  const extension = EXTENSIONS[file.type]
-  if (!extension) {
-    return NextResponse.json({ success: false, message: 'Choose a JPG, PNG, WEBP or GIF image.' }, { status: 400 })
-  }
-
-  if ((file.size || 0) > MAX_SIZE) {
-    return NextResponse.json({ success: false, message: 'Image must be smaller than 4 MB' }, { status: 400 })
-  }
+  const problem = photoProblem(file)
+  if (problem) return NextResponse.json({ success: false, message: problem }, { status: 400 })
 
   let publicPath = ''
 
@@ -80,10 +73,13 @@ export async function POST(request) {
   })
   if (cloudinaryPath) {
     publicPath = cloudinaryPath
+  } else if (process.env.NODE_ENV === 'production') {
+    // Vercel can't keep files, so live photos need Cloudinary. This computer's folder is only for development.
+    return unavailable()
   } else {
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
-    const fileName = `${auth.userId}-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${extension}`
+    const fileName = `${auth.userId}-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${PHOTO_TYPES[file.type]}`
     const uploadDir = path.join(process.cwd(), 'public', 'uploads', 'profile-photos')
     const filePath = path.join(uploadDir, fileName)
     publicPath = `/uploads/profile-photos/${fileName}`
@@ -92,9 +88,8 @@ export async function POST(request) {
       await mkdir(uploadDir, { recursive: true })
       await writeFile(filePath, buffer)
     } catch (error) {
-      // Hosts such as Vercel don't allow saving files, so photos there need Cloudinary.
       logError('users.photo_save_failed', { message: error.message })
-      return NextResponse.json({ success: false, message: 'Photo uploads aren’t available right now. Your initial is shown instead.' }, { status: 503 })
+      return unavailable()
     }
   }
 

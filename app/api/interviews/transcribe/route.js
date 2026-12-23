@@ -14,10 +14,12 @@
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/middleware';
 import { applyRouteRateLimit } from '@/lib/api';
+import { audioFormat } from '@/lib/audio-format';
 import { logError, logInfo } from '@/lib/logger';
 
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024; // 25 MB — Groq Whisper hard limit
-const SUPPORTED_TYPES = ['audio/webm', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/flac'];
+// Vercel stops this route after 30 seconds (vercel.json). Giving up earlier leaves time to say so.
+const TIME_LIMIT = 22_000;
 
 export async function POST(request) {
   const auth = await requireAuth(request, { requireActive: true });
@@ -39,12 +41,6 @@ export async function POST(request) {
       return NextResponse.json({ success: false, message: 'Audio file is required' }, { status: 400 });
     }
 
-    // Validate type
-    const mimeType = audio.type || 'audio/webm';
-    if (!SUPPORTED_TYPES.some(t => mimeType.startsWith(t.split('/')[0]))) {
-      return NextResponse.json({ success: false, message: 'Unsupported audio format' }, { status: 400 });
-    }
-
     // Validate size
     if (audio.size > MAX_AUDIO_BYTES) {
       return NextResponse.json({
@@ -58,15 +54,20 @@ export async function POST(request) {
       return NextResponse.json({ success: false, message: 'Recording too short. Please try again.' }, { status: 400 });
     }
 
+    // Validate the contents, not the type the browser claims
+    const format = audioFormat(new Uint8Array(await audio.slice(0, 12).arrayBuffer()));
+    if (!format) {
+      return NextResponse.json({ success: false, message: 'We can’t read this kind of recording. Please type your answer.' }, { status: 400 });
+    }
+
     const GROQ_API_KEY = process.env.GROQ_API_KEY;
     if (!GROQ_API_KEY) {
       return NextResponse.json({ success: false, message: 'Transcription service not configured' }, { status: 503 });
     }
 
     // Build multipart form for Groq Whisper API
-    const cleanSubType = (mimeType.split(';')[0] || '').split('/')[1] || 'webm';
     const groqForm = new FormData();
-    groqForm.append('file',             audio,       `recording.${cleanSubType}`);
+    groqForm.append('file',             audio,       `recording.${format}`);
     groqForm.append('model',            'whisper-large-v3');
     groqForm.append('response_format',  'json');
     groqForm.append('language',         'en');
@@ -81,6 +82,7 @@ export async function POST(request) {
       method:  'POST',
       headers: { Authorization: `Bearer ${GROQ_API_KEY}` },
       body:    groqForm,
+      signal:  AbortSignal.timeout(TIME_LIMIT),
     });
 
     if (!groqResponse.ok) {
@@ -116,6 +118,9 @@ export async function POST(request) {
 
   } catch (err) {
     logError('transcribe.error', { message: err.message, userId: auth.userId });
+    if (err.name === 'TimeoutError') {
+      return NextResponse.json({ success: false, message: 'Turning your voice into text took too long. Try that recording again, or type your answer.' }, { status: 503 });
+    }
     return NextResponse.json({
       success: false,
       message: 'Transcription service unavailable. Please type your answer.',

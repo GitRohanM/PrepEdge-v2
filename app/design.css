@@ -37,6 +37,7 @@
   --brand: 219 89% 41%;
   --brand-glow: 219 86% 60%;
   --primary: var(--brand);
+  --primary-foreground: var(--brand-foreground);
   --border: 221 42% 86%;
   --ring: var(--brand);
   --radius: 6px;

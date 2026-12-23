@@ -88,7 +88,7 @@ function Job({ job, onOpen, onAsk }) {
         <div className="applicant-actions">
           {state === 'Draft' && <button type="button" className="ink-button small" aria-label={'Edit draft ' + job.title} onClick={() => onOpen(job)}>Edit draft</button>}
           {state === 'Closed' && <button type="button" className="ink-button small outline-button" aria-label={'Post again ' + job.title} onClick={() => onOpen(job)}>Post again</button>}
-          {state === 'Active' && <button type="button" className="ink-button small outline-button" aria-label={'Close ' + job.title} onClick={() => onAsk('close', job)}>Close job</button>}
+          {state === 'Active' && <button type="button" className="ink-button small outline-button" aria-label={'Close job ' + job.title} onClick={() => onAsk('close', job)}>Close job</button>}
           <button type="button" className="see-all" aria-label={'Delete ' + job.title} onClick={() => onAsk('delete', job)}>Delete</button>
         </div>
       </div>

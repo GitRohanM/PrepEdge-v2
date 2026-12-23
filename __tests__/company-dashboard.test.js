@@ -155,7 +155,7 @@ test('closing and deleting ask first, and leaving a changed form warns', async (
   fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }));
   expect(fetch).toHaveBeenCalledTimes(1);
   respond({ job: { ...job, isActive: false } });
-  fireEvent.click(screen.getByRole('button', { name: 'Close Developer' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Close job Developer' }));
   fireEvent.click(dialog().getByRole('button', { name: 'Close job' }));
   expect(await screen.findByText('Closed')).toBeVisible();
   expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toEqual({ id: 'job', close: true });
