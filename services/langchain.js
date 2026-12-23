@@ -26,11 +26,12 @@ import { AIMessage, HumanMessage,
          SystemMessage }                      from '@langchain/core/messages';
 import { z }                                  from 'zod';
 import { CoachMemory as CoachMemoryModel }    from '@/lib/models';
-import { logError }                           from '@/lib/logger';
+import { logError, logWarn }                  from '@/lib/logger';
 import { MIN_ANSWER, SKIPPED }                from '@/lib/practice-answers';
 import { BEHAVIOURAL_QUESTIONS,
          TECHNICAL_QUESTIONS }                from '@/lib/built-in-questions';
 import { practiceRole }                       from '@/lib/practice-roles';
+import { uniqueQuestions }                    from '@/lib/unique-questions';
 
 // ─────────────────────────────────────────────────────────────────
 // MODELS  (ChatGroq — real LangChain class)
@@ -372,6 +373,10 @@ IMPORTANT RULES:
 //    LCEL chain: ChatPromptTemplate | fastModel | StructuredOutputParser
 // ─────────────────────────────────────────────────────────────────
 /** Gives `count` questions that fit the request, or fewer when the AI is unavailable and too few are built in. */
+/**
+ * Questions for one round. The model's own are checked first: it can repeat itself or ignore the level.
+ * Built-in ones fill what is missing, so fewer than `count` come back only when neither has enough.
+ */
 export async function generateQuestions(role, difficulty, count, existingQuestions = [], questionType = 'Mixed') {
   const typeMap = {
     Technical:   'technical / coding / system design',
@@ -401,8 +406,15 @@ Make questions practical. Mix conceptual and scenario-based.
       format_instructions: formatInstructions,
     }, timeLimit());
 
-    if (questions.length < count) throw new Error(`The model sent ${questions.length} of ${count} questions`);
-    return questions.slice(0, count).map(question => ({ ...question, isAIGenerated: true }));
+    const fitting = uniqueQuestions(questions, existingQuestions)
+      .map(question => /behaviou?ral/i.test(question.category) || questionType === 'Behavioural' ? { ...question, category: 'Behavioural' } : question)
+      .filter(question => (difficulty === 'Mixed' || question.difficulty === difficulty) && !(questionType === 'Technical' && question.category === 'Behavioural'))
+      .slice(0, count).map(question => ({ ...question, isAIGenerated: true }));
+    if (fitting.length === count) return fitting;
+
+    logWarn('langchain.questions_filled', { asked: count, sent: questions.length, fitting: fitting.length });
+    const taken = [...existingQuestions, ...fitting.map(({ text }) => text)];
+    return [...fitting, ...generateQuestionsFallback(role, difficulty, count - fitting.length, questionType, taken)];
   } catch (err) {
     logError('langchain.questions_failed', { message: err.message });
     return generateQuestionsFallback(role, difficulty, count, questionType, existingQuestions);
@@ -550,13 +562,13 @@ function skillCheck(resumeText, requiredSkills) {
 function generateQuestionsFallback(role, difficulty, count, questionType, taken) {
   const shuffled = list => list.map(item => [Math.random(), item]).sort(([a], [b]) => a - b).map(([, item]) => item);
   const mixedLevels = difficulty === 'Mixed';
-  const technical = shuffled(TECHNICAL_QUESTIONS[practiceRole(role)] || [])
-    .filter(([level, , text]) => (mixedLevels || level === difficulty) && !taken.includes(text))
-    .map(([level, category, text, keyConcepts]) => ({ text, category, difficulty: level, keyConcepts, isAIGenerated: false }));
-  const behavioural = shuffled(BEHAVIOURAL_QUESTIONS).filter(text => !taken.includes(text)).map(text => ({
+  const technical = uniqueQuestions(shuffled(TECHNICAL_QUESTIONS[practiceRole(role)] || [])
+    .filter(([level]) => mixedLevels || level === difficulty)
+    .map(([level, category, text, keyConcepts]) => ({ text, category, difficulty: level, keyConcepts, isAIGenerated: false })), taken);
+  const behavioural = uniqueQuestions(shuffled(BEHAVIOURAL_QUESTIONS).map(text => ({
     text, category: 'Behavioural', difficulty: mixedLevels ? 'Medium' : difficulty,
     keyConcepts: ['situation', 'task', 'action', 'result'], isAIGenerated: false,
-  }));
+  })), taken);
 
   if (questionType === 'Behavioural') return behavioural.slice(0, count);
   if (questionType === 'Technical' || !technical.length) return technical.slice(0, count);

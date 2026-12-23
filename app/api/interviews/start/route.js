@@ -8,6 +8,7 @@ import { consumeUsage, releaseUsage } from '@/lib/usage';
 import { getEffectivePlan } from '@/lib/plans';
 import { practiceRole, roleNames } from '@/lib/practice-roles';
 import { upgradeRequired } from '@/lib/upgrade-required';
+import { uniqueQuestions } from '@/lib/unique-questions';
 import { logError } from '@/lib/logger';
 
 export async function POST(request) {
@@ -49,7 +50,7 @@ export async function POST(request) {
     if (difficulty !== 'Mixed') query.difficulty = difficulty;
     if (questionType !== 'Mixed') query.category = questionType;
 
-    const dbQs = await Question.find(query).limit(count * 2).lean();
+    const dbQs = uniqueQuestions(await Question.find(query).limit(count * 2).lean());
 
     if (dbQs.length >= count) {
       questions = dbQs.sort(() => Math.random() - 0.5).slice(0, count);
