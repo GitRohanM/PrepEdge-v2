@@ -129,7 +129,7 @@ These are common routes. Follow the links to the handlers for the current inputs
 | Mock interview | [`POST /api/interviews/start`](../app/api/interviews/start/route.js) · [`POST /api/interviews/answer`](../app/api/interviews/answer/route.js) · [`POST /api/interviews/complete`](../app/api/interviews/complete/route.js) |
 | Audio and history | [`POST /api/interviews/transcribe`](../app/api/interviews/transcribe/route.js) · [`GET /api/interviews/sessions`](../app/api/interviews/sessions/route.js) |
 | Resume | [`POST /api/resume/analyze`](../app/api/resume/analyze/route.js) · [`GET /api/resume/history`](../app/api/resume/history/route.js) |
-| Coaching and study plans | [`GET /api/users/coach`](../app/api/users/coach/route.js) · [`POST /api/users/coach`](../app/api/users/coach/route.js) · [`GET /api/users/study-plan`](../app/api/users/study-plan/route.js) |
+| Coaching and study plans | [`GET /api/users/coach`](../app/api/users/coach/route.js) · [`POST /api/users/coach`](../app/api/users/coach/route.js) · [`GET /api/users/study-plan`](../app/api/users/study-plan/route.js) · [`POST /api/users/study-plan`](../app/api/users/study-plan/route.js) |
 | Jobs | [`GET /api/jobs`](../app/api/jobs/route.js) · [`POST /api/jobs/apply`](../app/api/jobs/apply/route.js) |
 | Bookings | [`GET /api/interviewers`](../app/api/interviewers/route.js) · [`POST /api/bookings/create`](../app/api/bookings/create/route.js) · [`GET /api/bookings/mine`](../app/api/bookings/mine/route.js) |
 | Billing | [`POST /api/subscriptions/order`](../app/api/subscriptions/order/route.js) · [`POST /api/subscriptions/verify`](../app/api/subscriptions/verify/route.js) · [`POST /api/razorpay/webhook`](../app/api/razorpay/webhook/route.js) |

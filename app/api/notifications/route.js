@@ -20,13 +20,17 @@ export async function GET(request) {
   if (unreadOnly) query.isRead = false;
 
   // One extra row shows whether an older page exists, without counting every notification.
-  const rows = await Notification.find(query)
-    .sort({ createdAt: -1, _id: -1 })
-    .skip((page - 1) * limit)
-    .limit(limit + 1)
-    .lean();
+  // The unread count covers every notification, not only the ones on this page.
+  const [rows, unreadCount] = await Promise.all([
+    Notification.find(query)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit + 1)
+      .lean(),
+    Notification.countDocuments({ user: auth.userId, isRead: false }),
+  ]);
 
-  return NextResponse.json({ success: true, notifications: rows.slice(0, limit), pagination: { page, hasMore: rows.length > limit } });
+  return NextResponse.json({ success: true, notifications: rows.slice(0, limit), unreadCount, pagination: { page, hasMore: rows.length > limit } });
 }
 
 // POST — create a notification (internal use)

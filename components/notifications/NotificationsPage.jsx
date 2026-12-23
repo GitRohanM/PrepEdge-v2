@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Bell } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
+import { NOTIFICATIONS_CHANGED } from '@/components/ui/notification-bell';
 import { LoadMore, usePagedList } from '@/components/ui/use-paged-list';
 import { sendJson } from '@/lib/send-json';
 import '@/app/dashboard/connect.css';
@@ -19,13 +20,20 @@ export default function NotificationsPage() {
   const heading = useRef(null);
   const unread = list.items.some(item => !item.isRead);
 
-  // The list changes only after the server agrees. The bell then reloads its own count.
+  // A change made here or in the bell arrives as the same event, so both always match.
+  const { setItems } = list;
+  useEffect(() => {
+    const apply = event => { if (event.detail?.update) setItems(event.detail.update); };
+    window.addEventListener(NOTIFICATIONS_CHANGED, apply);
+    return () => window.removeEventListener(NOTIFICATIONS_CHANGED, apply);
+  }, [setItems]);
+
+  // The list changes only after the server agrees.
   async function change(method, body, update) {
     setError('');
     try {
       await sendJson('/api/notifications', method, body);
-      list.setItems(update);
-      window.dispatchEvent(new Event('prepedge:notifications-changed'));
+      window.dispatchEvent(new CustomEvent(NOTIFICATIONS_CHANGED, { detail: { update } }));
       return true;
     } catch (problem) {
       setError(problem.message);

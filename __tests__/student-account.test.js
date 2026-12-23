@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import BillingPage from '@/app/dashboard/billing/page';
 import ProfilePage from '@/app/dashboard/profile/page';
 import NotificationsPage from '@/app/dashboard/notifications/page';
+import { NotificationBell } from '@/components/ui/notification-bell';
 import { planSummaryFor } from '@/lib/plans';
 
 const mockUser = { name: 'Asha', email: 'asha@example.com', phone: '9', role: 'Full Stack Developer', skills: 'React' };
@@ -185,5 +186,15 @@ describe('notifications', () => {
     expect(screen.getByRole('heading', { name: 'Notifications' })).toHaveFocus();
     expect(changed).toHaveBeenCalledTimes(2);
     window.removeEventListener('prepedge:notifications-changed', changed);
+  });
+
+  test('reading them in the bell also updates the page', async () => {
+    const note = { _id: 'n1', title: 'Session confirmed', message: 'See you soon.', isRead: false, createdAt: new Date().toISOString() };
+    fetch.mockReset();
+    fetch.mockImplementation(async (url, options = {}) => json({ success: true, notifications: [note], unreadCount: options.method ? 0 : 1 }));
+    render(<><NotificationBell /><NotificationsPage /></>);
+    expect(await screen.findByRole('button', { name: 'Mark as read: Session confirmed' })).toBeVisible();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Mark as read/ })).toBeNull());
   });
 });
