@@ -30,13 +30,6 @@ export const metadata = {
   },
   twitter: { card: 'summary_large_image', title: 'PrepEdge', description: 'Practice mock interviews and get feedback on each answer.' },
   robots: { index: !DEMO, follow: !DEMO }, // search results should lead to the real site
-  icons: {
-    icon: [
-      { url: '/mark.svg', type: 'image/svg+xml' }
-    ],
-    shortcut: '/mark.svg',
-    apple: '/mark.svg',
-  },
 };
 
 export const viewport = {

@@ -108,6 +108,17 @@ test('the last check after a merge gives up before GitHub stops it, so it can sa
   expect(longest).toBeLessThan((seconds(/timeout-minutes: (\d+)/) - 1) * 60);
 });
 
+test('browser tabs and phones get the logo in every form they need', () => {
+  expect(readFileSync('app/icon.svg', 'utf8')).toContain('<svg');
+  const tab = readFileSync('app/favicon.ico'); // Safari and search engines ask for this one
+  const sizes = Array.from({ length: tab.readUInt16LE(4) }, (_, i) => tab.readUInt8(6 + 16 * i));
+  expect(sizes).toEqual([16, 32, 48]);
+  const phone = readFileSync('app/apple-icon.png');
+  expect([phone.readUInt32BE(16), phone.readUInt32BE(20)]).toEqual([180, 180]);
+  // Next.js names these files itself, with a new address for every new picture. A copy in public would get in the way.
+  expect(readdirSync('public').filter(name => /favicon|mark/.test(name))).toEqual([]);
+});
+
 test('the README gives the real number of API routes', () => {
   const routes = readdirSync('app/api', { recursive: true }).filter(name => /(^|[\\/])route\.js$/.test(name)).length;
   expect(readFileSync('README.md', 'utf8')).toContain(`${routes} API routes`);
