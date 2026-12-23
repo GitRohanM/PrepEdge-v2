@@ -10,6 +10,11 @@ import { SHARED_ACCOUNTS } from '@/lib/demo/world';
 import { POST as openDemo } from '@/app/api/auth/demo/route';
 
 jest.mock('@/lib/db', () => ({ connectDB: jest.fn() }));
+jest.mock('@/lib/auth', () => {
+  // The module reads its secrets once, when it loads. CI has no .env file to supply them.
+  Object.assign(process.env, { JWT_ACCESS_SECRET: 'test-only', JWT_REFRESH_SECRET: 'test-only' });
+  return jest.requireActual('@/lib/auth');
+});
 jest.mock('@/lib/auth-options', () => ({ auth: jest.fn(), handlers: {} }));
 jest.mock('@/lib/demo/mode', () => ({ ...jest.requireActual('@/lib/demo/mode'), __esModule: true, DEMO: true }));
 
