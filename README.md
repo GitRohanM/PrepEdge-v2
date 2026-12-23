@@ -2,13 +2,21 @@
 
 **Practice an interview out loud, see what was weak, answer again and watch your score change.**
 
-[**Open the live site**](https://prepedge-v2.vercel.app) · [How it works](#how-it-works) · [Hard problems](#hard-problems) · [Run it locally](#run-it-locally)
+[**Try the demo, no sign-up**](https://prepedge-demo.vercel.app/demo) · [Live site](https://prepedge-v2.vercel.app) · [Results](#measured-results) · [Hard problems](#hard-problems) · [How it works](#how-it-works)
 
 ![A weak answer scores 41. The student answers again by voice, the words appear live, and the new answer scores 86.](docs/assets/readme/demo.gif)
 
 <sub>Recorded in the real app with example answers and scores.</sub>
 
 PrepEdge is a full-stack web app for people preparing for job interviews. Students practice with AI feedback, book sessions with experts and apply for jobs. Experts, companies and admins each have their own workspace.
+
+## See it in one minute
+
+1. Open the [demo](https://prepedge-demo.vercel.app/demo) and choose **Student**.
+2. Press **Take a seat** and give the first question a vague answer. Then press **Try again** and use a real example. The two scores appear side by side.
+3. Press **Switch role** to see the same product as an interviewer, a company or an admin.
+
+Everyone in the demo is made up, and it has its own database. You get your own student account, so nobody else can change it.
 
 ## What it does
 
@@ -20,6 +28,37 @@ PrepEdge is a full-stack web app for people preparing for job interviews. Studen
 | **See what to work on.** The dashboard tracks four skills and suggests practice for the weakest one. | **Hiring in the same place.** Companies post jobs, review candidates and move them through each stage. |
 
 There is also a resume review, an AI coach, study plans, a community, paid expert sessions and an admin workspace.
+
+## Measured results
+
+| What changed | Before | After |
+| --- | --- | --- |
+| **Round trip to the database on the live site,** after moving the code next to the database | 213 ms | about 2 ms |
+| **Data read for a student with 500 interviews,** after leaving long texts out of the query | 4.3 MB | 0.6 MB |
+| **First words from the AI coach,** after showing the reply while it is written | about 2 s | 0.3 to 0.8 s |
+| **AI requests for a study plan,** after joining two steps into one | 2 | 1 |
+
+The 500 interviews were test data. The coach times are from three tries on a local copy, so treat them as a guide.
+
+## Hard problems
+
+**The code was on the wrong side of the world.** Pages felt slow although the queries were simple. A health check showed why: the server ran in Washington and the database is in Mumbai, so each round trip to the database took 213 ms. One line of configuration moved the code to Mumbai.
+[`vercel.json`](vercel.json) · [`health/route.js`](app/api/health/route.js)
+
+**One hour, one student, one payment.** Two requests to save open times could both pass the overlap check before either had saved, so the same hour could be sold twice. Saves for one expert now take turns, and the database refuses exact copies. Payment works the same way: the browser and the payment webhook can both report it, and each change applies only if the booking is still in the expected state.
+[`slots/route.js`](app/api/slots/route.js) · [`booking-payments.js`](lib/booking-payments.js) · [`payments-database.test.js`](__tests__/payments-database.test.js)
+
+**Half a reply looked like a whole one.** The coach's reply is sent while it is written. When the connection dropped, the AI library ended normally, as if nothing was missing. A reply now counts only if the model says it finished. Otherwise the student's message goes back in the box and doesn't use up their allowance.
+[`langchain.js`](services/langchain.js) · [`coach/route.js`](app/api/users/coach/route.js)
+
+**AI scores that can be trusted a little more.** Long answers sometimes got a basic estimate instead of an AI score. The model now has to reply in a strict format with limited reasoning, and an unreadable reply is asked for once more. Nonsense is set to zero by code, because the model was too polite. Estimates are labelled and never compared with AI scores.
+[`langchain.js`](services/langchain.js) · [`answer-scoring.test.js`](__tests__/answer-scoring.test.js)
+
+**Live words that don't depend on the browser.** The first version used the browser's own speech service. In Brave it showed nothing, because Brave has no cloud speech service and the code hid the error. The recorder now streams its sound to Deepgram, with the browser's service as a backup and a clear message if both fail. The real key never leaves the server.
+[`live-words.js`](components/practice/live-words.js) · [`live-token/route.js`](app/api/interviews/live-token/route.js)
+
+**A public demo with an open admin page.** Anyone can open the demo as an admin, so it runs as a second site with its own database. The server refuses every change that isn't on a short list, and one test calls every route that accepts changes to prove it. The made-up data renews itself, so its dates never go stale.
+[`lib/demo`](lib/demo) · [`demo-database.test.js`](__tests__/demo-database.test.js)
 
 ## How it works
 
@@ -35,20 +74,6 @@ flowchart LR
 ```
 
 The app is one Next.js project written in JavaScript, with Mongoose for the database, LangChain for the AI calls and Tailwind CSS for the design. The 3D room was made in Blender and is served as pictures, so visitors download no 3D code.
-
-## Hard problems
-
-**Live words that don't depend on the browser.** The first version used the browser's own speech service. In Brave it showed nothing, because Brave has no cloud speech service and the code hid the error. The recorder now streams its sound to Deepgram, with the browser's service as a backup and a clear message if both fail. Older versions of Safari record in a format that can't be streamed, so they show only the final transcript. The real key never leaves the server.
-[`live-words.js`](components/practice/live-words.js) · [`live-token/route.js`](app/api/interviews/live-token/route.js)
-
-**AI scores that can be trusted a little more.** Long answers sometimes got a basic estimate instead of an AI score. The model now has to reply in a strict format with limited reasoning, and an unreadable reply is asked for once more. Nonsense is set to zero by code, because the model was too polite. Estimates are labelled and never compared with AI scores.
-[`langchain.js`](services/langchain.js) · [`answer-scoring.test.js`](__tests__/answer-scoring.test.js)
-
-**One slot, one booking, one payment.** A slot is held on the server before payment starts. The browser and the payment webhook can both report the same payment, so each change only applies if the booking is still in the expected state.
-[`booking-payments.js`](lib/booking-payments.js) · [`payments-database.test.js`](__tests__/payments-database.test.js)
-
-**An answer that survives a refresh.** Every step of a round goes through one reducer, so two steps can't be active at once. The unfinished answer is kept in the browser until it is submitted.
-[`round.js`](components/practice/round.js)
 
 ## Run it locally
 
@@ -70,7 +95,7 @@ The [setup guide](docs/setup.md) explains each setting, along with email, sign-i
 npm run check   # lint, build, then every test
 ```
 
-More than 320 tests cover the pages, the API and the rules for payments, accounts and scoring. Some run against a real temporary MongoDB. GitHub Actions runs them on Node.js 20 and 22 for every pull request to `main`, together with a security audit.
+More than 430 tests cover the pages, the API and the rules for payments, accounts and scoring. Eleven of the test files run against a real temporary MongoDB, because fake data can't prove what happens when two requests arrive together. GitHub Actions runs them on Node.js 20 and 22 for every pull request to `main`, together with a security audit.
 
 ## Where things are
 
@@ -86,7 +111,9 @@ More than 320 tests cover the pages, the API and the rules for payments, account
 ## Known limits
 
 - The free AI plan allows a limited number of requests a day, shared by all visitors. After that, scores become labelled estimates.
-- Refunds are handled by hand.
+- Payments run in Razorpay's test mode, so no real money moves.
+- Refunds are started by hand in Razorpay. The app then updates the plan or booking by itself.
+- Older versions of Safari record in a format that can't be streamed, so they show only the final transcript.
 
 ## License
 
