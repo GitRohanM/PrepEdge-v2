@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { useState, useEffect } from 'react';
 import { Footer } from '@/components/landing/Footer';
 import { Navbar } from '@/components/landing/Navbar';
-import { MessageSquare, Bug, Sparkles, Users, Mail, Clock, Calendar, CheckCircle, ArrowRight } from 'lucide-react';
+import { MessageSquare, Bug, Sparkles, Users, Mail, CheckCircle, ArrowRight } from 'lucide-react';
 
 const TYPES = [
   {
@@ -91,23 +91,21 @@ export default function ContactPage() {
         <div className="contact-room">
           <Image src="/landing/room/seat.webp" width={1920} height={1080} alt="" unoptimized loading="eager" />
           <h1>Let’s talk.</h1>
-          <p>Have a question, found a bug, or want to work together? Send a message to the PrepEdge team.</p>
+          <p>Have a question, found a bug, or want to work together? Send a message.</p>
           <ul>
             <li><Mail /> <a href="mailto:prepedge.app@gmail.com">prepedge.app@gmail.com</a></li>
-            <li><Calendar /> Mon to Sat, 9 am to 6 pm IST</li>
-            <li><Clock /> Replies within 24 hours</li>
           </ul>
         </div>
         {sent ? (
           <div className="contact-form" role="status">
             <CheckCircle className="text-brand mb-5" size={40} /><h2>Message sent</h2>
-            <p>Thanks for reaching out. We’ll reply to {form.email}.</p>
+            <p>Thanks for reaching out. The reply will go to {form.email}.</p>
             <button className="ink-button" onClick={() => { setForm(initial); setSent(false); }}>Send another message</button>
           </div>
         ) : (
           <form className="contact-form form-stack" onSubmit={handleSubmit}>
             <fieldset>
-              <legend>What can we help with?</legend>
+              <legend>What is it about?</legend>
               <div className="inquiry-types">
                 {TYPES.map(t => <button key={t.value} type="button" aria-pressed={form.type === t.value} onClick={() => set('type', t.value)}>{t.icon}{t.value}</button>)}
               </div>
@@ -121,7 +119,7 @@ export default function ContactPage() {
               </label>
             </div>
             <label>Subject (optional)<input name="subject" placeholder="What is this about?" maxLength={160} value={form.subject} onChange={e => set('subject', e.target.value)} /></label>
-            <label>Message<textarea required name="message" minLength={10} maxLength={3000} rows={4} placeholder="Tell us a little more…" value={form.message} onChange={e => set('message', e.target.value)} />
+            <label>Message<textarea required name="message" minLength={10} maxLength={3000} rows={4} placeholder="Write a little more…" value={form.message} onChange={e => set('message', e.target.value)} />
               {fieldErrors.message && <span role="alert">{fieldErrors.message}</span>}
             </label>
             {error && <div className="form-error" role="alert">{error}</div>}
