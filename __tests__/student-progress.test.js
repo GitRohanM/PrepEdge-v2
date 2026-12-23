@@ -1,65 +1,18 @@
-import {
-  studentProgress, focusSkill, nextBooking, retakeType, sessionScore, todaysTasks,
-} from '@/lib/student-progress';
+import { focusSkill, nextBooking, retakeType, sessionScore, todaysTasks } from '@/lib/student-progress';
 
 const monday = new Date('2026-12-13T18:30:00Z'); // Monday at midnight IST
 const ago = minutes => new Date(monday.getTime() - minutes * 60000);
-const round = (minutes, score) => ({ completedAt: ago(minutes), summary: { avgScore: score, answeredQuestions: 1 } });
 
-test('new students see a zero count, no invented scores or comparisons and no suggested weakness', () => {
-  const result = studentProgress([], monday);
-  expect(result).toMatchObject({
-    average: null, highest: null, week: { count: 0, streak: 0 }, chart: [],
-    change: { completed: null, average: null, highest: null },
-  });
-  expect(focusSkill(result.dimensions)).toBeUndefined();
-  expect(studentProgress([round(0, 80)], monday).change.average).toBeNull();
+test('a round without answers has no score, although a zero is saved for it', () => {
+  expect(sessionScore({ summary: { avgScore: 0, answeredQuestions: 0 } })).toBeNull();
+  expect(sessionScore({ summary: { avgScore: 0, answeredQuestions: 1 } })).toBe(0);
+  expect(sessionScore({ summary: { avgScore: 70 } })).toBe(70); // the oldest rounds don't say how many were answered
+  expect(sessionScore({})).toBeNull();
 });
 
-test('a skipped round counts toward activity without contributing the default zero', () => {
-  const skipped = { ...round(0, 0), summary: { avgScore: 0, answeredQuestions: 0 } };
-  expect(sessionScore(skipped)).toBeNull();
-  const result = studentProgress([skipped, round(1, 0)], monday);
-  expect(result.average).toBe(0);
-  expect(result.chart).toHaveLength(1);
-  expect(result.week.count).toBe(1);
-});
-
-test('Monday resets the weekly goal while the streak continues and trends reflect lifetime totals', () => {
-  const result = studentProgress([round(0, 100), round(1, 60), round(2, 80), round(1441, 60)], monday);
-  expect(result.week).toEqual({ count: 1, streak: 3, today: 0, active: [true, false, false, false, false, false, false] });
-  expect(result.change).toEqual({ completed: 1, average: 8, highest: 20 });
-  expect(result.chart.map(x => x.score)).toEqual([60, 80, 60, 100]);
-});
-
-test('a missing completion date does not create a chart point, streak or comparison', () => {
-  const undated = { ...round(0, 70), completedAt: null };
-  expect(studentProgress([undated], monday).week).toBeNull();
-  const result = studentProgress([undated, round(3000, 60)], monday);
-  expect(result.week.streak).toBe(0);
-  expect(result.week.count).toBe(0);
-  expect(result.average).toBe(65);
-  expect(result.chart).toHaveLength(1);
-  expect(result.change.average).toBeNull();
-});
-
-test('week and streak use the full history even when there are more than ten recent interviews', () => {
-  const result = studentProgress(Array.from({ length: 15 }, (_, i) => round(1 + i * 1440, 80 - i)), ago(-1440));
-  expect(result.week.streak).toBe(0);
-  expect(result.chart.map(x => x.score)).toEqual([71, 72, 73, 74, 75, 76, 77, 78, 79, 80]);
-  const sameDay = Array.from({ length: 12 }, (_, i) => round(-i, 60));
-  expect(studentProgress(sameDay, ago(-12)).week.count).toBe(12);
-});
-
-test('skill averages exclude empty answers, skipped answers and missing values but preserve actual zero scores', () => {
-  const { dimensions } = studentProgress([{ ...round(0, 72), answers: [
-    { userAnswer: '', evaluation: { communicationClarity: 0 } },
-    { userAnswer: 'Skipped', skipped: true, evaluation: { communicationClarity: 0 } },
-    { userAnswer: 'My answer', evaluation: { communicationClarity: 80, realWorldApplication: 0 } },
-    { userAnswer: 'Other', evaluation: { conceptUnderstanding: 90 } },
-  ] }], monday);
-  expect(dimensions).toEqual({ communicationClarity: 80, realWorldApplication: 0, conceptUnderstanding: 90, problemSolvingApproach: null });
-  expect(focusSkill(dimensions)).toMatchObject({ key: 'realWorldApplication', questionType: 'Behavioural' });
+test('the weakest scored skill comes first, and a skill without a score is never suggested', () => {
+  expect(focusSkill(undefined)).toBeUndefined();
+  expect(focusSkill({ communicationClarity: 80, realWorldApplication: 0, conceptUnderstanding: 90, problemSolvingApproach: null })).toMatchObject({ key: 'realWorldApplication', questionType: 'Behavioural' });
   expect(focusSkill({ problemSolvingApproach: 35, communicationClarity: 60 }).questionType).toBe('Technical');
 });
 
@@ -94,11 +47,4 @@ test('the next paid or confirmed expert slot is chosen by IST start time regardl
   expect(nextBooking(bookings, monday).startTime).toBe('09:30');
   expect(nextBooking(bookings, ago(-10 * 60)).startTime).toBe('10:30');
   expect(nextBooking(bookings, ago(-11 * 60))).toBeUndefined();
-});
-
-test('weekly practice covers the latest eight weeks in order, including quiet ones', () => {
-  const day = 1440;
-  const { weeks } = studentProgress([round(0, 70), round(1, 60), round(8 * day, 50), round(49 * day, 40), round(80 * day, 90)], monday);
-  expect(weeks.map(week => week.count)).toEqual([1, 0, 0, 0, 0, 1, 1, 1]);
-  expect(weeks.at(-1).start).toEqual(monday);
 });

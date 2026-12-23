@@ -107,7 +107,7 @@ const body = await safeJson(request); // null on invalid JSON; strips $-prefixed
 
 ### Data model
 
-All 16 Mongoose models are in `lib/models.js`. Interview answers and community replies are embedded documents. `User` holds the current plan, usage counters and cached study plan, while `Subscription` holds payment history. A student's averages and totals are never stored: `lib/student-rounds.js` loads their finished rounds without the long texts, and `lib/student-progress.js` works the numbers out, so deleting a round corrects them all.
+All Mongoose models are in `lib/models.js`. Interview answers and community replies are embedded documents. `User` holds the current plan, usage counters and cached study plan, while `Subscription` holds payment history. A student's averages and totals are never stored. Each finished round keeps a few numbers about itself (`roundNumbers` in `lib/student-progress.js`), and `lib/student-rounds.js` lets MongoDB add them up, so deleting a round corrects them all and no answer is ever loaded. Raise `NUMBERS_VERSION` when those numbers change: older rounds then get theirs again the next time they are read. `test-utils/numbers-by-hand.js` works everything out the slow way, and the tests check that both agree.
 
 ### Plans and quotas
 
