@@ -1,6 +1,7 @@
 import os from 'node:os';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
+import { MONGO_VERSION } from './mongo-binary';
 
 /**
  * Gives a test file its own temporary MongoDB. Mocks cannot prove unique indexes or
@@ -10,13 +11,13 @@ import { MongoMemoryServer } from 'mongodb-memory-server-core';
 export function withTemporaryDatabase(name = 'prepedge-test') {
   let server;
   beforeAll(async () => {
-    server = await MongoMemoryServer.create({ binary: { version: '7.0.24' } });
+    server = await MongoMemoryServer.create({ binary: { version: MONGO_VERSION } });
     // Jest blocks the dynamic import the driver normally uses to load `os`.
     await mongoose.connect(server.getUri(name), {
       runtimeAdapters: { os }, serverSelectionTimeoutMS: 5000,
     });
     await Promise.all(Object.values(mongoose.models).map(model => model.init()));
-  }, 120000); // the first run may download MongoDB
+  }, 120000); // slow when many test files start together
   afterEach(async () => {
     await Promise.all(Object.values(mongoose.models).map(model => model.deleteMany({})));
   });
