@@ -3,6 +3,7 @@ import { POST as makeAdmin } from '@/app/api/admin/make-admin/route';
 import { GET as analytics } from '@/app/api/analytics/overview/route';
 import { POST as login } from '@/app/api/auth/login/route';
 import { POST as register } from '@/app/api/auth/register/route';
+import { GET as verifyEmail } from '@/app/api/auth/verify-email/route';
 import { POST as resetPassword } from '@/app/api/auth/reset-password/route';
 import { POST as rate } from '@/app/api/bookings/rate/route';
 import { POST as answer } from '@/app/api/interviews/answer/route';
@@ -81,6 +82,41 @@ describe('passwords', () => {
     const winner = both[0].status === 200 ? 'Second!Pass2' : 'Third!Pass3';
     expect((await signIn('asha@example.com', winner)).status).toBe(200);
     expect((await reset('Fourth!Pass4')).status).toBe(400);
+  });
+});
+
+describe('the link in the verification email', () => {
+  const token = 'a'.repeat(64);
+  const openLink = async (value = token) => {
+    const response = await verifyEmail(new Request('https://example.invalid/api/auth/verify-email?token=' + value));
+    return response.headers.get('location')?.split('verified=')[1] ?? response.status;
+  };
+  const newcomer = hours => person('asha', { isVerified: false, verificationToken: token, verificationExpires: new Date(Date.now() + hours * 3600000) });
+  const isVerified = async () => (await User.findOne({ email: 'asha@example.com' })).isVerified;
+
+  test('works, and opening it again says that all is well', async () => {
+    await newcomer(1);
+    expect(await openLink()).toBe('true');
+    expect(await isVerified()).toBe(true);
+    expect(await openLink()).toBe('already');
+    await User.updateOne({}, { verificationExpires: new Date(0) });
+    expect(await openLink()).toBe('already'); // also days later
+  });
+
+  test('does nothing when it is too old, wrong or missing', async () => {
+    await newcomer(-1);
+    expect(await openLink()).toBe('expired');
+    expect(await openLink('b'.repeat(64))).toBe('invalid');
+    expect(await openLink('')).toBe(400);
+    expect(await isVerified()).toBe(false);
+  });
+
+  test('never shows an internal message', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    jest.spyOn(User, 'findOne').mockImplementation(() => { throw new Error('secret-host:27017'); });
+    const response = await verifyEmail(new Request('https://example.invalid/api/auth/verify-email?token=' + token));
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain('secret-host');
   });
 });
 

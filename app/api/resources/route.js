@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Resource } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
-import { safeJson, stripHtml } from '@/lib/api';
+import { safeJson } from '@/lib/api';
 import { searchFilter } from '@/lib/admin/server';
 import { resourceTopics, resourceTypes } from '@/lib/resources';
 import { logError } from '@/lib/logger';
@@ -102,12 +102,12 @@ export async function POST(request) {
     const { title, url, description, type, category, tags } = parsed.data;
 
     const resource = await Resource.create({
-      title:       stripHtml(title),
-      description: stripHtml(description),
+      title,
+      description,
       url,
       type,
       category,
-      tags:        tags.map(t => stripHtml(t)),
+      tags,
       addedBy:     auth.userId,
       isApproved:  false,  // ← requires admin approval now
     });

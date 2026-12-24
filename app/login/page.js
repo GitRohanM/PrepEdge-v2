@@ -1,16 +1,24 @@
 'use client';
 
-import { useState, Suspense } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
+import { useVisitor } from '@/components/landing/Navbar';
 import { AuthLayout, SocialLogin, PasswordField, ResendEmail } from '@/components/layout/AuthLayout';
 import { dashboardPath } from '@/lib/dashboard-path';
 import { DEMO_LINK } from '@/lib/demo/mode';
 
+// Someone who chose a plan goes straight on to pay for it.
+const goalOf = (user, next) => next?.startsWith('/dashboard/billing') ? next : dashboardPath(user);
+
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
+  const next = params.get('next');
+  const visitor = useVisitor();
+  // Somebody who is still logged in has nothing to do here.
+  useEffect(() => { if (visitor?.accountType) router.replace(goalOf(visitor, next)); }, [visitor, next, router]);
   const [form, setForm] = useState({ email: '', password: '' });
   const [busy, setBusy] = useState(false);
   const verified = params.get('verified');
@@ -38,9 +46,7 @@ function LoginForm() {
         return;
       }
       localStorage.setItem('user', JSON.stringify(d.user));
-      // Someone who chose a plan goes straight on to pay for it.
-      const next = params.get('next');
-      router.push(next?.startsWith('/dashboard/billing') ? next : dashboardPath(d.user));
+      router.push(goalOf(d.user, next));
     } catch {
       setErr('Connection error. Please try again.');
     } finally {

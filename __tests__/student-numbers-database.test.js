@@ -46,11 +46,17 @@ test('a round finished without answers never changes the average, and every numb
   expect(data.recentSessions.map(s => [s.avgScore, s.totalQuestions])).toEqual(expect.arrayContaining([[90, 1], [null, 5]]));
 });
 
-test('deleting a round takes it out of every number', async () => {
+test('a round that is gone is out of every number, but a finished one cannot be deleted by the student', async () => {
   for (const score of [40, 80]) await finish((await round([given(score)])).id);
   expect((await overview()).studentProgress).toMatchObject({ average: 60, highest: 80 });
   const best = await Session.findOne({ 'summary.avgScore': 80 });
-  await remove(new Request(at + '?sessionId=' + best.id, { method: 'DELETE' }));
+  const discard = async id => (await remove(new Request(at + '?sessionId=' + id, { method: 'DELETE' }))).status;
+  expect(await discard(best.id)).toBe(409);
+  expect((await overview()).studentProgress).toMatchObject({ average: 60, highest: 80 });
+  expect(await discard((await round([given(10)])).id)).toBe(200); // not finished yet
+  expect(await discard('507f1f77bcf86cd799439011')).toBe(404);
+  expect(await discard('abc')).toBe(400);
+  await Session.deleteOne({ _id: best._id });
   const data = await overview();
   expect(data.studentProgress).toMatchObject({ average: 40, highest: 40 });
   expect(data.stats).toMatchObject({ totalSessions: 1, passRate: 0 });

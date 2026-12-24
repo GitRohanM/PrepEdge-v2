@@ -9,11 +9,11 @@ import { Progress } from '@/components/landing/Progress';
 import { rounds } from '@/components/landing/sampleRounds';
 import { PLANS, PLAN_LIMITS } from '@/lib/plans';
 
-const mockPush = jest.fn();
+const mockPush = jest.fn(), mockReplace = jest.fn();
 jest.mock('next/navigation', () => ({
   usePathname: () => '/',
   useSearchParams: jest.fn(),
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
 }));
 jest.mock('next-auth/react', () => ({ signIn: jest.fn() }));
 jest.mock('react-hot-toast', () => ({ error: jest.fn() }));
@@ -133,6 +133,17 @@ describe('choosing a paid plan', () => {
       await waitFor(() => expect(mockPush).toHaveBeenCalledWith(destination));
     }
   });
+});
+
+test('the login page sends somebody who is still logged in to their own workspace', async () => {
+  for (const [user, query, destination] of [[{ accountType: 'company' }, '', '/company'], [{ accountType: 'student' }, 'next=/dashboard/billing', '/dashboard/billing']]) {
+    cleanup();
+    mockReplace.mockClear();
+    useSearchParams.mockReturnValue(new URLSearchParams(query));
+    fetch.mockResolvedValue({ ok: true, json: async () => ({ success: true, user }) });
+    render(<LoginPage />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(destination));
+  }
 });
 
 test.each(['student', 'interviewer', 'company'])('the %s signup link selects an editable role', type => {

@@ -1,8 +1,14 @@
 /** @jest-environment node */
 import mongoose from 'mongoose';
 import { DELETE as removePost, GET as listPosts } from '@/app/api/admin/community/route';
+import { PUT as changeAccount } from '@/app/api/admin/users/route';
 import { GET as listResources, PUT as review } from '@/app/api/admin/resources/route';
-import { AdminEvent, CommunityPost, Resource, User } from '@/lib/models';
+import { POST as writePost } from '@/app/api/community/posts/route';
+import { POST as reply } from '@/app/api/community/reply/route';
+import { GET as openJobs } from '@/app/api/jobs/route';
+import { POST as apply } from '@/app/api/jobs/apply/route';
+import { POST as shareLink } from '@/app/api/resources/route';
+import { AdminEvent, CommunityPost, JobApplication, JobListing, Resource, User } from '@/lib/models';
 import { withTemporaryDatabase } from '../test-utils/database';
 
 const mockAdmin = { userId: '507f1f77bcf86cd799439011', user: { name: 'Admin' } };
@@ -47,4 +53,41 @@ test('removing a reply leaves the rest of the post, and each removal is logged',
   expect((await call(removePost, { postId: post.id })).status).toBe(200);
   expect(await CommunityPost.countDocuments()).toBe(0);
   expect(await log()).toEqual([['community', 'Removed reply', 'Hello'], ['community', 'Removed post', 'Hello']]);
+});
+
+test('what people write between < and > is kept, in posts, replies and links', async () => {
+  const title = 'What does Array<string> mean?', code = 'I wrote Map<string, number> and if (a < b && c > d) return;';
+  const { status, post } = await call(writePost, { title: ` ${title} `, body: code, tags: ['List<T>', { $ne: 1 }, ''] });
+  expect(status).toBe(201);
+  expect(post).toMatchObject({ title, body: code, tags: ['List<T>'] });
+  expect((await call(reply, { postId: post._id, body: 'Use Set<string>' })).post.replies[0].body).toBe('Use Set<string>');
+  const { resource } = await call(shareLink, { title: 'Promise<T> explained', url: 'https://a.com', description: 'Covers Promise<void>', category: 'Frontend', tags: ['Promise<T>'] });
+  expect(resource).toMatchObject({ title: 'Promise<T> explained', description: 'Covers Promise<void>', tags: ['Promise<T>'] });
+  expect((await call(writePost, { title: { a: 1 }, body: code })).status).toBe(400);
+});
+
+test('suspending a company closes its jobs, and nobody can send it their details', async () => {
+  const [orbit, other] = await User.create([{ name: 'Orbit', email: 'o@example.com', accountType: 'company' }, { name: 'Nova', email: 'n@example.com', accountType: 'company' }]);
+  await User.create({ _id: mockAdmin.userId, name: 'Asha', email: 'asha@example.com' });
+  const job = (company, title, more) => JobListing.create({ company, companyName: 'X', title, isActive: true, publishedAt: new Date(), ...more });
+  const mine = await job(orbit._id, 'Developer');
+  await job(orbit._id, 'Draft', { isActive: false, isDraft: true });
+  await job(other._id, 'Designer');
+  const shown = async () => (await call(openJobs)).jobs.map(item => item.title).sort();
+  const suspend = isActive => call(changeAccount, { userId: orbit.id, isActive });
+  expect(await shown()).toEqual(['Designer', 'Developer']);
+
+  expect((await suspend(false)).status).toBe(200);
+  expect(await shown()).toEqual(['Designer']);
+  expect((await call(apply, { jobId: mine.id })).status).toBe(400);
+  // A job of an account suspended before jobs were closed with it.
+  await JobListing.updateOne({ _id: mine._id }, { isActive: true });
+  expect(await call(apply, { jobId: mine.id })).toMatchObject({ success: false, message: 'This job is no longer active' });
+  expect(await JobApplication.countDocuments()).toBe(0);
+  expect((await JobListing.findById(mine._id)).applicants).toBe(0);
+
+  expect((await suspend(false)).status).toBe(409);
+  await JobListing.updateOne({ _id: mine._id }, { isActive: false });
+  expect((await suspend(true)).status).toBe(200);
+  expect(await shown()).toEqual(['Designer']); // the company decides what to post again
 });
