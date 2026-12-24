@@ -17,7 +17,20 @@ mongosh --eval "rs.initiate()"                    # only the first time
 
 Without this, those actions fail with `Transaction numbers are only allowed on a replica set member or mongos`.
 
-For a first look at the public pages, install dependencies and run `npm run dev`. Signing in and practicing need the configuration below.
+### The quick way: a temporary database
+
+```sh
+npm ci
+npm run dev:local
+```
+
+This starts the app with its own database on this computer, filled with the demo's made-up people, and prints a login for a student, an expert, a company and an admin. It is a normal site and not the demo, so everything can be changed. Ctrl+C stops it and deletes the database. The first start downloads MongoDB, the same one the tests use.
+
+It never uses the database in `.env` or `.env.local`. Email, payments, photo storage, Google and GitHub are switched off, so nothing real can be sent or charged: booking a session uses the simulated checkout, and new accounts can't be verified by email. Only the Groq and Deepgram keys are taken from your files, so AI scores still count toward your daily limit. To use another port, set `PORT`.
+
+**Use this for trying out changes.** `npm run dev` uses whatever database your `.env` names. If that is the live one, every test changes real data.
+
+The steps below are for running the app with your own database and services.
 
 ### 1. Clone and install
 
