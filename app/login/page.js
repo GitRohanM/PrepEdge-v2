@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
 import { useVisitor } from '@/components/landing/Navbar';
 import { AuthLayout, SocialLogin, ResendEmail } from '@/components/layout/AuthLayout';
+import { AddressParams } from '@/components/ui/address-params';
 import { PasswordField } from '@/components/ui/password-field';
 import { dashboardPath } from '@/lib/dashboard-path';
 import { DEMO_LINK } from '@/lib/demo/mode';
@@ -13,9 +14,16 @@ import { DEMO_LINK } from '@/lib/demo/mode';
 // Someone who chose a plan goes straight on to pay for it.
 const goalOf = (user, next) => next?.startsWith('/dashboard/billing') ? next : dashboardPath(user);
 
-function LoginForm() {
+/** What the address says went wrong on the way here. */
+function problemIn(params) {
+  if (params.get('error')) return 'Sign-in failed. Please try again.';
+  if (['expired', 'invalid'].includes(params.get('verified'))) return 'This verification link is no longer valid. Log in to request a new link.';
+  return '';
+}
+
+export default function LoginPage() {
   const router = useRouter();
-  const params = useSearchParams();
+  const [params, setParams] = useState(() => new URLSearchParams());
   const next = params.get('next');
   const visitor = useVisitor();
   // Somebody who is still logged in has nothing to do here.
@@ -23,11 +31,8 @@ function LoginForm() {
   const [form, setForm] = useState({ email: '', password: '' });
   const [busy, setBusy] = useState(false);
   const verified = params.get('verified');
-  const [err, setErr] = useState(() => {
-    if (params.get('error')) return 'Sign-in failed. Please try again.';
-    if (verified === 'expired' || verified === 'invalid') return 'This verification link is no longer valid. Log in to request a new link.';
-    return '';
-  });
+  const [tried, setErr] = useState(null); // null until the form is sent
+  const err = tried ?? problemIn(params);
   const [unver, setUnver] = useState(false);
 
   const submit = async (e) => {
@@ -57,6 +62,7 @@ function LoginForm() {
 
   return (
     <AuthLayout title="Welcome back" subtitle="Log in to pick up where you left off.">
+      <AddressParams onRead={setParams} />
       {(verified === 'true' || verified === 'already') && <p className="form-success" role="status">Your email is verified. You can log in now.</p>}
       {params.get('deleted') && <p className="form-success" role="status">Your account is deleted. Thank you for trying PrepEdge.</p>}
       <SocialLogin />
@@ -74,8 +80,4 @@ function LoginForm() {
       {DEMO_LINK && <p className="form-switch">Just looking? <a className="text-link" href={DEMO_LINK}>Try the demo without an account</a></p>}
     </AuthLayout>
   );
-}
-
-export default function LoginPage() {
-  return <Suspense><LoginForm /></Suspense>;
 }

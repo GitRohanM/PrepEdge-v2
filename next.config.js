@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  env: { BUILD_YEAR: String(new Date().getFullYear()) },
   serverExternalPackages: ['mongoose', 'unpdf', 'bcryptjs'],
   async headers() {
     return [

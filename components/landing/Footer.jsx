@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Github, Linkedin } from 'lucide-react';
 import Logo from '@/components/ui/logo';
+import { Year } from './Year';
 
 const groups = {
   Practice: [['Mock interviews', '/dashboard/interview'], ['Resume analysis', '/dashboard/resume'], ['AI coach', '/dashboard/coach'], ['Study plans', '/dashboard/study-plan'], ['Analytics', '/dashboard/analytics']],
@@ -35,7 +36,7 @@ export function Footer() {
           <div key={title}><h3>{title}</h3>{links.map(([name, href]) => <Link key={name} href={href}>{name}</Link>)}</div>
         ))}
       </div>
-      <div className="wrap copyright">© {new Date().getFullYear()} PrepEdge</div>
+      <div className="wrap copyright">© <Year /> PrepEdge</div>
     </footer>
   );
 }

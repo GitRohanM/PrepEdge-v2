@@ -1,17 +1,18 @@
 'use client';
 
-import { Suspense, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { AuthLayout } from '@/components/layout/AuthLayout';
+import { AddressParams } from '@/components/ui/address-params';
 import { PasswordField } from '@/components/ui/password-field';
 import { passwordProblem } from '@/lib/password';
 
-function ResetForm() {
+export default function ResetPasswordPage() {
   const router = useRouter();
-  const params = useSearchParams();
-  const token  = params.get('token');
+  const [params, setParams] = useState(null); // null until the browser has read the address
+  const token = params?.get('token');
   const [form, setForm]    = useState({ password: '', confirm: '' });
   const [loading, setLoad] = useState(false);
   const [done, setDone]    = useState(false);
@@ -33,24 +34,21 @@ function ResetForm() {
   };
 
 
-  if (!token) return (
+  if (params && !token) return (
     <AuthLayout title="Invalid reset link" subtitle="Request a new link to reset your password.">
       <Link href="/forgot-password" className="ink-button mt-6">Request a new link</Link>
     </AuthLayout>
   );
   return (
     <AuthLayout title={done ? 'Password updated' : 'Set a new password'}>
+      <AddressParams onRead={setParams} />
       {done ? <Link href="/login" className="text-link">Continue to login</Link> :
         <form className="form-stack" onSubmit={submit}>
           <PasswordField label="New password" value={form.password} onChange={password => setForm({ ...form, password })} checklist />
           <PasswordField id="confirm" label="Confirm password" value={form.confirm} onChange={confirm => setForm({ ...form, confirm })} />
           {error && <p className="form-error" role="alert">{error} <Link className="text-link" href="/forgot-password">Request a new link</Link></p>}
-          <button className="ink-button" disabled={loading}>{loading ? 'Updating…' : 'Update password'} <ArrowRight size={18} /></button>
+          <button className="ink-button" disabled={loading || !token}>{loading ? 'Updating…' : 'Update password'} <ArrowRight size={18} /></button>
         </form>}
     </AuthLayout>
   );
-}
-
-export default function ResetPasswordPage() {
-  return <Suspense><ResetForm /></Suspense>;
 }
