@@ -67,7 +67,7 @@ The 500 interviews were test data. The coach and live word times are from a few 
 
 ```mermaid
 flowchart LR
-    B["Browser<br/>React 19"] -->|"answers, bookings, jobs"| A["Next.js 16 on Vercel<br/>pages and 59 API routes"]
+    B["Browser<br/>React 19"] -->|"answers, bookings, jobs"| A["Next.js 16 on Vercel<br/>pages and 60 API routes"]
     A --> M[("MongoDB")]
     A -->|"scores, questions, transcripts"| G["Groq<br/>language model and Whisper"]
     A -->|"orders"| R["Razorpay"]
@@ -115,7 +115,7 @@ More than 480 tests cover the pages, the API and the rules for payments, account
 
 - The free AI plan allows a limited number of requests a day. Each visitor gets a part of it, and some is kept for new ones. After that, answers are saved and can be scored the next day.
 - Payments run in Razorpay's test mode, so no real money moves.
-- Refunds are started by hand in Razorpay. The app then updates the plan or booking by itself.
+- Refunds are started by hand in Razorpay. Admins see a list of the ones to send, and the app updates the plan or booking by itself once the money is back.
 - Older versions of Safari record in a format that can't be streamed, so they show only the final transcript.
 
 ## License

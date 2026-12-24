@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
-import { JobListing } from '@/lib/models';
+import { JobListing, User } from '@/lib/models';
+import { companyApproved } from '@/lib/company-approval';
 import { requireAuth } from '@/lib/middleware';
 import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
 import { jobListingSchema, parseWithSchema } from '@/lib/validation';
@@ -16,6 +17,12 @@ const listingFields = ({ location, isDraft, ...fields }) => ({
 const tooMany = (request, userId) => applyRouteRateLimit(request, 'company:jobs', {
   subject: userId, limit: 30, windowMs: 60 * 60 * 1000, message: 'You’ve saved many jobs in the last hour. Please try again later.',
 });
+
+/** The refusal for a company that no admin has looked at yet. Drafts are always fine. */
+async function notApproved(userId, { isDraft }) {
+  if (isDraft || await companyApproved(await User.findById(userId).select('isApprovedCompany').lean())) return null;
+  return jsonError('An admin needs to approve your company before your jobs go public. Save this one as a draft for now.', 403, { code: 'NOT_APPROVED' });
+}
 
 export async function GET(request) {
   const auth = await requireAuth(request, company);
@@ -34,6 +41,8 @@ export async function POST(request) {
   const limited = await tooMany(request, auth.userId);
   if (limited) return limited;
   await connectDB();
+  const refused = await notApproved(auth.userId, parsed.data);
+  if (refused) return refused;
   const job = await JobListing.create({
     ...listingFields(parsed.data), company: auth.userId,
     companyName: auth.user.companyName?.trim() || auth.user.name || 'Company',
@@ -58,6 +67,9 @@ export async function PUT(request) {
     if (typeof body.isDraft !== 'boolean') return jsonError('Say whether this is a draft.');
     const limited = await tooMany(request, auth.userId);
     if (limited) return limited;
+    await connectDB();
+    const refused = await notApproved(auth.userId, parsed.data);
+    if (refused) return refused;
     filter.isDraft = true;
     fields = listingFields(parsed.data);
   }

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { Accounts } from '@/components/admin/accounts';
 import { Community, Resources } from '@/components/admin/community';
 import { Jobs, Questions } from '@/components/admin/content';
+import { Refunds } from '@/components/admin/refunds';
 import { Overview } from '@/components/admin/overview';
 import { Activity, Settings } from '@/components/admin/platform';
 
@@ -21,7 +22,7 @@ beforeEach(() => fetch.mockReset());
 
 test('the overview displays actual history, role totals and selectable daily counts', async () => {
   const snapshot = {
-    stats: { totalUsers: 2, students: 1, companies: 0, interviewers: 1, pendingCount: 0, pendingResources: 4 },
+    stats: { totalUsers: 2, students: 1, companies: 0, interviewers: 1, pendingCount: 0, pendingResources: 4, refunds: 2 },
     series: [{ date: '2026-01-01', users: 2, interviews: 1 }], queue: [],
     events: [{ _id: 'e1', actor: 'Test Admin', action: 'Closed job', target: 'Designer', area: 'jobs' }],
   };
@@ -30,6 +31,7 @@ test('the overview displays actual history, role totals and selectable daily cou
   expect(await screen.findByText('Closed job')).toBeVisible();
   expect(screen.getByText('All caught up')).toBeVisible();
   expect(screen.getByRole('link', { name: 'Shared resources' }).parentElement).toHaveTextContent('4');
+  expect(screen.getByRole('link', { name: 'Refunds to send' }).parentElement).toHaveTextContent('2');
   const bar = screen.getByRole('button', { name: /1 Jan, New users 2, Completed interviews 1/ });
   fireEvent.focus(bar);
   expect(bar).toHaveAttribute('aria-pressed', 'true');
@@ -92,8 +94,37 @@ test('approval requires confirmation, preserves the profile on failure and reloa
   answer({});
   results('users', []);
   click('Approve interviewer');
-  expect(await screen.findByText('No pending interviewers found')).toBeVisible();
+  expect(await screen.findByText('Nobody is waiting for approval')).toBeVisible();
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('a company is approved in the same place, after a look at what it says about itself', async () => {
+  results('users', [{ _id: 'c', name: 'Omar', accountType: 'company', companyName: 'Cedar Robotics', companyDescription: 'Warehouse robots', isActive: true, isVerified: true, isApprovedCompany: false }]);
+  render(<Accounts approvals />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Review Omar' }));
+  expect(within(screen.getByRole('dialog')).getByText('Warehouse robots')).toBeVisible();
+  expect(screen.queryByText('Approve interviewer')).toBeNull();
+  click('Approve company');
+  answer({}); results('users', []);
+  click('Approve company');
+  expect(await screen.findByText('Nobody is waiting for approval')).toBeVisible();
+  expect(sent(1)).toEqual({ userId: 'c', isApprovedCompany: true });
+});
+
+test('refunds to send show who, why, how much is left and the payment to look for', async () => {
+  const row = { _id: 'b', student: { name: 'Asha', email: 'asha@example.com' }, interviewer: { name: 'Meera' }, date: '2026-05-01', startTime: '10:00', amount: 799, returned: 300, status: 'cancelled', razorpayPaymentId: 'pay_123', paidAt: '2026-04-28T10:00:00Z' };
+  results('refunds', [row, { ...row, _id: 'c', status: 'paid', returned: 0, student: null, interviewer: null, razorpayPaymentId: 'pay_456' }]);
+  const writeText = jest.fn(async () => {});
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  render(<Refunds />);
+  expect(await screen.findByText('The expert declined')).toBeVisible();
+  expect(screen.getByText('₹499')).toBeVisible();
+  expect(screen.getByText('₹300 of ₹799 is back')).toBeVisible();
+  expect(screen.getByText('The expert didn’t answer in time')).toBeVisible();
+  expect(screen.getByText('Deleted account')).toBeVisible();
+  click('Copy payment ID pay_123');
+  expect(await screen.findByText('Copied')).toBeInTheDocument();
+  expect(writeText).toHaveBeenCalledWith('pay_123');
 });
 
 test('suspension can be cancelled and admins cannot change their own account', async () => {

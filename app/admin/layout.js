@@ -1,7 +1,7 @@
 'use client';
 import { Suspense } from 'react';
 import './admin.css';
-import { LayoutGrid, Users, HelpCircle, Briefcase, Settings, UserCheck, ChartColumn, History, Library, MessagesSquare } from 'lucide-react';
+import { LayoutGrid, Users, HelpCircle, Briefcase, Settings, UserCheck, ChartColumn, History, Library, MessagesSquare, Undo2 } from 'lucide-react';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import DashboardShell from '@/components/layout/DashboardShell';
 
@@ -9,6 +9,7 @@ const NAV = [
   { path: '/admin',              icon: LayoutGrid, label: 'Dashboard',  group: 'Administration' },
   { path: '/admin?tab=users',    icon: Users,      label: 'Users',      group: 'Administration' },
   { path: '/admin?tab=approvals', label: 'Approvals', icon: UserCheck, group: 'Administration' },
+  { path: '/admin?tab=refunds', label: 'Refunds', icon: Undo2, group: 'Administration' },
   { path: '/admin?tab=questions', icon: HelpCircle, label: 'Questions', group: 'Administration' },
   { path: '/admin?tab=jobs',     icon: Briefcase,  label: 'Jobs',       group: 'Administration' },
   { path: '/admin?tab=resources', icon: Library, label: 'Resources', group: 'Administration' },

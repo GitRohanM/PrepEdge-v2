@@ -34,6 +34,7 @@ export default function CompanyDashboard() {
         </div>
         <Link className="ink-button" href="/company/jobs?new=1">Post a job</Link>
       </header>
+      {user.isApprovedCompany === false && <p className="connect-notice">An admin needs to approve your company before your jobs go public. A complete profile helps. You can already <Link href="/company/jobs?new=1">write a draft</Link>.</p>}
       {missing.length > 0 && <p className="connect-notice">Add your {missing.join(' and ')} to finish your profile. <Link href="/company/profile">Edit profile</Link></p>}
       <HiringFunnel applications={applicants.items} />
       <div className="tool-columns">

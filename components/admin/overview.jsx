@@ -82,15 +82,16 @@ function Waiting({ queue, stats }) {
   return <section>
     <h2>Waiting for you</h2>
     <ul className="adm-waiting">
-      <li><Link href="/admin?tab=approvals">Expert approvals</Link><b>{number(stats.pendingCount)}</b></li>
+      <li><Link href="/admin?tab=refunds">Refunds to send</Link><b>{number(stats.refunds)}</b></li>
+      <li><Link href="/admin?tab=approvals">Approvals</Link><b>{number(stats.pendingCount)}</b></li>
       <li><Link href="/admin?tab=resources">Shared resources</Link><b>{number(stats.pendingResources)}</b></li>
     </ul>
     {queue.length ? <>
-      <h3>Longest waiting experts</h3>
+      <h3>Waiting longest for approval</h3>
       <ul className="adm-rows">{queue.map(user => <li key={user._id}>
-        <Person user={user} subtitle={user.expertise || 'Area not listed'} /><small>{dateLabel(user.createdAt)}</small>
+        <Person user={user} subtitle={user.accountType === 'company' ? user.companyName || 'Company' : user.expertise || 'Area not listed'} /><small>{dateLabel(user.createdAt)}</small>
       </li>)}</ul>
-    </> : <EmptyState compact icon={UserCheck} title="All caught up" description="No experts are waiting." />}
+    </> : <EmptyState compact icon={UserCheck} title="All caught up" description="Nobody is waiting for approval." />}
   </section>;
 }
 

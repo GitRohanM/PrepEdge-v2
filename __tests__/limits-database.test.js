@@ -34,7 +34,7 @@ const job = { title: 'Developer', location: 'Pune', type: 'Full-time', skills: '
 const link = { title: 'A guide', url: 'https://a.com', category: 'Frontend' };
 const long = 'x'.repeat(6001);
 
-beforeEach(async () => { mockUser = (await User.create({ name: 'Asha', email: 'asha@example.com', companyName: 'Orbit' })).toObject(); });
+beforeEach(async () => { mockUser = (await User.create({ name: 'Asha', email: 'asha@example.com', companyName: 'Orbit', isApprovedCompany: true })).toObject(); });
 
 test('text longer than the form allows is refused with a reason, and nothing is saved', async () => {
   const refused = {

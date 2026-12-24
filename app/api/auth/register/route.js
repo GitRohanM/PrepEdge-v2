@@ -84,6 +84,7 @@ export async function POST(request) {
       yearsOfExperience: yearsOfExperience || '',
       interviewerBio:    interviewerBio    || '',
       isApprovedInterviewer: false,
+      ...(type === 'company' && { isApprovedCompany: false }),
       // company fields
       companyName:        companyName        || '',
       companyWebsite:     companyWebsite     || '',

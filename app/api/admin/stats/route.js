@@ -1,6 +1,8 @@
-import { AdminEvent, User, Session, Resume, Resource, Question, JobListing } from '@/lib/models';
+import { AdminEvent, Booking, User, Session, Resume, Resource, Question, JobListing } from '@/lib/models';
 import { adminRoute, ok, shownRows, shownUsers } from '@/lib/admin/server';
 import { publishedJobs } from '@/lib/admin/listings';
+import { waitingForApproval } from '@/lib/company-approval';
+import { refundsDue } from '@/lib/refunds';
 import { chartRange, chartRows, dateGroup, percentage } from '@/lib/admin/metrics';
 
 const scored = {
@@ -19,15 +21,15 @@ export const GET = adminRoute(async (request, auth, params) => {
   const { start, end, dates } = chartRange(params.get('days') === '30' ? 30 : 7);
   const range = { $gte: start, $lt: end };
   const shown = await shownRows();
-  const pending = { ...shownUsers(), accountType: 'interviewer', isActive: true, isVerified: true, isApprovedInterviewer: { $ne: true } };
+  const pending = { ...shownUsers(), ...await waitingForApproval() };
   const [
     roles, pendingCount, pendingResources, queue, totalSessions, totalResumes, totalQuestions, activeJobs,
-    scores, joins, completions, engagement, events,
+    scores, joins, completions, engagement, events, refunds,
   ] = await Promise.all([
     User.aggregate([{ $match: shownUsers() }, { $group: { _id: '$accountType', count: { $sum: 1 } } }]),
     User.countDocuments(pending),
     Resource.countDocuments({ isApproved: false }),
-    User.find(pending).sort({ createdAt: 1, _id: 1 }).limit(3).select('name expertise createdAt').lean(),
+    User.find(pending).sort({ createdAt: 1, _id: 1 }).limit(3).select('name accountType expertise companyName createdAt').lean(),
     Session.countDocuments({ ...shown, status: 'completed' }),
     Resume.countDocuments(shown),
     Question.countDocuments({ isActive: true }),
@@ -53,6 +55,7 @@ export const GET = adminRoute(async (request, auth, params) => {
       } },
     ]),
     AdminEvent.find().sort({ createdAt: -1, _id: -1 }).limit(4).select('actor action target area createdAt').lean(),
+    Booking.countDocuments({ ...refundsDue(), ...(shown.user && { student: shown.user }) }),
   ]);
   const count = role => roles.find(row => row._id === role)?.count ?? 0;
   const { learners = 0, started = 0, finished = 0, inProgress = 0, abandoned = 0 } = engagement[0] || {};
@@ -60,7 +63,7 @@ export const GET = adminRoute(async (request, auth, params) => {
     stats: {
       totalUsers: roles.reduce((sum, row) => sum + row.count, 0),
       students: count('student'), interviewers: count('interviewer'), companies: count('company'),
-      totalSessions, totalQuestions, totalResumes, activeJobs, pendingCount, pendingResources,
+      totalSessions, totalQuestions, totalResumes, activeJobs, pendingCount, pendingResources, refunds,
       avgScore: scores.length ? Math.round(scores[0].average) : null, scoredSessions: scores[0]?.count ?? 0,
     },
     period: { learners, started, finished, inProgress, abandoned, completion: percentage(finished, started) },

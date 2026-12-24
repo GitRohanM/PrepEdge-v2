@@ -4,10 +4,10 @@ import { Booking, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { bookingFields, bookingPeople } from '@/lib/booking-fields';
 import { releaseBookedSlot, withCalendar } from '@/lib/booking-payments';
-import { formatBooking } from '@/lib/booking-time';
+import { formatBooking, startOfSession } from '@/lib/booking-time';
 import { meetingUrl } from '@/lib/interviewer-agenda';
 import { logError } from '@/lib/logger';
-import { jsonError, safeJson, sendNotification } from '@/lib/api';
+import { jsonError, notifyAdmins, safeJson, sendNotification } from '@/lib/api';
 import { bookingUpdateSchema, parseWithSchema } from '@/lib/validation';
 
 export async function GET(request) {
@@ -71,7 +71,7 @@ async function invite(booking, interviewerId) {
 
 const transitions = {
   confirmed: { from: 'paid', type: 'booking_confirmed', message: 'is confirmed' },
-  cancelled: { from: 'paid', type: 'booking_cancelled', message: 'was declined. Contact support about your payment' },
+  cancelled: { from: 'paid', type: 'booking_cancelled', message: 'was declined. We’ll send your money back. Contact support if it hasn’t arrived in ten days' },
   completed: { from: 'confirmed', type: 'session_completed', message: 'was marked as completed' },
 };
 
@@ -96,6 +96,10 @@ export async function PUT(request) {
   }
 
   await connectDB();
+  if (status === 'completed') {
+    const session = await Booking.findOne({ _id: id, interviewer: auth.userId }).select('date startTime').lean();
+    if (session && startOfSession(session) > Date.now()) return jsonError('This session hasn’t started yet, so it can’t be completed.', 409);
+  }
   const save = session => Booking.findOneAndUpdate(
     { _id: id, interviewer: auth.userId, status: transition?.from || { $in: ['paid', 'confirmed'] } },
     { $set: updates }, { runValidators: true, session }
@@ -125,6 +129,10 @@ export async function PUT(request) {
       'Your session on ' + formatBooking(booking) + ' IST ' + transition.message + '.',
       { bookingId: booking._id }, '/dashboard/bookings'
     );
+  }
+  if (status === 'cancelled') {
+    await notifyAdmins('Refund to send', `${booking.student?.name || 'A student'} paid for ${formatBooking(booking)} IST, and the expert declined.`,
+      { bookingId: booking._id }, '/admin?tab=refunds');
   }
   return NextResponse.json({ success: true, booking });
 }

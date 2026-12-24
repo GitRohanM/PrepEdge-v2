@@ -55,6 +55,15 @@ test('accepting needs a paid booking of their own, and creates one calendar invi
   })]);
 });
 
+test('a session cannot be completed before it has started', async () => {
+  const booking = await paidBooking();
+  await put(booking, { status: 'confirmed' });
+  expect(await put(booking, { status: 'completed' })).toMatchObject({ status: 409, message: expect.stringContaining('hasn’t started') });
+  expect((await Booking.findById(booking._id)).status).toBe('confirmed');
+  await Booking.updateOne({ _id: booking._id }, { date: '2026-01-05' });
+  expect((await put(booking, { status: 'completed' })).status).toBe(200);
+});
+
 test('declining opens the time once, and leaves the payment for separate handling', async () => {
   const booking = await paidBooking();
   expect(await put(booking, { status: 'cancelled' })).toMatchObject({ status: 200, booking: { status: 'cancelled', slot: { isBooked: false } } });

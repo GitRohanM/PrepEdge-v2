@@ -1,9 +1,10 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { JobApplication, JobListing } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { jsonError, safeJson, sendNotification } from '@/lib/api';
 import { applicationStages } from '@/lib/hiring';
+import { logError } from '@/lib/logger';
 
 const company = { accountType: 'company', requireActive: true };
 
@@ -48,9 +49,15 @@ export async function PUT(request) {
   if (app.student && app.job && status !== 'applied') {
     const details = { status, jobTitle: app.job.title, company: app.job.companyName };
     if (app.student.email) {
-      import('@/lib/email')
-        .then(({ sendApplicationStatusEmail }) => sendApplicationStatusEmail(app.student.name, app.student.email, details))
-        .catch(() => {});
+      // The company doesn't wait for the email. Without after(), Vercel may stop this work once the answer is sent.
+      after(async () => {
+        try {
+          const { sendApplicationStatusEmail } = await import('@/lib/email');
+          await sendApplicationStatusEmail(app.student.name, app.student.email, details);
+        } catch (err) {
+          logError('hiring.status_email_failed', { message: err.message, applicationId: String(app._id) });
+        }
+      });
     }
     await sendNotification(
       app.student._id, 'application_status', 'Application update',
