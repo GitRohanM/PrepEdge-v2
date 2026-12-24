@@ -208,13 +208,14 @@ For resume analysis, send `multipart/form-data` with a `resume` file and optiona
 | `npm test` | Jest test suites |
 | `npm test -- --runInBand __tests__/email-sender.test.js` | Check sender selection, links, and email artwork with mocked delivery |
 | `npm test -- database` | Payment, account and limit rules against a temporary local MongoDB replica set. The first run downloads MongoDB 7.0.24. |
+| `npm run test:browser` | Builds the demo and visits it in Chrome, as a computer and as a phone. It uses a temporary database and a stand-in for the AI, so it costs no AI requests. `npx playwright test --ui` shows each step |
 | `npm run test:watch` | Rerun affected tests as files change |
 | `npm run test:coverage` | Jest with a coverage report in `coverage/` |
 | `npm run test:ci` | The Jest run that CI uses |
 | `npm run build` | Production build |
 | `npm run check` | Lint, build, then test |
 
-The [CI workflow](../.github/workflows/ci.yml) runs lint, tests, and a production build on Node.js 20 and 22 for pushes to `main` and `develop` and pull requests targeting `main`. The separate security job runs `npm audit --audit-level moderate` and also checks the total number of findings. Even a low-severity finding can fail that second check. Run `npm audit` locally to inspect the full report.
+The [CI workflow](../.github/workflows/ci.yml) runs lint, tests, and a production build on Node.js 20 and 22 for pushes to `main` and `develop` and pull requests targeting `main`. The browser job runs `npm run test:browser`; when it fails, the run keeps a `browser-test` file for a week that shows every step ([how to open it](https://trace.playwright.dev)). The separate security job runs `npm audit --audit-level moderate` and also checks the total number of findings. Even a low-severity finding can fail that second check. Run `npm audit` locally to inspect the full report.
 
 ## Deployment
 

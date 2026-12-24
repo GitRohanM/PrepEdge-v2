@@ -16,7 +16,7 @@ import { requireAuth } from '@/lib/middleware';
 import { applyRouteRateLimit } from '@/lib/api';
 import { audioFormat } from '@/lib/audio-format';
 import { logError, logInfo } from '@/lib/logger';
-import { SPEECH_MODEL, watchedFetch } from '@/lib/service-health';
+import { GROQ_URL, SPEECH_MODEL, watchedFetch } from '@/lib/service-health';
 
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024; // 25 MB — Groq Whisper hard limit
 // Vercel stops this route after 30 seconds (vercel.json). Giving up earlier leaves time to say so.
@@ -80,7 +80,7 @@ export async function POST(request) {
       'AWS, CI/CD, JWT, HTTP, JSON, and similar technical vocabulary.'
     );
 
-    const groqResponse = await askGroq('https://api.groq.com/openai/v1/audio/transcriptions', {
+    const groqResponse = await askGroq(GROQ_URL + '/openai/v1/audio/transcriptions', {
       method:  'POST',
       headers: { Authorization: `Bearer ${GROQ_API_KEY}` },
       body:    groqForm,

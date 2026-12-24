@@ -61,6 +61,7 @@ npm run lint           # eslint; ignores scratch/
 npm test               # all Jest suites
 npm run build
 npm run check          # lint, build, then test
+npm run test:browser   # builds the demo and visits it in Chrome (e2e/)
 
 npm test -- __tests__/plans.test.js                     # one file
 npm test -- __tests__/plans.test.js -t "part of name"   # one test
@@ -158,7 +159,11 @@ A resume's text and contact details are never saved, only the result. `lib/cloud
 
 ## Tests
 
-Jest runs in jsdom by default. Route tests need `/** @jest-environment node */` on the first line, import the handlers directly, and mock `@/lib/db` and `@/lib/middleware`. Files named `*-database.test.js` call `withTemporaryDatabase` (`test-utils/database.js`), which starts a temporary MongoDB replica set; the others mock `@/lib/models` too. No test uses the database in `.env`. `jest.setup.js` mocks `next/navigation` and `fetch` globally.
+Jest runs in jsdom by default. Route tests need `/** @jest-environment node */` on the first line, import the handlers directly, and mock `@/lib/db` and `@/lib/middleware`. Files named `*-database.test.js` call `withTemporaryDatabase` (`test-utils/database.js`), which starts a temporary MongoDB replica set; the others mock `@/lib/models` too. No test uses the database in `.env`.
+
+`e2e/` holds the browser test (Playwright). `e2e/server.mjs` builds the demo site with a temporary database, and `GROQ_BASE_URL` points it at `e2e/fake-ai.mjs`, so it never uses real AI requests. It opens every page in the menu of all four roles and fails on a crash, a console error or a failing request, so a new menu page is covered by itself. `E2E_BUILT=1` skips the build. It replaces `.next` with a demo build: build again before `npm start`.
+
+`jest.setup.js` mocks `next/navigation` and `fetch` globally.
 
 ## Documentation accuracy
 
