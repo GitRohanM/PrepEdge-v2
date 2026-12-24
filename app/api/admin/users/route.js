@@ -1,4 +1,5 @@
-import { User } from '@/lib/models';
+import { JobListing, User } from '@/lib/models';
+import { transaction } from '@/lib/transaction';
 import { jsonError, safeJson } from '@/lib/api';
 import { adminRoute, objectId, ok, pageOf, recordChange, searchFilter, shownUsers } from '@/lib/admin/server';
 
@@ -42,8 +43,15 @@ export const PUT = adminRoute(async (request, auth) => {
   // Do not grant access or approve a profile twice from stale browser tabs.
   filter.$or = keys.map(key => ({ [key]: { $ne: body[key] } }));
   if (body.isActive === false) changes.refreshToken = null;
-  const previous = await User.findOneAndUpdate(filter, { $set: changes }, { returnDocument: 'before', runValidators: true })
-    .select('name isActive isApprovedInterviewer isAdmin').lean();
+  // The jobs of a suspended company close with it, so students stop sending their details to it.
+  const previous = await transaction(async session => {
+    const account = await User.findOneAndUpdate(filter, { $set: changes }, { returnDocument: 'before', runValidators: true, session })
+      .select('name accountType isActive isApprovedInterviewer isAdmin').lean();
+    if (account?.accountType === 'company' && body.isActive === false) {
+      await JobListing.updateMany({ company: account._id, isActive: true }, { $set: { isActive: false } }, { session });
+    }
+    return account;
+  });
   if (!previous) return jsonError('Account unavailable or already changed. Refresh and try again.', 409);
   const labels = keys.filter(key => previous[key] !== body[key]).map(key => actions[key][Number(body[key])]);
   return ok(await recordChange(auth, 'users', labels.join(', '), previous._id, previous.name));

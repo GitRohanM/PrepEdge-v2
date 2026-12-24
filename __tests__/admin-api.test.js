@@ -13,6 +13,7 @@ import { chartRange, chartRows, percentage } from '@/lib/admin/metrics';
 
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
 jest.mock('@/lib/db', () => ({ connectDB: jest.fn() }));
+jest.mock('@/lib/transaction', () => ({ transaction: changes => changes() }));
 jest.mock('@/lib/middleware', () => ({ requireAuth: jest.fn() }));
 jest.mock('@/lib/models', () => {
   const model = () => ({

@@ -1,6 +1,7 @@
 /** @jest-environment node */
 // Runs the real LangChain and Groq client against a temporary database; only the network is replaced.
 import { POST as analyze } from '@/app/api/resume/analyze/route';
+import { GET as pastResumes } from '@/app/api/resume/history/route';
 import { GET as conversation, POST as coach } from '@/app/api/users/coach/route';
 import { GET as openPlan, POST as makePlan } from '@/app/api/users/study-plan/route';
 import { CoachMemory, Resume, Session, User } from '@/lib/models';
@@ -94,6 +95,19 @@ describe('resume check', () => {
     expect(asked(0).reasoning_effort).toBe('low'); // long reasoning leaves no room for the reply
     expect((await account()).usage.resumeAnalyses).toBe(3);
     expect(await Resume.countDocuments()).toBe(1);
+  });
+
+  test('looks the same when it is opened again later', async () => {
+    says(JSON.stringify({
+      extracted: { name: '', email: '', phone: '', skills: ['Python'], experience: [], education: [], totalExperienceYears: 1, wordCount: 50, hasBulletPoints: true, hasQuantifiedAchievements: false, actionVerbsUsed: [] },
+      scores: { ats: 80, skills: 80, format: 80, content: 80, overall: 80 }, matchedSkills: ['Python'], missingSkills: ['Statistics'], recommendations: ['Add numbers.'],
+      sectionFeedback: { summary: 'Short.', experience: 'Good.', skills: 'Fine.', education: 'Fine.', formatting: 'Clear.' },
+      aiSummary: 'Fits the role.', hiringRecommendation: 'Yes', topStrengths: ['Python dashboards'], criticalGaps: ['No statistics'],
+    }));
+    const { analysis: { extracted, analyzedAt, _id, ...shown } } = await check();
+    const [saved] = (await (await pastResumes(new Request('https://example.invalid/api'))).json()).resumes;
+    expect(shown).toMatchObject({ topStrengths: ['Python dashboards'], criticalGaps: ['No statistics'], hiringRecommendation: expect.any(String) });
+    expect(saved).toMatchObject(shown);
   });
 
   test('gives up before Vercel stops the route', async () => {

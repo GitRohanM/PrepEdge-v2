@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { CommunityPost } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
-import { safeJson, stripHtml } from '@/lib/api';
+import { safeJson, typedText } from '@/lib/api';
 import { postFor, postTopics, withAuthors } from '@/lib/community';
 import { logError } from '@/lib/logger';
 
@@ -61,11 +61,11 @@ export async function POST(request) {
     const body = await safeJson(request);
     if (!body) return NextResponse.json({ success: false, message: 'Invalid request body' }, { status: 400 });
 
-    const title    = stripHtml(body.title || '').slice(0, MAX_TITLE_LEN);
-    const postBody = stripHtml(body.body  || '').slice(0, MAX_BODY_LEN);
+    const title    = typedText(body.title).slice(0, MAX_TITLE_LEN);
+    const postBody = typedText(body.body).slice(0, MAX_BODY_LEN);
     const category = postTopics.includes(body.category) ? body.category : 'General';
     const tags     = Array.isArray(body.tags)
-      ? body.tags.slice(0, 5).map(t => stripHtml(String(t)).slice(0, 30))
+      ? body.tags.slice(0, 5).map(tag => typedText(tag).slice(0, 30)).filter(Boolean)
       : [];
 
     if (!title.trim())        return NextResponse.json({ success: false, message: 'Title is required' }, { status: 400 });

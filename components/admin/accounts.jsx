@@ -25,7 +25,9 @@ function AccountPanel({ user, self, approvals, save, busy, close }) {
     ['isAdmin', user.isAdmin ? 'Revoke admin access' : 'Grant admin access',
       user.isAdmin ? 'This account will lose admin access.' : 'This account will be able to manage other accounts and moderate content.'],
     ['isActive', user.isActive ? 'Suspend account' : 'Reactivate account',
-      user.isActive ? 'This blocks access and clears the saved refresh token.' : 'The user will be able to sign in again.'],
+      user.accountType === 'company'
+        ? user.isActive ? 'This blocks access and closes all of the company’s open jobs.' : 'The company will be able to sign in again. Its closed jobs stay closed.'
+        : user.isActive ? 'This blocks access.' : 'The user will be able to sign in again.'],
   ];
   return <>
     <Person user={user} />

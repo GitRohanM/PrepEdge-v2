@@ -160,6 +160,9 @@ export async function POST(request) {
       recommendations: analysis.recommendations || [],
       sectionFeedback: analysis.sectionFeedback || {},
       aiSummary: analysis.aiSummary || '',
+      hiringRecommendation: analysis.hiringRecommendation,
+      topStrengths: analysis.topStrengths || [],
+      criticalGaps: analysis.criticalGaps || [],
     });
 
     return NextResponse.json({ success:true, analysis: { ...analysis, _id: resume._id, analyzedAt: resume.analyzedAt } });

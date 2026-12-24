@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Session } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
-import { searchFilter } from '@/lib/admin/server';
+import { objectId, searchFilter } from '@/lib/admin/server';
+import { jsonError } from '@/lib/api';
 import { logError } from '@/lib/logger';
 import { hasEstimate, hasUnscored, wasAnswered } from '@/lib/practice-answers';
 import { retakeType } from '@/lib/student-progress';
@@ -76,7 +77,7 @@ export async function GET(request) {
   }
 }
 
-// DELETE — remove/discard a session
+// DELETE — discard an unfinished round. A finished one stays, or deleting the weak ones would raise the average that companies see.
 export async function DELETE(request) {
   const auth = await requireAuth(request, { accountType: 'student' });
   if (auth.error) return auth.error;
@@ -85,12 +86,12 @@ export async function DELETE(request) {
     await connectDB();
     const url = new URL(request.url);
     const sessionId = url.searchParams.get('sessionId');
-    if (!sessionId) {
-      return NextResponse.json({ success: false, message: 'Session ID is required' }, { status: 400 });
-    }
+    if (!objectId(sessionId)) return jsonError('Session ID is required');
 
-    const session = await Session.findOneAndDelete({ _id: sessionId, user: auth.userId });
+    const own = { _id: sessionId, user: auth.userId };
+    const session = await Session.findOneAndDelete({ ...own, status: { $ne: 'completed' } });
     if (!session) {
+      if (await Session.exists(own)) return jsonError('A finished interview stays in your history.', 409);
       return NextResponse.json({ success: false, message: 'Session not found' }, { status: 404 });
     }
 

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { CommunityPost } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
-import { safeJson, stripHtml } from '@/lib/api';
+import { safeJson, typedText } from '@/lib/api';
 import { objectId } from '@/lib/admin/server';
 import { postFor, withAuthors } from '@/lib/community';
 import { logError } from '@/lib/logger';
@@ -20,7 +20,7 @@ export async function POST(request) {
     const body = await safeJson(request);
     if (!body) return NextResponse.json({ success: false, message: 'Invalid request body' }, { status: 400 });
 
-    const replyBody = stripHtml(body.body || '').slice(0, MAX_REPLY_LEN);
+    const replyBody = typedText(body.body).slice(0, MAX_REPLY_LEN);
     const { postId } = body;
 
     if (!objectId(postId))  return NextResponse.json({ success: false, message: 'Choose a post first' }, { status: 400 });
