@@ -25,8 +25,10 @@ const env = {
   NODE_ENV: 'production', NEXT_PUBLIC_DEMO_MODE: '1', DEEPGRAM_API_KEY: '', GROQ_API_KEY: 'stand-in', GROQ_MODEL: '', GROQ_BASE_URL: `http://127.0.0.1:${AI_PORT}`, AI_DAILY_LIMIT: '500', AI_DAILY_LIMIT_PER_PERSON: '100',
 };
 if (!process.env.E2E_BUILT) {
-  const { status } = spawnSync(process.execPath, [next, 'build'], { cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'] });
-  if (status) process.exit(status);
+  for (const step of [[next, 'build'], ['scripts/lock-scripts.mjs']]) { // the same steps as `npm run build`
+    const { status } = spawnSync(process.execPath, step, { cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'] });
+    if (status) process.exit(status);
+  }
 }
 const app = spawn(process.execPath, [next, 'start', '-p', PORT, '-H', 'localhost'], { cwd: root, env, stdio: 'inherit' });
 const stop = async () => { app.kill(); await database.stop(); process.exit(); };

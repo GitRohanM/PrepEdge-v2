@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { DemoNote } from '@/components/demo/DemoNote';
+import { MainSiteLink } from '@/components/ui/main-site-link';
 import { DEMO } from '@/lib/demo/mode';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Calendar, Star, UserCheck } from 'lucide-react';
@@ -190,7 +191,7 @@ function Outcome({ result, onAgain }) {
       <div>
         <Link className="ink-button light-button" href="/dashboard/bookings">See my bookings</Link>
         {status === 'requested' ? <button type="button" className="ink-button plain-button" onClick={onAgain}>Book another</button>
-          : <Link className="ink-button plain-button" href="/contact?subject=Help%20with%20a%20session%20payment">Contact us</Link>}
+          : <MainSiteLink className="ink-button plain-button" href="/contact?subject=Help%20with%20a%20session%20payment">Contact us</MainSiteLink>}
       </div>
     </section>
   );

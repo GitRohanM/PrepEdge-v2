@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { Eye, EyeOff, Check, Circle } from 'lucide-react';
+import { MainSiteLink } from '@/components/ui/main-site-link';
 import { PASSWORD_RULES } from '@/lib/password';
 
 export function PasswordField({ id = 'password', value, onChange, label = 'Password', login = false, checklist = false }) {
@@ -11,7 +11,7 @@ export function PasswordField({ id = 'password', value, onChange, label = 'Passw
     <div>
       <div className="field-label">
         <label htmlFor={id}>{label}</label>
-        {login && <Link className="text-link" href="/forgot-password">Forgot password?</Link>}
+        {login && <MainSiteLink className="text-link" href="/forgot-password">Forgot password?</MainSiteLink>}
       </div>
       <div className="password-input">
         <input required id={id} name={id} type={visible ? 'text' : 'password'} autoComplete={login ? 'current-password' : 'new-password'}
