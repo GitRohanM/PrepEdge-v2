@@ -1,26 +1,10 @@
-/**
- * PrepEdge AI Service
- * Real LangChain — @langchain/groq@1.1.5 | @langchain/core@1.1.34 | langchain@1.2.35
- *
- * ALL imports use verified export paths for these exact versions.
- * NO langchain/chains, NO langchain/memory, NO langchain/output_parsers (broken in v1.x)
- *
- * LangChain classes used:
- *   ChatGroq                  → @langchain/groq
- *   ChatPromptTemplate        → @langchain/core/prompts
- *   StructuredOutputParser    → @langchain/core/output_parsers
- *   RunnableSequence          → @langchain/core/runnables
- *   RunnablePassthrough       → @langchain/core/runnables
- *   HumanMessage,SystemMessage→ @langchain/core/messages
- *   z (Zod schema)            → zod
- */
+/** Every call to the language model: Groq, through LangChain. Transcription is in app/api/interviews/transcribe. */
 
 import { randomBytes }                        from 'crypto';
 import { ChatGroq }                           from '@langchain/groq';
 import { ChatPromptTemplate }                 from '@langchain/core/prompts';
 import { StructuredOutputParser }             from '@langchain/core/output_parsers';
-import { RunnableSequence,
-         RunnablePassthrough }                from '@langchain/core/runnables';
+import { RunnableSequence }                   from '@langchain/core/runnables';
 import { AIMessage, HumanMessage,
          SystemMessage }                      from '@langchain/core/messages';
 import { z }                                  from 'zod';
@@ -173,14 +157,6 @@ const studyPlanParser = StructuredOutputParser.fromZodSchema(
     estimatedReadyDate: z.string(),
   })
 );
-
-// ─────────────────────────────────────────────────────────────────
-// HELPER — safely run an LCEL chain and fall back on parse error
-// ─────────────────────────────────────────────────────────────────
-async function runChain(chain, input) {
-  const result = await chain.invoke(input);
-  return result;
-}
 
 // ─────────────────────────────────────────────────────────────────
 // WHAT THE COACH REMEMBERS
@@ -556,10 +532,6 @@ function skillCheck(resumeText, requiredSkills) {
   };
 }
 
-/**
- * Built-in questions that fit the role, level and type. It never offers another role or level
- * instead, so there may be fewer than `count`, or none. `taken` holds questions already in the round.
- */
 const SUMMARY_SKILLS = [['Concept Understanding', 'avgConceptUnderstanding'], ['Communication Clarity', 'avgCommunicationClarity'], ['Real-World Application', 'avgRealWorldApplication'], ['Problem-Solving', 'avgProblemSolvingApproach']];
 
 function getWeakDims(summary) {

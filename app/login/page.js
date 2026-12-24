@@ -45,7 +45,6 @@ function LoginForm() {
         else setErr(d.message || 'Invalid credentials.');
         return;
       }
-      localStorage.setItem('user', JSON.stringify(d.user));
       router.push(goalOf(d.user, next));
     } catch {
       setErr('Connection error. Please try again.');

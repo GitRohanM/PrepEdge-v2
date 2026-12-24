@@ -52,7 +52,6 @@ export const PUT = adminRoute(async (request, auth) => {
   const changes = Object.fromEntries(keys.map(key => [key, body[key]]));
   // Do not grant access or approve a profile twice from stale browser tabs.
   filter.$or = keys.map(key => ({ [key]: { $ne: body[key] } }));
-  if (body.isActive === false) changes.refreshToken = null;
   // The jobs of a company that is suspended or loses its approval close with it, so students stop sending it their details.
   const previous = await transaction(async session => {
     const account = await User.findOneAndUpdate(filter, { $set: changes }, { returnDocument: 'before', runValidators: true, session })

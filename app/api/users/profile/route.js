@@ -9,28 +9,6 @@ import { logError } from '@/lib/logger';
 import { planSummaryFor } from '@/lib/plans';
 import { practiceRole } from '@/lib/practice-roles';
 
-export async function GET(request) {
-  const auth = await requireAuth(request);
-  if (auth.error) return auth.error;
-
-  try {
-    await connectDB();
-    const user = await User.findById(auth.userId).lean();
-    if (!user) return NextResponse.json({ success: false, message: 'User not found' }, { status: 404 });
-
-    user.planSummary = planSummaryFor(user);
-    user.role = practiceRole(user.role);
-
-    return NextResponse.json(
-      { success: true, user },
-      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
-    );
-  } catch (err) {
-    logError('users.profile_get_failed', { message: err.message, userId: auth.userId });
-    return NextResponse.json({ success: false, message: 'Failed to load profile' }, { status: 500 });
-  }
-}
-
 export async function PUT(request) {
   const auth = await requireAuth(request);
   if (auth.error) return auth.error;

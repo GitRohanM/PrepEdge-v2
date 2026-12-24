@@ -67,7 +67,7 @@ The 500 interviews were test data. The coach and live word times are from a few 
 
 ```mermaid
 flowchart LR
-    B["Browser<br/>React 19"] -->|"answers, bookings, jobs"| A["Next.js 16 on Vercel<br/>pages and 60 API routes"]
+    B["Browser<br/>React 19"] -->|"answers, bookings, jobs"| A["Next.js 16 on Vercel<br/>pages and 58 API routes"]
     A --> M[("MongoDB")]
     A -->|"scores, questions, transcripts"| G["Groq<br/>language model and Whisper"]
     A -->|"orders"| R["Razorpay"]

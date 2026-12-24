@@ -1,23 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   serverExternalPackages: ['mongoose', 'unpdf', 'bcryptjs'],
-  images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'images.unsplash.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'i.pravatar.cc',
-      },
-      {
-        protocol: 'https',
-        hostname: 'xubohuah.github.io',
-      },
-    ],
-  },
-  allowedDevOrigins: ['*.replit.dev', '*.replit.app', '*.pike.replit.dev', '*.worf.replit.dev'],
   async headers() {
     return [
       {

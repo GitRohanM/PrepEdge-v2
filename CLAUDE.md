@@ -149,7 +149,7 @@ Styling combines Tailwind with CSS variables from `app/globals.css` and `app/des
 
 `lib/booking-fields.js` lists what each side of a booking may see; every booking response uses it. Student notes never go into a calendar event. Deleting a job erases what its applicants sent and leaves each student a line in `removedJob`. A resume's text and contact details are never saved, only the result. `lib/cloud-photos.js` deletes a profile photo from Cloudinary when it is replaced or removed. `scripts/check-data.mjs` finds older rows that still hold such details, and erases them with `--fix`.
 
-`lib/read-pdf.js` reads uploaded PDFs with `unpdf`, with limits on pages, letters and time. Version 1.9 and later need Node 22, so it stays on 1.8 while CI also runs Node 20.
+`lib/read-pdf.js` reads uploaded PDFs with `unpdf`, with limits on pages, letters and time. Version 1.9 and later need Node 22, so it stays on 1.8 while CI also runs Node 20. `@googleapis/calendar` stays on 16 for the same reason.
 
 ## Tests
 
@@ -157,4 +157,4 @@ Jest runs in jsdom by default. Route tests need `/** @jest-environment node */` 
 
 ## Documentation accuracy
 
-`README.md` and `docs/setup.md` are current; the README is the overview, and setup, configuration, the API and deployment are in `docs/setup.md`. `docs/ARCHITECTURE.md` and `docs/deployment-guide.md` are partly outdated (token lifetimes, plan limits, seed commands), so prefer the code.
+`README.md` and `docs/setup.md` are current; the README is the overview, and setup, configuration, the API and deployment are in `docs/setup.md`.

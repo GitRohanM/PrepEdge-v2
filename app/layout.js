@@ -5,7 +5,6 @@ import './public.css';
 import './room.css';
 import './workspace.css';
 import Providers from './providers';
-import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { DEMO } from '@/lib/demo/mode';
@@ -62,9 +61,7 @@ export default function RootLayout({ children }) {
             `
           }}
         />
-        <ErrorBoundary>
-          <Providers>{children}</Providers>
-        </ErrorBoundary>
+        <Providers>{children}</Providers>
         {/* Vercel Analytics — only active in production, zero-config */}
         <Analytics />
         <SpeedInsights />

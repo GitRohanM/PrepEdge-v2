@@ -138,6 +138,7 @@ export function Overview({ analytics = false }) {
         {analytics ? <section>
           <h2>Interviews started in this period</h2>
           <Shares total={period.started} rows={[['Completed', period.finished], ['In progress', period.inProgress], ['Abandoned', period.abandoned]]} />
+          <p className="adm-sub">Abandoned means that nobody touched it for two days.</p>
         </section> : <Recent events={events} />}
         <section>
           <h2>Accounts</h2>

@@ -36,11 +36,6 @@ jobs:
     - name: Build application
       run: npm run build
 
-    - name: Upload coverage reports
-      uses: codecov/codecov-action@v3
-      if: matrix.node-version == '22.x'
-      with:
-        file: ./coverage/lcov.info
 
   security:
     runs-on: ubuntu-latest

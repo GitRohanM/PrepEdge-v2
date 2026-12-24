@@ -7,6 +7,8 @@ const eslintConfig = [
   ...nextCoreWebVitals,
   {
     rules: {
+      // A field taken out with { field, ...rest } is unused on purpose.
+      'no-unused-vars': ['error', { ignoreRestSiblings: true, caughtErrors: 'none' }],
       // Preserve the hook rules enforced by the pre-Next 16 lint setup.
       'react-hooks/immutability': 'off',
       'react-hooks/purity': 'off',

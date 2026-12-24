@@ -33,32 +33,6 @@ export async function GET(request) {
   return NextResponse.json({ success: true, notifications: rows.slice(0, limit), unreadCount, pagination: { page, hasMore: rows.length > limit } });
 }
 
-// POST — create a notification (internal use)
-export async function POST(request) {
-  const auth = await requireAuth(request, { adminOnly: true });
-  if (auth.error) return auth.error;
-  await connectDB();
-
-  const body = await safeJson(request);
-  if (!body) return NextResponse.json({ success: false, message: 'Invalid request body' }, { status: 400 });
-
-  const { userId, type, title, message, data, actionUrl } = body;
-  if (!userId || !type || !title || !message) {
-    return NextResponse.json({ success: false, message: 'userId, type, title, and message are required' }, { status: 400 });
-  }
-
-  const notification = await Notification.create({
-    user: userId,
-    type,
-    title,
-    message,
-    data: data || {},
-    actionUrl: actionUrl || '',
-  });
-
-  return NextResponse.json({ success: true, notification }, { status: 201 });
-}
-
 // PUT — mark notifications as read
 export async function PUT(request) {
   const auth = await requireAuth(request);

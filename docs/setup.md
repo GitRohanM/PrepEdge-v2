@@ -187,7 +187,7 @@ These are common routes. Follow the links to the handlers for the current inputs
 | --- | --- |
 | Database health | [`GET /api/health`](../app/api/health/route.js) |
 | Registration | [`POST /api/auth/register`](../app/api/auth/register/route.js) · [`GET /api/auth/verify-email`](../app/api/auth/verify-email/route.js) · [`POST /api/auth/resend-verification`](../app/api/auth/resend-verification/route.js) |
-| Sessions | [`POST /api/auth/login`](../app/api/auth/login/route.js) · [`GET /api/auth/me`](../app/api/auth/me/route.js) · [`POST /api/auth/logout`](../app/api/auth/logout/route.js) |
+| Sessions | [`POST /api/auth/login`](../app/api/auth/login/route.js) · [`GET /api/users/me`](../app/api/users/me/route.js) · [`POST /api/auth/logout`](../app/api/auth/logout/route.js) |
 | Account recovery | [`POST /api/auth/forgot-password`](../app/api/auth/forgot-password/route.js) · [`POST /api/auth/reset-password`](../app/api/auth/reset-password/route.js) |
 | Mock interview | [`POST /api/interviews/start`](../app/api/interviews/start/route.js) · [`POST /api/interviews/answer`](../app/api/interviews/answer/route.js) · [`POST /api/interviews/complete`](../app/api/interviews/complete/route.js) |
 | Audio and history | [`POST /api/interviews/transcribe`](../app/api/interviews/transcribe/route.js) · [`GET /api/interviews/sessions`](../app/api/interviews/sessions/route.js) |
@@ -209,11 +209,11 @@ For resume analysis, send `multipart/form-data` with a `resume` file and optiona
 | `npm test -- database` | Payment, account and limit rules against a temporary local MongoDB replica set. The first run downloads MongoDB 7.0.24. |
 | `npm run test:watch` | Rerun affected tests as files change |
 | `npm run test:coverage` | Jest with a coverage report in `coverage/` |
-| `npm run test:ci` | Noninteractive Jest run with coverage |
+| `npm run test:ci` | The Jest run that CI uses |
 | `npm run build` | Production build |
 | `npm run check` | Lint, build, then test |
 
-The [CI workflow](../.github/workflows/ci.yml) runs lint, coverage tests, and a production build on Node.js 20 and 22 for pushes to `main` and `develop` and pull requests targeting `main`. The separate security job runs `npm audit --audit-level moderate` and also checks the total number of findings. Even a low-severity finding can fail that second check. Run `npm audit` locally to inspect the full report.
+The [CI workflow](../.github/workflows/ci.yml) runs lint, tests, and a production build on Node.js 20 and 22 for pushes to `main` and `develop` and pull requests targeting `main`. The separate security job runs `npm audit --audit-level moderate` and also checks the total number of findings. Even a low-severity finding can fail that second check. Run `npm audit` locally to inspect the full report.
 
 ## Deployment
 

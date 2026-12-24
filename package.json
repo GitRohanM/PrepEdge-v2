@@ -11,11 +11,12 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage --coverageDirectory=coverage",
-    "test:ci": "jest --ci --coverage --watchAll=false",
+    "test:ci": "jest --ci",
     "check": "npm run lint && npm run build && npm run test"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
+    "@googleapis/calendar": "^16.0.0",
     "@langchain/core": "^1.1.44",
     "@langchain/groq": "^1.2.0",
     "@radix-ui/react-dialog": "^1.1.15",
@@ -27,7 +28,6 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "framer-motion": "^12.38.0",
-    "googleapis": "^171.4.0",
     "jsonwebtoken": "^9.0.3",
     "lucide-react": "^0.460.0",
     "mongoose": "^9.13.6",
