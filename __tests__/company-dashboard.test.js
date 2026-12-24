@@ -6,6 +6,7 @@ import StudentJobs from '@/app/dashboard/jobs/page';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { funnelCounts, listingAge, listingState, listingWindow, missingProfileFields, visibleApplicants } from '@/lib/hiring';
 
+jest.mock('@/components/account/account-settings', () => ({ AccountSettings: () => null })); // tested in account-settings.test.js
 jest.mock('@/components/layout/DashboardShell', () => ({ useWorkspaceUser: jest.fn() }));
 
 const user = { companyName: 'Orbit Studio', companyDescription: 'Design studio' };

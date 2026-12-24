@@ -1,5 +1,6 @@
 'use client';
 
+import { AccountSettings } from '@/components/account/account-settings';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { SaveBar, useProfileForm } from '@/components/ui/profile-form';
 import { ProfilePhotoPicker } from '@/components/ui/profile-photo-picker';
@@ -30,6 +31,7 @@ export default function CompanyProfilePage() {
         </fieldset>
         <SaveBar profile={profile} />
       </form>
+      <AccountSettings />
     </div>
   );
 }

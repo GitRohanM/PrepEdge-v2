@@ -10,7 +10,7 @@ if (!process.env.MONGODB_URI) {
 }
 // Loading the models would otherwise create missing collections and indexes.
 mongoose.set({ autoIndex: false, autoCreate: false });
-const { eraseForgottenApplications, eraseResumeText, forgottenApplications, overlappingTimes, resumesWithText } = await import('../lib/data-check.js');
+const { eraseForgottenApplications, eraseResumeText, eraseRowsWithoutAccount, forgottenApplications, overlappingTimes, resumesWithText, rowsWithoutAccount } = await import('../lib/data-check.js');
 await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
 console.log('Database: ' + mongoose.connection.name);
 
@@ -22,9 +22,12 @@ const forgotten = await forgottenApplications();
 show('Applications that still hold details for a job that is gone', forgotten.map(row => String(row._id)));
 const resumes = await resumesWithText();
 console.log('Resume results that still hold the text of the resume: ' + resumes);
+const ownerless = await rowsWithoutAccount();
+show('Rows of accounts that no longer exist', ownerless.map(({ name, _id }) => `${name} ${_id}`));
 
 if (process.argv.includes('--fix')) {
   console.log('Erased the details of ' + await eraseForgottenApplications() + ' applications.');
   console.log('Erased the text of ' + await eraseResumeText() + ' resumes. Their scores and advice are still there.');
-} else if (forgotten.length || resumes) console.log('Add --fix to erase those details for good. Overlapping times need a person to decide.');
+  console.log('Deleted ' + await eraseRowsWithoutAccount() + ' rows of accounts that no longer exist.');
+} else if (forgotten.length || resumes || ownerless.length) console.log('Add --fix to erase those details for good. Overlapping times need a person to decide.');
 await mongoose.disconnect();

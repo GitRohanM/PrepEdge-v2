@@ -17,7 +17,7 @@ export async function GET(request) {
   const auth = await requireAuth(request, company);
   if (auth.error) return auth.error;
   await connectDB();
-  const applications = await JobApplication.find({ job: { $in: await ownedJobs(auth.userId) } })
+  const applications = await JobApplication.find({ job: { $in: await ownedJobs(auth.userId) }, withdrawnAt: null })
     .populate('job', 'title')
     .sort({ createdAt: -1 })
     .lean();
@@ -33,7 +33,7 @@ export async function PUT(request) {
     return jsonError('Invalid application or stage');
   }
   await connectDB();
-  const filter = { _id: appId, job: { $in: await ownedJobs(auth.userId) } };
+  const filter = { _id: appId, job: { $in: await ownedJobs(auth.userId) }, withdrawnAt: null };
   const current = await JobApplication.findOne(filter).select('status').lean();
   if (!current) return jsonError('Application not found', 404);
   if (current.status === status) return NextResponse.json({ success: true, status });

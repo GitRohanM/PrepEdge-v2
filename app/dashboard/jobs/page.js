@@ -54,7 +54,7 @@ function Apply({ job, average, rounds, applied, onApplied, onAverage }) {
     onApplied({ ...data.application, job });
   }
   return (
-    <FormDialog trigger="Apply" triggerLabel={'Apply for ' + job.title} triggerClass="ink-button small" done={applied && 'Applied'}
+    <FormDialog trigger="Apply" triggerLabel={'Apply for ' + job.title} triggerClass="ink-button small" done={applied}
       title={job.title} description={`Your name and email go to ${job.companyName} with this application.`} action="Send application" busyAction="Sending…" onSubmit={send} onCancel={() => setShareScore(false)}>
       <label className="tool-field">Cover note <small>Optional</small>
         <textarea rows={5} maxLength={2000} value={message} onChange={event => setMessage(event.target.value)} />
@@ -94,13 +94,22 @@ function SharedScore({ application, average, onChange, onAverage }) {
   );
 }
 
+function Withdraw({ application, onWithdrawn }) {
+  const { title, companyName } = application.job;
+  async function withdraw() {
+    onWithdrawn((await sendJson('/api/jobs/apply', 'DELETE', { appId: application._id })).withdrawnAt);
+  }
+  return <FormDialog trigger="Withdraw" triggerLabel={'Withdraw your application for ' + title} triggerClass="connect-toggle" title="Withdraw your application?"
+    description={`${companyName} will no longer see it, and the details you sent are erased. You can’t apply for this job again.`} action="Withdraw" busyAction="Withdrawing…" danger onSubmit={withdraw} />;
+}
+
 function Openings({ applications }) {
   const [query, setQuery] = useState('');
   const [type, setType] = useState('');
   const search = useSettled(query.trim());
   const params = new URLSearchParams({ ...(search && { search }), ...(type && { type }) });
   const list = usePagedList('/api/jobs?' + params, 'jobs');
-  const applied = new Set(applications.items.map(item => String(item.job?._id || item.job)));
+  const applied = new Map(applications.items.map(item => [String(item.job?._id || item.job), item.withdrawnAt ? 'Withdrawn' : 'Applied']));
   return (
     <>
       <div className="connect-filters">
@@ -116,7 +125,7 @@ function Openings({ applications }) {
           <ul className="connect-list">
             {list.items.map(job => (
               <Job key={job._id} job={job} when={listingAge(job)}
-                action={!applications.loading && <Apply job={job} average={applications.data?.mockScore} rounds={applications.data?.scoredRounds} applied={applied.has(job._id)} onAverage={applications.updateAverage} onApplied={saved => applications.setItems(all => [saved, ...all])} />} />
+                action={!applications.loading && <Apply job={job} average={applications.data?.mockScore} rounds={applications.data?.scoredRounds} applied={applied.get(job._id)} onAverage={applications.updateAverage} onApplied={saved => applications.setItems(all => [saved, ...all])} />} />
             ))}
           </ul>
           <LoadMore list={list} label="Show more jobs" />
@@ -130,12 +139,14 @@ function Applications({ applications, onBrowse }) {
   if (failed) return <ErrorCard message="We couldn’t load your applications." onRetry={retry} />;
   if (loading) return <SkeletonCard label="Loading your applications" />;
   if (!items.length) return <EmptyState icon={Briefcase} title="No applications yet" description="Jobs you apply for will appear here."><button type="button" className="ink-button small" onClick={onBrowse}>See openings</button></EmptyState>;
-  const shared = item => <SharedScore application={item} average={item.job && data?.mockScore} onAverage={applications.updateAverage} onChange={mockScore => setItems(all => all.map(row => row._id === item._id ? { ...row, mockScore } : row))} />;
+  const change = (item, changes) => setItems(all => all.map(row => row._id === item._id ? { ...row, ...changes } : row));
+  const shared = item => <SharedScore application={item} average={item.job && data?.mockScore} onAverage={applications.updateAverage} onChange={mockScore => change(item, { mockScore })} />;
   return (
     <ul className="connect-list">
       {items.map(item => item.job ? (
-        <Job key={item._id} job={item.job} when={item.createdAt && 'Applied ' + day.format(new Date(item.createdAt))} action={<b className="stage" data-stage={item.status}>{stages[item.status] || item.status}</b>}>
-          {shared(item)}
+        <Job key={item._id} job={item.job} when={item.createdAt && 'Applied ' + day.format(new Date(item.createdAt))} action={<b className="stage" data-stage={item.withdrawnAt ? undefined : item.status}>{item.withdrawnAt ? 'Withdrawn' : stages[item.status] || item.status}</b>}>
+          {item.withdrawnAt ? <p className="shared-score">You withdrew this application, so the details you sent were erased.</p>
+            : <>{shared(item)}<Withdraw application={item} onWithdrawn={withdrawnAt => change(item, { withdrawnAt, mockScore: null })} /></>}
         </Job>
       ) : (
         <li key={item._id}>

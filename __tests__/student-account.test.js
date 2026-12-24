@@ -6,6 +6,7 @@ import { NotificationBell } from '@/components/ui/notification-bell';
 import { planSummaryFor } from '@/lib/plans';
 
 const mockUser = { name: 'Asha', email: 'asha@example.com', phone: '9', role: 'Full Stack Developer', skills: 'React' };
+jest.mock('@/components/account/account-settings', () => ({ AccountSettings: () => null })); // tested in account-settings.test.js
 jest.mock('@/components/layout/DashboardShell', () => ({ useWorkspaceUser: () => mockUser }));
 
 let mockSearch = '';

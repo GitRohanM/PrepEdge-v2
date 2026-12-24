@@ -7,13 +7,14 @@ import { DEMO } from '@/lib/demo/mode';
 
 /**
  * A button that opens a short form. onSubmit saves it, and throws an Error to keep
- * the form open with that message. onCancel runs when it closes without being sent. `done` replaces the button once nothing is left to do.
+ * the form open with that message. `danger` is for something that can't be undone. onCancel runs when it closes without being sent. `done` replaces the button once nothing is left to do.
  */
-export function FormDialog({ trigger, triggerClass = 'ink-button', triggerLabel, title, description, action, busyAction = 'Saving…', onSubmit, onCancel, done, children }) {
+export function FormDialog({ trigger, triggerClass = 'ink-button', triggerLabel, title, description, action, busyAction = 'Saving…', onSubmit, onCancel, done, danger, children }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const after = useRef(null);
+  const cancel = useRef(null);
 
   async function submit(event) {
     event.preventDefault();
@@ -40,6 +41,7 @@ export function FormDialog({ trigger, triggerClass = 'ink-button', triggerLabel,
       <Dialog.Portal>
         <Dialog.Overlay className="practice-mask" />
         <Dialog.Content className="room-theme practice-dialog form-dialog"
+          onOpenAutoFocus={event => { if (danger && !children) { event.preventDefault(); cancel.current.focus(); } }}
           onCloseAutoFocus={event => { if (after.current) { event.preventDefault(); after.current.focus(); } }}>
           <Dialog.Title>{title}</Dialog.Title>
           <Dialog.Description>{description}</Dialog.Description>
@@ -48,8 +50,8 @@ export function FormDialog({ trigger, triggerClass = 'ink-button', triggerLabel,
             <fieldset disabled={saving}>{children}</fieldset>
             {error && <p className="form-error" role="alert">{error}</p>}
             <div>
-              <button type="submit" className="ink-button" disabled={saving || DEMO}>{saving ? busyAction : action}</button>
-              <Dialog.Close className="ink-button outline-button" disabled={saving}>Cancel</Dialog.Close>
+              <button type="submit" className="ink-button" data-danger={danger} disabled={saving || DEMO}>{saving ? busyAction : action}</button>
+              <Dialog.Close ref={cancel} className="ink-button outline-button" disabled={saving}>Cancel</Dialog.Close>
             </div>
           </form>
         </Dialog.Content>

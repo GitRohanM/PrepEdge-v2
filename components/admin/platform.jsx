@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { CheckCircle2, CircleAlert } from 'lucide-react';
+import { AccountSettings } from '@/components/account/account-settings';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { Person } from './accounts';
 import { Collection, dateLabel, Heading, Tag, useAdminData } from './shared';
@@ -51,5 +52,6 @@ export function Settings() {
         </section>
       </div>
     </div>
+    <AccountSettings />
   </>;
 }

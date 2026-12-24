@@ -1,0 +1,13 @@
+.account-settings { margin-top: 56px; }
+.account-settings h2 { margin-bottom: 14px; font-stretch: 112%; font-weight: 800; font-size: 24px; letter-spacing: -.02em; }
+.account-settings li { display: flex; align-items: center; justify-content: space-between; gap: 16px 32px; padding-block: 20px; border-top: 1px solid var(--rule); }
+.account-settings h3 { font-size: 18px; font-weight: 700; }
+.account-settings p { max-width: 62ch; margin-top: 4px; color: var(--copy); }
+.account-settings p.form-done, .account-settings p.form-error { color: var(--ink); }
+.account-settings li > button { flex: none; }
+@media (max-width: 640px) { .account-settings li { flex-direction: column; align-items: flex-start; } }
+/* A dialog lines its buttons up in a row. The password fields need the full width. */
+.form-dialog .form-stack { display: grid; gap: 20px; }
+.form-dialog .form-stack > div, .form-dialog .password-input { display: block; }
+.form-dialog .form-stack :is(label, .field-label a) { font-size: 16px; }
+.form-dialog .password-rules li { font-size: 14px; }

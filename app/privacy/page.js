@@ -42,7 +42,7 @@ export default function PrivacyPage() {
         <Section title="3. Data Sharing">
           <p>We do not sell your personal data. We share data only with:</p>
           <ul>
-            <li><strong>Hiring companies:</strong> Applying sends the employer your name, email and cover note. You can also share your mock interview average for that application. It uses only interviews scored by AI. The company sees the score at the time you share it. You can stop sharing in the Applications tab of the Job Board. If the company deletes the job, we erase the details you sent with your application.</li>
+            <li><strong>Hiring companies:</strong> Applying sends the employer your name, email and cover note. You can also share your mock interview average for that application. It uses only interviews scored by AI. The company sees the score at the time you share it. You can stop sharing in the Applications tab of the Job Board. If you withdraw your application, or the company deletes the job, we erase the details you sent with it.</li>
             <li><strong>Interview experts:</strong> Booking a session shows the expert your name, email and what you wrote about the session. They don&apos;t see your phone number.</li>
             <li><strong>Calendar (Google Calendar):</strong> When an expert confirms a session, we may create a calendar event with a video link. Google receives both names and emails and the time, and sends an invitation to each of you, where you can see each other&apos;s email. What you wrote about the session is not included.</li>
             <li><strong>AI provider (Groq):</strong> Your interview answers, voice recordings, resume text and coach messages are sent to Groq to be read or turned into text. PrepEdge does not store your voice recordings.</li>
@@ -62,7 +62,7 @@ export default function PrivacyPage() {
         </Section>
 
         <Section title="6. Your Rights">
-          <p>You may request to view, correct, or delete your account data at any time by contacting us at <a href="mailto:prepedge.app@gmail.com">prepedge.app@gmail.com</a>.</p>
+          <p>You can correct your details, change your password and delete your account yourself, at the bottom of your profile. Deleting removes your account, interviews, resume results, coach messages, applications, posts and photo at once. We keep records of payments and paid sessions, without your name. Calendar invitations that were already sent stay in the calendars they went to. For a copy of your data, or any question, write to us at <a href="mailto:prepedge.app@gmail.com">prepedge.app@gmail.com</a>.</p>
         </Section>
 
         <Section title="7. Contact">

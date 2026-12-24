@@ -4,7 +4,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowRight, ArrowLeft, MailCheck } from 'lucide-react';
-import { AuthLayout, SocialLogin, PasswordField, ResendEmail } from '@/components/layout/AuthLayout';
+import { AuthLayout, SocialLogin, ResendEmail } from '@/components/layout/AuthLayout';
+import { PasswordField } from '@/components/ui/password-field';
 import { passwordProblem } from '@/lib/password';
 import { ROLES } from '@/lib/practice-roles';
 

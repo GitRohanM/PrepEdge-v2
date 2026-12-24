@@ -31,7 +31,7 @@ test('posts need a login, name each replier and never list the voters', async ()
   CommunityPost.find.mockReturnValue(query);
   CommunityPost.countDocuments.mockResolvedValue(1);
   const body = await (await posts(get('/api/community/posts'))).json();
-  expect(body.posts).toEqual([{ _id: id, title: 'Hi', upvotes: 2, voted: true }]);
+  expect(body.posts).toEqual([{ _id: id, title: 'Hi', upvotes: 2, voted: true, mine: false, replies: [] }]);
   expect(query.populate.mock.calls[0][0]).toContainEqual(expect.objectContaining({ path: 'replies.author' }));
   requireAuth.mockResolvedValue({ error: new Response(null, { status: 401 }) });
   expect((await posts(get('/api/community/posts'))).status).toBe(401);

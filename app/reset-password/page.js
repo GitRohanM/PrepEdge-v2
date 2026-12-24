@@ -4,7 +4,8 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { AuthLayout, PasswordField } from '@/components/layout/AuthLayout';
+import { AuthLayout } from '@/components/layout/AuthLayout';
+import { PasswordField } from '@/components/ui/password-field';
 import { passwordProblem } from '@/lib/password';
 
 function ResetForm() {
