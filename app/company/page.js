@@ -17,14 +17,15 @@ const SHOWN = 5;
 export default function CompanyDashboard() {
   const user = useWorkspaceUser();
   const jobs = useWorkspaceList('/api/company/jobs', 'jobs');
-  const applicants = useApplicants();
+  const applicants = useApplicants({ stage: 'applied' });
 
-  if (jobs.failed || applicants.failed) return <ErrorCard message="We couldn’t load your dashboard." onRetry={() => { jobs.retry(); applicants.retry(); }} />;
-  if (jobs.loading || applicants.loading) return <SkeletonCard label="Loading your dashboard" />;
+  if (jobs.failed || applicants.status === 'failed') return <ErrorCard message="We couldn’t load your dashboard." onRetry={() => { jobs.retry(); applicants.retry(); }} />;
+  if (jobs.loading || !applicants.summary) return <SkeletonCard label="Loading your dashboard" />;
 
   const name = user.companyName?.trim() || user.name || 'Your company';
   const missing = missingProfileFields(user);
-  const waiting = applicants.items.filter(app => app.status === 'applied');
+  const { funnel, stages, total } = applicants.summary;
+  const waiting = applicants.items;
   return (
     <div className="tool-page connect-page company-home">
       <header>
@@ -36,14 +37,14 @@ export default function CompanyDashboard() {
       </header>
       {user.isApprovedCompany === false && <p className="connect-notice">An admin needs to approve your company before your jobs go public. A complete profile helps. You can already <Link href="/company/jobs?new=1">write a draft</Link>.</p>}
       {missing.length > 0 && <p className="connect-notice">Add your {missing.join(' and ')} to finish your profile. <Link href="/company/profile">Edit profile</Link></p>}
-      <HiringFunnel applications={applicants.items} />
+      <HiringFunnel counts={funnel} />
       <div className="tool-columns">
         <section aria-labelledby="new-title">
           <h2 id="new-title">Waiting for review</h2>
           <p className="connect-notice" role="status">{applicants.notice}</p>
           {waiting.length ? <ul className="connect-list">{waiting.slice(0, SHOWN).map(app => <Applicant key={app._id} app={app} change={applicants.change} />)}</ul>
-            : <EmptyState compact icon={Users} title={applicants.items.length ? 'You’re up to date' : 'No applications yet'} description="New applicants appear here when they apply." />}
-          {applicants.items.length > 0 && <Link className="see-all" href="/company/candidates">{waiting.length > SHOWN ? `See all ${waiting.length} waiting` : 'See all candidates'}</Link>}
+            : <EmptyState compact icon={Users} title={total ? 'You’re up to date' : 'No applications yet'} description="New applicants appear here when they apply." />}
+          {total > 0 && <Link className="see-all" href="/company/candidates">{stages.applied > SHOWN ? `See all ${stages.applied} waiting` : 'See all candidates'}</Link>}
         </section>
         <aside><JobSummary jobs={jobs.items} /></aside>
       </div>

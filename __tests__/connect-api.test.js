@@ -12,7 +12,7 @@ jest.mock('@/lib/rate-limit', () => ({ applyRateLimit: async () => ({ ok: true }
 jest.mock('@/lib/middleware', () => ({ requireAuth: jest.fn() }));
 jest.mock('@/lib/models', () => ({
   CommunityPost: { find: jest.fn(), countDocuments: jest.fn(), findOneAndUpdate: jest.fn(), findByIdAndUpdate: jest.fn() },
-  JobListing: { aggregate: jest.fn(), countDocuments: jest.fn() },
+  JobListing: { find: jest.fn(), countDocuments: jest.fn() },
   Resource: { find: jest.fn(), countDocuments: jest.fn(), create: jest.fn() },
 }));
 
@@ -65,9 +65,9 @@ test('a valid resource waits for approval', async () => {
 });
 
 test('special characters are searched as plain text', async () => {
-  JobListing.aggregate.mockResolvedValue([]);
+  JobListing.find.mockReturnValue(rows([]));
   await jobs(get('/api/jobs?search=' + encodeURIComponent('c++')));
-  expect(JobListing.aggregate.mock.calls[0][0][0].$match.$or[0].title.$regex).toBe('c\\+\\+');
+  expect(JobListing.find.mock.calls[0][0].$or[0].title.$regex).toBe('c\\+\\+');
   Resource.find.mockReturnValue(rows([]));
   await resources(get('/api/resources?search=' + encodeURIComponent('c++')));
   expect(Resource.find.mock.calls[0][0].$and).toHaveLength(2);

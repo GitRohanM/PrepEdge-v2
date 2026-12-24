@@ -7,8 +7,7 @@ import { communityPostSchema, parseWithSchema } from '@/lib/validation';
 import { postFor, postTopics, withAuthors } from '@/lib/community';
 import { objectId } from '@/lib/admin/server';
 import { logError } from '@/lib/logger';
-
-const PAGE_SIZE = 15;
+import { pageFrom } from '@/lib/paging';
 
 export async function GET(request) {
   const auth = await requireAuth(request);
@@ -17,8 +16,7 @@ export async function GET(request) {
     await connectDB();
     const url      = new URL(request.url);
     const category = url.searchParams.get('category');
-    const page     = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10));
-    const skip     = (page - 1) * PAGE_SIZE;
+    const page     = pageFrom(url.searchParams, 15);
 
     const filter = category && category !== 'All' && postTopics.includes(category)
       ? { category }
@@ -28,8 +26,8 @@ export async function GET(request) {
       CommunityPost.find(filter)
         .populate(withAuthors)
         .sort({ isPinned: -1, createdAt: -1, _id: -1 })
-        .skip(skip)
-        .limit(PAGE_SIZE)
+        .skip(page.skip)
+        .limit(page.size)
         .lean(),
       CommunityPost.countDocuments(filter),
     ]);
@@ -37,13 +35,7 @@ export async function GET(request) {
     return NextResponse.json({
       success: true,
       posts: posts.map(post => postFor(post, auth.userId)),
-      pagination: {
-        page,
-        pageSize: PAGE_SIZE,
-        total,
-        totalPages: Math.ceil(total / PAGE_SIZE),
-        hasMore: skip + posts.length < total,
-      },
+      pagination: page.pagination(posts, total),
     });
   } catch (err) {
     logError('community.posts_get_failed', { message: err.message });

@@ -12,12 +12,12 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useNow } from '@/components/ui/use-now';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
-import { bookingGroups, interviewerAgenda, ratingOf, setupSteps } from '@/lib/interviewer-agenda';
+import { bookingGroups, interviewerAgenda, setupSteps } from '@/lib/interviewer-agenda';
 
 export default function InterviewerDashboard() {
   const user = useWorkspaceUser();
   const now = useNow();
-  const bookings = useBookings();
+  const bookings = useBookings({ openOnly: true });
   const services = useWorkspaceList('/api/services?interviewer=' + encodeURIComponent(user._id), 'services');
   const slots = useWorkspaceList('/api/slots', 'slots');
   const [notice, setNotice] = useState('');
@@ -30,8 +30,7 @@ export default function InterviewerDashboard() {
   const { requests, toFinish } = bookingGroups(bookings.items, now);
   const steps = setupSteps(user, services.items, slots.items);
   const ready = steps.every(step => step.done);
-  const rating = ratingOf(bookings.items);
-  const paid = bookings.items.filter(item => ['confirmed', 'completed'].includes(item.status)).reduce((sum, item) => sum + (item.amount || 0), 0);
+  const { paid, ratings, average } = bookings.totals;
 
   async function update(id, changes) {
     const booking = await bookings.update(id, changes);
@@ -71,7 +70,7 @@ export default function InterviewerDashboard() {
             <h2 id="numbers-title">So far</h2>
             <dl className="expert-numbers">
               <div><dt>Open times</dt><dd>{open.length}</dd></div>
-              <div><dt>Rating</dt><dd>{rating.count ? `${rating.average.toFixed(1)} from ${rating.count}` : 'No reviews yet'}</dd></div>
+              <div><dt>Rating</dt><dd>{ratings ? `${average.toFixed(1)} from ${ratings}` : 'No reviews yet'}</dd></div>
               <div><dt>Paid by students</dt><dd>₹{paid.toLocaleString('en-IN')}</dd></div>
             </dl>
           </section>

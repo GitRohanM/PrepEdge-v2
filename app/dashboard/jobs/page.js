@@ -9,7 +9,6 @@ import { FormDialog } from '@/components/ui/form-dialog';
 import { JobDetails } from '@/components/ui/job-details';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { LoadMore, usePagedList, useSettled } from '@/components/ui/use-paged-list';
-import { useWorkspaceList } from '@/components/ui/use-workspace-list';
 import { applicantStages as stages, jobTypes, listingAge } from '@/lib/hiring';
 import { sendJson } from '@/lib/send-json';
 import '../connect.css';
@@ -109,7 +108,6 @@ function Openings({ applications }) {
   const search = useSettled(query.trim());
   const params = new URLSearchParams({ ...(search && { search }), ...(type && { type }) });
   const list = usePagedList('/api/jobs?' + params, 'jobs');
-  const applied = new Map(applications.items.map(item => [String(item.job?._id || item.job), item.withdrawnAt ? 'Withdrawn' : 'Applied']));
   return (
     <>
       <div className="connect-filters">
@@ -125,7 +123,7 @@ function Openings({ applications }) {
           <ul className="connect-list">
             {list.items.map(job => (
               <Job key={job._id} job={job} when={listingAge(job)}
-                action={!applications.loading && <Apply job={job} average={applications.data?.mockScore} rounds={applications.data?.scoredRounds} applied={applied.get(job._id)} onAverage={applications.updateAverage} onApplied={saved => applications.setItems(all => [saved, ...all])} />} />
+                action={applications.status !== 'loading' && <Apply job={job} average={applications.data?.mockScore} rounds={applications.data?.scoredRounds} applied={applications.data?.applied?.[job._id]} onAverage={applications.updateAverage} onApplied={saved => { applications.setItems(all => [saved, ...all]); applications.mark(job._id, 'Applied'); }} />} />
             ))}
           </ul>
           <LoadMore list={list} label="Show more jobs" />
@@ -135,18 +133,18 @@ function Openings({ applications }) {
 }
 
 function Applications({ applications, onBrowse }) {
-  const { items, data, setItems, loading, failed, retry } = applications;
-  if (failed) return <ErrorCard message="We couldn’t load your applications." onRetry={retry} />;
-  if (loading) return <SkeletonCard label="Loading your applications" />;
+  const { items, data, setItems, status, retry } = applications;
+  if (status === 'failed') return <ErrorCard message="We couldn’t load your applications." onRetry={retry} />;
+  if (status === 'loading') return <SkeletonCard label="Loading your applications" />;
   if (!items.length) return <EmptyState icon={Briefcase} title="No applications yet" description="Jobs you apply for will appear here."><button type="button" className="ink-button small" onClick={onBrowse}>See openings</button></EmptyState>;
   const change = (item, changes) => setItems(all => all.map(row => row._id === item._id ? { ...row, ...changes } : row));
   const shared = item => <SharedScore application={item} average={item.job && data?.mockScore} onAverage={applications.updateAverage} onChange={mockScore => change(item, { mockScore })} />;
   return (
-    <ul className="connect-list">
+    <><ul className="connect-list">
       {items.map(item => item.job ? (
         <Job key={item._id} job={item.job} when={item.createdAt && 'Applied ' + day.format(new Date(item.createdAt))} action={<b className="stage" data-stage={item.withdrawnAt ? undefined : item.status}>{item.withdrawnAt ? 'Withdrawn' : stages[item.status] || item.status}</b>}>
           {item.withdrawnAt ? <p className="shared-score">You withdrew this application, so the details you sent were erased.</p>
-            : <>{shared(item)}<Withdraw application={item} onWithdrawn={withdrawnAt => change(item, { withdrawnAt, mockScore: null })} /></>}
+            : <>{shared(item)}<Withdraw application={item} onWithdrawn={withdrawnAt => { change(item, { withdrawnAt, mockScore: null }); applications.mark(item.job._id, 'Withdrawn'); }} /></>}
         </Job>
       ) : (
         <li key={item._id}>
@@ -159,21 +157,22 @@ function Applications({ applications, onBrowse }) {
           </div>
         </li>
       ))}
-    </ul>
+    </ul><LoadMore list={applications} label="Show older applications" /></>
   );
 }
 
 export default function JobBoardPage() {
-  const list = useWorkspaceList('/api/jobs/apply', 'applications');
+  const list = usePagedList('/api/jobs/apply', 'applications');
   const updateAverage = ({ mockScore, scoredRounds }) => list.setData(data => ({ ...data, mockScore, scoredRounds }));
-  const applications = { ...list, updateAverage };
+  const mark = (job, state) => list.setData(data => ({ ...data, applied: { ...data?.applied, [job]: state } })); // on the board
+  const applications = { ...list, updateAverage, mark };
   const [view, setView] = useState('openings');
   return (
     <div className="tool-page connect-page">
       <header><div><h1>Jobs</h1><p>Openings posted by companies on PrepEdge.</p></div></header>
       <div className="view-switch" role="group" aria-label="Show">
         <button type="button" aria-pressed={view === 'openings'} onClick={() => setView('openings')}>Openings</button>
-        <button type="button" aria-pressed={view === 'applications'} onClick={() => setView('applications')}>Your applications{applications.items.length > 0 && ` (${applications.items.length})`}</button>
+        <button type="button" aria-pressed={view === 'applications'} onClick={() => setView('applications')}>Your applications{applications.total > 0 && ` (${applications.total})`}</button>
       </div>
       {view === 'openings' ? <Openings applications={applications} /> : <Applications applications={applications} onBrowse={() => setView('openings')} />}
     </div>

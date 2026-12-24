@@ -7,35 +7,52 @@ import { releaseBookedSlot, withCalendar } from '@/lib/booking-payments';
 import { formatBooking, startOfSession } from '@/lib/booking-time';
 import { meetingUrl } from '@/lib/interviewer-agenda';
 import { logError } from '@/lib/logger';
+import { pageFrom } from '@/lib/paging';
 import { jsonError, notifyAdmins, safeJson, sendNotification } from '@/lib/api';
 import { bookingUpdateSchema, parseWithSchema } from '@/lib/validation';
 
+const OPEN = ['paid', 'confirmed'];
+// An unpaid checkout is not a booking yet. Interviewers also never see failed claims.
+const CLOSED = { student: ['completed', 'cancelled', 'refunded', 'refund_due'], interviewer: ['completed', 'cancelled', 'refunded'] };
+
+/** What the expert has earned and how they were rated, over all their sessions. */
+async function expertTotals(interviewer) {
+  const [totals] = await Booking.aggregate([
+    { $match: { interviewer, status: { $in: ['confirmed', 'completed'] } } },
+    { $set: { rated: { $and: [{ $eq: ['$status', 'completed'] }, { $gt: ['$rating', 0] }] } } },
+    { $group: { _id: null, paid: { $sum: '$amount' }, ratings: { $sum: { $cond: ['$rated', 1, 0] } }, stars: { $sum: { $cond: ['$rated', '$rating', 0] } } } },
+  ]);
+  const { paid = 0, ratings = 0, stars = 0 } = totals || {};
+  return { paid, ratings, average: ratings ? stars / ratings : null };
+}
+
+/**
+ * Sessions that are still open all come with the first page, because somebody has to do something about them. The ones
+ * that are over come in pages, latest first. `view=open` leaves those out.
+ */
 export async function GET(request) {
   const auth = await requireAuth(request);
   if (auth.error) return auth.error;
   await connectDB();
 
   const user = await User.findById(auth.userId).select('accountType').lean();
-  let bookings;
-  // An unpaid checkout is not a booking yet. Interviewers also never see failed claims.
+  const side = user.accountType === 'interviewer' ? 'interviewer' : 'student';
+  const other = side === 'student' ? 'interviewer' : 'student';
+  const { searchParams } = new URL(request.url);
+  const page = pageFrom(searchParams, 20);
+  const openOnly = searchParams.get('view') === 'open';
+  const closed = { [side]: user._id, status: { $in: CLOSED[side] } };
+  const list = filter => Booking.find(filter).select(bookingFields[side])
+    .populate(other, bookingPeople[other]).populate('service', 'type duration price').populate('slot', 'date startTime endTime isBooked')
+    .sort({ date: -1, startTime: -1, _id: -1 }).lean();
 
-  if (user.accountType === 'interviewer') {
-    bookings = await Booking.find({ interviewer: auth.userId, status: { $nin: ['pending_payment', 'refund_due'] } })
-      .select(bookingFields.interviewer)
-      .populate('student', bookingPeople.student)
-      .populate('service', 'type duration price')
-      .populate('slot', 'date startTime endTime isBooked')
-      .sort({ createdAt: -1 });
-  } else {
-    bookings = await Booking.find({ student: auth.userId, status: { $ne: 'pending_payment' } })
-      .select(bookingFields.student)
-      .populate('interviewer', bookingPeople.interviewer)
-      .populate('service', 'type duration price')
-      .populate('slot', 'date startTime endTime isBooked')
-      .sort({ createdAt: -1 });
-  }
-
-  return NextResponse.json({ success: true, bookings });
+  const [open, over, total, totals] = await Promise.all([
+    page.page === 1 ? list({ [side]: user._id, status: { $in: OPEN } }).limit(200) : [],
+    openOnly ? [] : list(closed).skip(page.skip).limit(page.size),
+    openOnly ? 0 : Booking.countDocuments(closed),
+    side === 'interviewer' && page.page === 1 ? expertTotals(user._id) : undefined,
+  ]);
+  return NextResponse.json({ success: true, bookings: [...open, ...over], pagination: page.pagination(over, total), totals });
 }
 
 // Only the successful paid -> confirmed transition can create an invitation.

@@ -20,7 +20,8 @@ const response = data => ({ json: async () => data });
 function load(data) {
   fetch.mockImplementation(url => {
     if (url === '/api/users/profile') return Promise.resolve(response({ success: true, user }));
-    const values = { '/api/bookings/mine': 'bookings', '/api/services?interviewer=coach': 'services', '/api/slots': 'slots' };
+    if (url.startsWith('/api/bookings/mine')) return Promise.resolve(response({ success: true, bookings: data.bookings || [], totals: { paid: 0, ratings: 0, average: null, ...data.totals } }));
+    const values = { '/api/services?interviewer=coach': 'services', '/api/slots': 'slots' };
     const key = values[url];
     return Promise.resolve(response({ success: !!key, [key]: data[key] || [] }));
   });
@@ -82,6 +83,7 @@ test('accepting moves a request into the schedule', async () => {
   expect(screen.getByRole('link', { name: 'Join session with Test Student' })).toHaveAttribute('href', 'https://meet.example/test');
   expect(screen.getByText('Session with Test Student confirmed.')).toBeVisible();
   expect(screen.getByText('No requests waiting')).toBeVisible();
+  expect(screen.getByText('Paid by students').nextSibling).toHaveTextContent('₹900'); // counted along, without asking again
 });
 
 test('declining asks first, keeps the request after an error and opens the time again', async () => {
@@ -113,10 +115,12 @@ test('an incomplete profile keeps the checklist and does not invent a session or
   expect(screen.queryByText(/Next session in/)).toBeNull();
 });
 
-test('only rated completed sessions count toward the rating', async () => {
-  load({ bookings: [{ ...booking, status: 'completed', rating: 4 }, { ...booking, _id: 'c', rating: 5 }], services: [service], slots: [slot] });
+test('the numbers come from the server, and the dashboard loads only what is still open', async () => {
+  load({ bookings: [booking], services: [service], slots: [slot], totals: { paid: 125000, ratings: 31, average: 4.26 } });
   render(<InterviewerDashboard />);
-  expect(await screen.findByText('4.0 from 1')).toBeVisible();
+  expect(await screen.findByText('4.3 from 31')).toBeVisible();
+  expect(screen.getByText('₹1,25,000')).toBeVisible();
+  expect(fetch.mock.calls.map(([url]) => url)).toContain('/api/bookings/mine?view=open&page=1');
 });
 
 test('booking management saves the link and note, and completion waits until the session starts', async () => {

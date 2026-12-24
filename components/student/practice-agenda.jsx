@@ -28,7 +28,7 @@ export function FocusNext({ skill, role }) {
 }
 
 export function PracticeAgenda({ plan }) {
-  const { items, loading, failed, retry } = useWorkspaceList('/api/bookings/mine', 'bookings');
+  const { items, loading, failed, retry } = useWorkspaceList('/api/bookings/mine?view=open', 'bookings');
   const tasks = todaysTasks(plan);
   const booking = !loading && nextBooking(items);
   if (!tasks.length && !booking && !failed) return null;
