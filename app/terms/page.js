@@ -15,7 +15,7 @@ export default function TermsPage() {
     <div className="room-theme">
       <Navbar />
       <main className="wrap legal-page">
-        <span className="kicker">Last updated March 2025</span>
+        <span className="kicker">Last updated December 2026</span>
         <h1 className="public-title">{metadata.title}</h1>
         <p className="public-lead">By using PrepEdge, you agree to these terms. Please read them carefully.</p>
         <Section title="1. Acceptance of Terms">
@@ -37,15 +37,15 @@ export default function TermsPage() {
 
         <Section title="4. Subscriptions & Payments">
           <ul>
-            <li>Paid plans are billed monthly or annually as selected.</li>
+            <li>A paid plan is a single payment for one month or one year. It never renews by itself.</li>
             <li>Payments are processed securely by Razorpay.</li>
             <li>Refunds may be requested within 7 days of purchase for unused subscriptions by contacting support.</li>
-            <li>Expert session bookings are subject to cancellation policies set by individual interviewers.</li>
+            <li>Sessions with experts are paid for when you book them. If the expert declines or doesn&apos;t answer in time, we refund the full price. You can&apos;t cancel a session yourself, so contact us if you can&apos;t make it.</li>
           </ul>
         </Section>
 
         <Section title="5. Intellectual Property">
-          <p>All Platform content, features, and functionality are owned by PrepEdge and protected by intellectual property laws. You retain ownership of content you upload (e.g., resumes) but grant PrepEdge a limited licence to process it to provide the service.</p>
+          <p>All Platform content, features, and functionality are owned by PrepEdge and protected by intellectual property laws. You retain ownership of content you upload (e.g., resumes) but grant PrepEdge a limited license to process it to provide the service.</p>
         </Section>
 
         <Section title="6. Limitation of Liability">

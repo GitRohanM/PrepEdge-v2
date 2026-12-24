@@ -4,6 +4,7 @@ import { User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { companyApproved } from '@/lib/company-approval';
 import { planSummaryFor } from '@/lib/plans';
+import { practiceRole } from '@/lib/practice-roles';
 
 export async function GET(request) {
   const auth = await requireAuth(request, { requireActive: true, includeUser: true });
@@ -17,6 +18,7 @@ export async function GET(request) {
   // Attach the *effective* plan summary so the UI can show badges, lock
   // states, and expiry without doing the math itself.
   user.planSummary = planSummaryFor(user);
+  user.role = practiceRole(user.role);
   if (user.accountType === 'company') user.isApprovedCompany = await companyApproved(user);
 
   return NextResponse.json({ success: true, user }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });

@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { DemoNote } from '@/components/demo/DemoNote';
+import { DEMO } from '@/lib/demo/mode';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { usePlanCheckout } from '@/components/billing/use-plan-checkout';
@@ -144,6 +146,7 @@ export default function BillingPage() {
             <button type="button" aria-pressed={cycle === 'annual'} onClick={() => setCycle('annual')}>1 year, save {saving}%</button>
           </div>
         </div>
+        <DemoNote>Payments are switched off in the demo.</DemoNote>
         <div className="offers">
           {offers.map(([id, base]) => {
             const price = priceFor(id, cycle);
@@ -153,7 +156,7 @@ export default function BillingPage() {
                 <p className="offer-price"><b>{rupees(price)}</b> for {days} days</p>
                 <ul>{[base, ...PLAN_FEATURES[id]].map(feature => <li key={feature}>{feature}</li>)}</ul>
                 <p>{plan.plan === id ? `Adds ${days} days to the time you have left.` : loses(id) ? `Starts today and replaces your ${plan.name} plan.` : 'Starts today.'}</p>
-                <button type="button" className="ink-button" disabled={!!busy || !!unconfirmed} aria-label={`Pay ${rupees(price)} for ${PLANS[id].name}`}
+                <button type="button" className="ink-button" disabled={DEMO || !!busy || !!unconfirmed} aria-label={`Pay ${rupees(price)} for ${PLANS[id].name}`}
                   onClick={() => loses(id) ? setSwitching(id) : pay(id, cycle)}>{busy === id ? 'Opening payment…' : 'Pay ' + rupees(price)}</button>
               </article>
             );

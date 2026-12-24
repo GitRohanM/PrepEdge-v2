@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { SendHorizontal } from 'lucide-react';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { Confirm } from '@/components/practice/Confirm';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { RichText } from '@/components/student/rich-text';
-import { handleUpgradeRequired } from '@/lib/handle-upgrade-required';
+import { PlansLink } from '@/components/ui/plans-link';
+import { limitReached } from '@/lib/plan-limit';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 import { readLines } from '@/lib/read-lines';
 import '../tools.css';
@@ -22,7 +22,6 @@ const post = body => fetchWithSession('/api/users/coach', {
 });
 
 export default function CoachPage() {
-  const router = useRouter();
   const user = useWorkspaceUser();
   const memory = user?.planSummary?.limits?.coachMemoryEnabled;
   const [messages, setMessages] = useState([]);
@@ -33,6 +32,7 @@ export default function CoachPage() {
   const [clearing, setClearing] = useState(false);
   const [error, setError] = useState('');
   const [unsent, setUnsent] = useState(''); // a question without a reply, while the box already holds the next one
+  const [limited, setLimited] = useState(false); // the error is about the plan
   const list = useRef(null);
   const box = useRef(null);
   const busy = useRef(false);
@@ -70,6 +70,7 @@ export default function CoachPage() {
     setReplying(true);
     setError('');
     setUnsent('');
+    setLimited(false);
     setInput(draft => draft.trim() === message ? '' : draft);
     const asked = [...messages, { role: 'user', content: message }];
     setMessages(asked);
@@ -84,7 +85,9 @@ export default function CoachPage() {
       const response = await post({ message });
       if (!response.headers.get('content-type')?.includes('ndjson')) {
         const data = await response.json();
-        giveBack(handleUpgradeRequired(response, data, router) ? '' : data.message || 'The coach couldn’t reply. Please try again.');
+        const limit = limitReached(response, data);
+        setLimited(Boolean(limit));
+        giveBack(limit || data.message || 'The coach couldn’t reply. Please try again.');
       } else {
         let content = '', end;
         for await (const line of readLines(response)) {
@@ -146,8 +149,8 @@ export default function CoachPage() {
       </div>
 
       {(error || unsent) && (
-        <p className="form-error" role="alert">{error || 'Your question wasn’t sent.'}
-          {unsent && <> <button type="button" className="text-link" onClick={() => send(unsent)}>Send “{unsent.length > 60 ? unsent.slice(0, 60).trimEnd() + '…' : unsent}” again</button></>}</p>
+        <p className="form-error" role="alert">{error || 'Your question wasn’t sent.'}{limited && <> <PlansLink /></>}
+          {unsent && !limited && <> <button type="button" className="text-link" onClick={() => send(unsent)}>Send “{unsent.length > 60 ? unsent.slice(0, 60).trimEnd() + '…' : unsent}” again</button></>}</p>
       )}
       <form onSubmit={event => { event.preventDefault(); send(input); }}>
         <label className="sr-only" htmlFor="coach-message">Message your coach</label>

@@ -133,3 +133,6 @@
 .demo-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 20px; padding: 9px 18px; background: var(--ink); color: var(--paper); font-size: 14px; }
 .demo-bar a { font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 .demo-bar a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.demo-note { margin-block: 14px; padding: 12px 16px; border-radius: 6px; background: var(--lavender); color: var(--ink); font-size: 16px; line-height: 1.45; }
+.demo-note a { font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.demo-example { display: grid; justify-items: start; align-content: start; gap: 6px; }

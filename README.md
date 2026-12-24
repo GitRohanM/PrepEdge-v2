@@ -1,6 +1,6 @@
 # <img src="app/icon.svg" width="40" align="top" alt=""> PrepEdge
 
-**Practice an interview out loud, see what was weak, answer again and watch your score change.**
+**An app for practicing job interviews: answer out loud, see what was weak, try again and watch your score change.**
 
 [**Try the demo, no sign-up**](https://prepedge-demo.vercel.app/demo) · [Live site](https://prepedge-v2.vercel.app) · [Results](#measured-results) · [Hard problems](#hard-problems) · [How it works](#how-it-works)
 
@@ -99,7 +99,7 @@ The [setup guide](docs/setup.md) explains each setting, along with email, sign-i
 npm run check   # lint, build, then every test
 ```
 
-More than 480 tests cover the pages, the API and the rules for payments, accounts and scoring. The ones for bookings, accounts, jobs, practice and the demo run against a real temporary MongoDB, because fake data can't prove what happens when two requests arrive together. GitHub Actions runs them on Node.js 20 and 22 for every pull request to `main`, together with a security audit.
+More than 600 tests cover the pages, the API and the rules for payments, accounts and scoring. The ones for bookings, accounts, jobs, practice and the demo run against a real temporary MongoDB, because fake data can't prove what happens when two requests arrive together. GitHub Actions runs them on Node.js 20 and 22 for every pull request to `main`, together with a security audit.
 
 ## Where things are
 

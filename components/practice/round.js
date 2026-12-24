@@ -21,6 +21,7 @@ export const initialRound = {
   scoring: null, // the saved answer that is being sent to the AI again
   aiLeft: null, // AI requests left for today, once the server has said so
   error: '',
+  limited: false, // the error is about the plan, so it comes with a link to the plans
 };
 
 // Where a question that already has feedback belongs.
@@ -35,11 +36,11 @@ export function roundReducer(state, action) {
     case 'configure':
       return { ...state, config: { ...state.config, ...action.config } };
     case 'starting':
-      return { ...state, phase: 'starting', error: '' };
+      return { ...state, phase: 'starting', error: '', limited: false };
     case 'started':
       return { ...state, phase: 'question', open: null, sessionId: action.sessionId, questions: action.questions, index: 0, skill: action.skill || null, summary: null, error: '' };
     case 'start-failed':
-      return { ...state, phase: 'setup', error: action.error || '' };
+      return { ...state, phase: 'setup', error: action.error || '', limited: Boolean(action.limited) };
     case 'resume': {
       const { open } = state;
       const questions = open.questions.map(({ questionText, category, difficulty, answer, evaluation, retry }) => ({ text: questionText, category, difficulty, answer, evaluation, retry }));

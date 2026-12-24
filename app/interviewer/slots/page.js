@@ -7,6 +7,8 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
+import { DemoNote } from '@/components/demo/DemoNote';
+import { DEMO } from '@/lib/demo/mode';
 import { dateKey, formatDay, formatTime, sessionFits } from '@/lib/booking-time';
 import { sendJson } from '@/lib/send-json';
 
@@ -66,8 +68,9 @@ export default function SlotsPage() {
   return (
     <div className="tool-page connect-page">
       <header><div><h1>Availability</h1><p>Times when students can book you. All times are in IST.</p></div></header>
+      <DemoNote>Adding times is switched off in the demo.</DemoNote>
       <form className="add-time" onSubmit={add}>
-        <fieldset disabled={saving}>
+        <fieldset disabled={saving || DEMO}>
           <label className="tool-field">Date<input type="date" required min={tomorrow()} value={date} onChange={event => setDate(event.target.value)} /></label>
           <label className="tool-field">From<select value={start} onChange={event => startAt(event.target.value)}>{times.slice(0, -1).map(option)}</select></label>
           <label className="tool-field">To<select value={end} onChange={event => setEnd(event.target.value)}>{times.filter(time => time > start).map(option)}</select></label>

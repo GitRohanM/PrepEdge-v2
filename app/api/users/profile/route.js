@@ -7,6 +7,7 @@ import { deletePhoto } from '@/lib/cloud-photos';
 import { parseWithSchema, profileUpdateSchema } from '@/lib/validation';
 import { logError } from '@/lib/logger';
 import { planSummaryFor } from '@/lib/plans';
+import { practiceRole } from '@/lib/practice-roles';
 
 export async function GET(request) {
   const auth = await requireAuth(request);
@@ -18,6 +19,7 @@ export async function GET(request) {
     if (!user) return NextResponse.json({ success: false, message: 'User not found' }, { status: 404 });
 
     user.planSummary = planSummaryFor(user);
+    user.role = practiceRole(user.role);
 
     return NextResponse.json(
       { success: true, user },
@@ -65,6 +67,7 @@ export async function PUT(request) {
     if (removed?.profilePhoto) after(() => deletePhoto(removed.profilePhoto));
 
     user.planSummary = planSummaryFor(user);
+    user.role = practiceRole(user.role);
 
     // If a company updated their name, sync it to all their job listings
     if (update.companyName) {

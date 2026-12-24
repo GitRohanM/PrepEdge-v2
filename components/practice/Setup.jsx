@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler';
+import { PlansLink } from '@/components/ui/plans-link';
 import { PRACTICE_ROLES } from '@/lib/practice-roles';
 import { Confirm } from './Confirm';
 
@@ -27,8 +28,9 @@ function Choice({ name, label, options, value, onChange }) {
   );
 }
 
-export function Setup({ round, onConfigure, onStart, onResume, onDiscard }) {
-  const { config, open, error, phase } = round;
+/** `left` says how many free interviews are left, and `none` that there are none. */
+export function Setup({ round, left, none, onConfigure, onStart, onResume, onDiscard }) {
+  const { config, open, error, limited, phase } = round;
   const [discarding, setDiscarding] = useState(false);
   const busy = phase === 'checking' || phase === 'starting';
   return (
@@ -40,7 +42,7 @@ export function Setup({ round, onConfigure, onStart, onResume, onDiscard }) {
         </header>
         <main>
           <h1>Set up your interview</h1>
-          {error && <p className="form-error" role="alert">{error}</p>}
+          {error && <p className="form-error" role="alert">{error}{limited && <> <PlansLink /></>}</p>}
           {busy ? <p role="status" className="practice-wait">{phase === 'checking' ? 'Checking for an unfinished round…' : `Choosing questions for ${config.role}…`}</p> : <>
             {open && (
               <section className="practice-open" aria-labelledby="open-round">
@@ -64,7 +66,8 @@ export function Setup({ round, onConfigure, onStart, onResume, onDiscard }) {
                 <span>Number of questions <b>{config.count}</b></span>
                 <input type="range" min={3} max={10} value={config.count} onChange={event => onConfigure({ count: Number(event.target.value) })} />
               </label>
-              <button type="submit" className={'ink-button' + (open ? ' outline-button' : '')}>{open ? 'Start a new round' : 'Take a seat'}</button>
+              {left && !(none && limited) && <p className={none ? 'form-error' : 'practice-left'}>{left}{none && <> <PlansLink /></>}</p>}
+              <button type="submit" disabled={none} className={'ink-button' + (open ? ' outline-button' : '')}>{open ? 'Start a new round' : 'Take a seat'}</button>
               <p>About {config.count * 2} minutes. You can leave and come back.</p>
             </form>
           </>}

@@ -9,6 +9,7 @@ import { canShowLiveWords } from './live-words';
 import { useRecorder } from './use-recorder';
 import { DEMO } from '@/lib/demo/mode';
 import { SKIPPED } from '@/lib/practice-answers';
+import { topicName } from '@/lib/wording';
 import { MAX_ANSWER, SUGGESTED_SECONDS, isEstimate, isUnscored, liveWordsWanted, readDraft, retryDraft, saveDraft, saveLiveWordsWanted, wasSkipped } from './round';
 
 const clock = seconds => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
@@ -97,7 +98,7 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, o
       </header>
       <main>
         <div className="practice-question">
-          <p>{question.category}{question.difficulty && ', ' + question.difficulty.toLowerCase()}</p>
+          <p>{topicName(question.category)}{question.difficulty && ', ' + question.difficulty.toLowerCase()}</p>
           <h1 ref={heading} tabIndex={-1} className={question.text.length > 110 ? 'is-long' : undefined}>{question.text}</h1>
         </div>
 

@@ -33,9 +33,9 @@ export default function PrivacyPage() {
         <Section title="2. How We Use Your Information">
           <ul>
             <li>To provide and improve our AI interview preparation services.</li>
-            <li>To personalise your study plans and coaching based on your performance history.</li>
+            <li>To personalize your study plans and coaching based on your performance history.</li>
             <li>To send account-related emails (verification, password reset, booking confirmations).</li>
-            <li>To analyse platform usage and improve features.</li>
+            <li>To analyze platform usage and improve features.</li>
           </ul>
         </Section>
 

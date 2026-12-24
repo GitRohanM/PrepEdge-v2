@@ -6,6 +6,7 @@ import { Session, User } from '@/lib/models';
 import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
 import { takeAIRequest } from '@/lib/ai-allowance';
 import { logError } from '@/lib/logger';
+import { practiceRole } from '@/lib/practice-roles';
 import { planAllows, getEffectivePlan } from '@/lib/plans';
 import { upgradeRequired } from '@/lib/upgrade-required';
 
@@ -31,7 +32,7 @@ export async function GET(request) {
   return NextResponse.json({
     success: true,
     hasSessions: Boolean(await Session.exists(scoredRounds(auth.userId))),
-    currentRole: user.role || DEFAULT_ROLE,
+    currentRole: practiceRole(user.role) || DEFAULT_ROLE,
     plan: user.studyPlan || null,
   });
 }
@@ -46,7 +47,7 @@ export async function POST(request) {
   if (locked) return locked;
 
   const wanted = (await safeJson(request))?.role;
-  const role = typeof wanted === 'string' && wanted.trim() ? wanted.trim().slice(0, 80) : user.role || DEFAULT_ROLE;
+  const role = typeof wanted === 'string' && wanted.trim() ? practiceRole(wanted.trim().slice(0, 80)) : practiceRole(user.role) || DEFAULT_ROLE;
   const sessions = await Session.find(scoredRounds(auth.userId)).select('role summary').sort({ completedAt: -1 }).limit(5).lean();
   if (!sessions.length) return jsonError('Complete at least 1 interview session to generate your study plan.');
 

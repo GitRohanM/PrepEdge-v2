@@ -5,7 +5,7 @@ import { ProfileAvatar } from '@/components/ui/profile-avatar'
 import { fetchWithSession } from '@/lib/fetch-with-session';
 import { PHOTO_HELP, PHOTO_TYPES, photoProblem } from '@/lib/photo-rules';
 
-export function ProfilePhotoPicker({ value, onChange, name, square = false, title = 'Profile Photo', description = 'Upload an image from your device.' }) {
+export function ProfilePhotoPicker({ value, onChange, name, square = false, title = 'Profile photo', description = 'Upload an image from your device.' }) {
   const inputRef = useRef(null)
   const [error, setError] = useState('')
   const [uploading, setUploading] = useState(false)
@@ -79,10 +79,10 @@ export function ProfilePhotoPicker({ value, onChange, name, square = false, titl
       </div>
       <div className="flex flex-wrap gap-2">
         <input aria-label={title} ref={inputRef} type="file" accept={Object.keys(PHOTO_TYPES).join(',')} className="hidden" onChange={onFileChange} />
-        <Button type="button" onClick={openPicker} disabled={uploading}>{uploading ? 'Uploading...' : 'Upload From Device'}</Button>
+        <Button type="button" onClick={openPicker} disabled={uploading}>{uploading ? 'Uploading…' : 'Upload from device'}</Button>
         {value && (
           <Button type="button" variant="secondary" onClick={removePhoto} disabled={uploading}>
-            Remove Photo
+            Remove photo
           </Button>
         )}
       </div>

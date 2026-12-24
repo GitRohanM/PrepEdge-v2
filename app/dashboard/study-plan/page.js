@@ -5,19 +5,19 @@ import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
+import { PRACTICE_ROLES } from '@/lib/practice-roles';
 import { coversToday } from '@/lib/student-progress';
 import { resourceUrl } from '@/lib/study-resources';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 import '../tools.css';
 
-const ROLES = [
-  ['Frontend Engineer', 'Interfaces, React, browser APIs and styling'],
-  ['Backend Engineer', 'Servers, databases, APIs and scaling'],
-  ['Full Stack Developer', 'Both the interface and the server'],
-  ['DevOps Engineer', 'Pipelines, containers and cloud systems'],
-  ['Data Scientist', 'Data, models, statistics and Python'],
-  ['AI/ML Engineer', 'Neural networks, language models and tuning'],
-];
+const about = {
+  'Frontend Engineer': 'Interfaces, React, browser APIs and styling', 'Backend Engineer': 'Servers, databases, APIs and scaling',
+  'Full Stack Developer': 'Both the interface and the server', 'Data Scientist': 'Data, models, statistics and Python',
+  'ML Engineer': 'Neural networks, language models and tuning', 'DevOps Engineer': 'Pipelines, containers and cloud systems',
+  'Android Developer': 'Kotlin, app architecture and Google Play', 'System Design': 'Large systems, trade-offs and scale',
+};
+const ROLES = PRACTICE_ROLES.map(role => [role, about[role]]);
 const isListed = role => ROLES.some(([name]) => name.toLowerCase() === role.toLowerCase());
 
 function RolePicker({ current, hasPlan, error, onCreate, onCancel }) {

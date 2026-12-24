@@ -2,10 +2,10 @@
 
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { SaveBar, useProfileForm } from '@/components/ui/profile-form';
+import { ROLES } from '@/lib/practice-roles';
 import { ProfilePhotoPicker } from '@/components/ui/profile-photo-picker';
 import '@/app/dashboard/account.css';
 
-const areas = ['Frontend Developer', 'Backend Engineer', 'Full Stack Developer', 'Data Scientist', 'ML Engineer', 'DevOps Engineer', 'Android Developer', 'Cloud Architect', 'Product Manager', 'System Design'];
 const years = ['1-2 years', '2-4 years', '4-6 years', '6+ years'];
 const fields = ['name', 'phone', 'city', 'expertise', 'currentCompany', 'yearsOfExperience', 'interviewerBio', 'linkedin'];
 
@@ -22,7 +22,7 @@ export default function InterviewerProfilePage() {
         <fieldset disabled={saving}>
           <legend>What students see</legend>
           <label className="tool-field">Name<input required minLength={2} maxLength={80} autoComplete="name" {...field('name')} /></label>
-          <label className="tool-field">Area<select {...field('expertise')}>{choices('expertise', areas)}</select></label>
+          <label className="tool-field">Area<select {...field('expertise')}>{choices('expertise', ROLES)}</select></label>
           <label className="tool-field">Company<input maxLength={120} autoComplete="organization" {...field('currentCompany')} /></label>
           <label className="tool-field">Experience<select {...field('yearsOfExperience')}>{choices('yearsOfExperience', years)}</select></label>
           <label className="tool-field">City<input maxLength={80} autoComplete="address-level2" {...field('city')} /></label>

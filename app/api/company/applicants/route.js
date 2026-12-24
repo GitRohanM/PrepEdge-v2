@@ -3,7 +3,7 @@ import { connectDB } from '@/lib/db';
 import { JobApplication, JobListing } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { jsonError, safeJson, sendNotification } from '@/lib/api';
-import { applicationStages } from '@/lib/hiring';
+import { applicantStages, applicationStages } from '@/lib/hiring';
 import { logError } from '@/lib/logger';
 
 const company = { accountType: 'company', requireActive: true };
@@ -61,7 +61,7 @@ export async function PUT(request) {
     }
     await sendNotification(
       app.student._id, 'application_status', 'Application update',
-      `Your application for ${app.job.title} at ${app.job.companyName} is now marked ${status}.`,
+      `Your application for ${app.job.title} at ${app.job.companyName} has a new status: ${applicantStages[status]}.`,
       { applicationId: app._id, jobId: app.job._id }, '/dashboard/jobs'
     );
   }

@@ -1,9 +1,27 @@
 import { sendContactEmail } from '@/lib/email';
 import { NextResponse } from 'next/server';
+import { getAuthUser } from '@/lib/auth';
+import { connectDB } from '@/lib/db';
+import { User } from '@/lib/models';
+import { getEffectivePlan, planAllows, PLANS } from '@/lib/plans';
 import { applyRouteRateLimit, getRequestMeta } from '@/lib/api';
 import { logError, logInfo } from '@/lib/logger';
 import { contactSchema, parseWithSchema } from '@/lib/validation';
 import { refuseInDemo } from '@/lib/demo/rules';
+
+/** Who is logged in while writing, so that a message from somebody with priority support stands out. The form works without it. */
+async function senderAccount() {
+  try {
+    const login = await getAuthUser();
+    if (!login) return null;
+    await connectDB();
+    const user = await User.findById(login.id).select('email plan planStatus planExpiresAt').lean();
+    return user && { email: user.email, plan: PLANS[getEffectivePlan(user)].name, priority: planAllows(user, 'prioritySupport') };
+  } catch (err) {
+    logError('contact.account_failed', { message: err.message });
+    return null;
+  }
+}
 
 export async function POST(request) {
   const refused = refuseInDemo(request);
@@ -30,7 +48,7 @@ export async function POST(request) {
     try {
       const inbox = process.env.CONTACT_EMAIL || process.env.EMAIL_USER;
       if (!inbox) throw new Error('Contact inbox is not configured');
-      await sendContactEmail(inbox, parsed.data);
+      await sendContactEmail(inbox, parsed.data, await senderAccount());
     } catch (emailErr) {
       logError('contact.email_failed', { ...getRequestMeta(request), email, message: emailErr.message });
       return NextResponse.json({ success: false, message: 'Unable to send message right now. Please try again later.' }, { status: 502 });

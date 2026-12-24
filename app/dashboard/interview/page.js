@@ -1,7 +1,6 @@
 'use client';
 
 import { useContext, useEffect, useEffectEvent, useReducer, useRef } from 'react';
-import { useRouter } from 'next/navigation';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { InterviewRequest } from '@/components/student/interview-request';
 import { Setup } from '@/components/practice/Setup';
@@ -11,7 +10,7 @@ import { Results } from '@/components/practice/Results';
 import { MIN_ANSWER, SKIPPED, TOO_SHORT } from '@/lib/practice-answers';
 import { practiceRole } from '@/lib/practice-roles';
 import { draftedRetry, initialRound, roundReducer, saveDraft } from '@/components/practice/round';
-import { handleUpgradeRequired } from '@/lib/handle-upgrade-required';
+import { leftText, limitReached } from '@/lib/plan-limit';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 import './practice.css';
 
@@ -23,7 +22,6 @@ const post = (url, body) => fetchWithSession(url, {
 const roundFor = user => ({ ...initialRound, config: { ...initialRound.config, role: practiceRole(user?.role) || initialRound.config.role } });
 
 export default function InterviewPage() {
-  const router = useRouter();
   const user = useWorkspaceUser();
   const [round, dispatch] = useReducer(roundReducer, user, roundFor);
   const request = useContext(InterviewRequest);
@@ -46,8 +44,15 @@ export default function InterviewPage() {
     try {
       const response = await post('/api/interviews/start', settings);
       const data = await response.json();
-      if (handleUpgradeRequired(response, data, router)) return dispatch({ type: 'start-failed' });
+      const limit = limitReached(response, data);
+      if (limit) return dispatch({ type: 'start-failed', error: limit, limited: true });
       if (!data.success || !data.questions?.length) throw new Error(data.message);
+      // One interview fewer is left now, also on the next setup page.
+      const { left } = user?.planSummary || {};
+      if (left?.interviews) {
+        const planSummary = { ...user.planSummary, left: { ...left, interviews: left.interviews - 1 } };
+        window.dispatchEvent(new CustomEvent('prepedge:user-updated', { detail: { ...user, planSummary } }));
+      }
       dispatch({ type: 'started', sessionId: data.sessionId, questions: data.questions, skill });
     } catch (error) {
       dispatch({ type: 'start-failed', error: error.message || 'We couldn’t start the interview. Please try again.' });
@@ -149,7 +154,7 @@ export default function InterviewPage() {
       onMode={answerMode => dispatch({ type: 'configure', config: { answerMode } })} onNext={next} onRetry={() => retry()} onKeep={review} onScore={score} />
   );
   return (
-    <Setup round={round} onConfigure={config => dispatch({ type: 'configure', config })} onStart={() => start()}
+    <Setup round={round} left={leftText(user, 'interviews', 'mock_interviews')} none={user?.planSummary?.left?.interviews === 0} onConfigure={config => dispatch({ type: 'configure', config })} onStart={() => start()}
       onResume={() => dispatch({ type: 'resume', retry: draftedRetry(round.open._id) })} onDiscard={discard} />
   );
 }

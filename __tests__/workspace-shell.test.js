@@ -74,3 +74,21 @@ describe('a server problem does not end the login', () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/login'));
   });
 });
+
+test('the browser tab names the page, and follows to the next one', async () => {
+  mode.DEMO = false;
+  fetch.mockReset();
+  fetch.mockImplementation(async () => response({ success: true, user: { name: 'Asha', email: 'asha@example.com', accountType: 'student' } }));
+  const Icon = () => null;
+  const shell = <DashboardShell navItems={[{ path: '/dashboard', label: 'Overview', icon: Icon }, { path: '/dashboard/jobs', label: 'Job Board', icon: Icon }]} roleName="Student" basePath="/dashboard" accountTypeCheck={isStudent}><p>Page</p></DashboardShell>;
+  const { rerender } = render(shell);
+  await screen.findByText('Page');
+  expect(document.title).toBe('Overview | PrepEdge');
+  // Next.js puts the site's own title back after every move to another page.
+  document.title = 'PrepEdge';
+  await waitFor(() => expect(document.title).toBe('Overview | PrepEdge'));
+  mockPath = '/dashboard/jobs';
+  rerender(<div>{shell}</div>);
+  await screen.findByText('Page');
+  expect(document.title).toBe('Job Board | PrepEdge');
+});

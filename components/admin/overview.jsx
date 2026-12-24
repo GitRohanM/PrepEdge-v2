@@ -118,7 +118,7 @@ export function Overview({ analytics = false }) {
     </Heading>
     {state.pending || <>
       <Metrics items={analytics ? [
-        ['People practising', number(period.learners)], ['Interviews started', number(period.started)],
+        ['People practicing', number(period.learners)], ['Interviews started', number(period.started)],
         ['Finished', number(period.finished)], ['Completion rate', percent(period.completion)],
       ] : [
         ['Users', number(stats.totalUsers), 'users'], ['Completed interviews', number(stats.totalSessions), 'analytics'],

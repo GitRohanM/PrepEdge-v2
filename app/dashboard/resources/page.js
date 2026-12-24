@@ -8,12 +8,13 @@ import { FormDialog } from '@/components/ui/form-dialog';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { LoadMore, usePagedList, useSettled } from '@/components/ui/use-paged-list';
 import { resourceTopics, resourceTypes } from '@/lib/resources';
+import { topicName } from '@/lib/wording';
 import { sendJson } from '@/lib/send-json';
 import '../connect.css';
 
 const blank = { title: '', url: '', description: '', type: 'article', category: resourceTopics[0], tags: '' };
 const typeOptions = Object.entries(resourceTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>);
-const topicOptions = resourceTopics.map(topic => <option key={topic}>{topic}</option>);
+const topicOptions = resourceTopics.map(topic => <option key={topic} value={topic}>{topicName(topic)}</option>);
 
 function Share({ onShared }) {
   const [form, setForm] = useState(blank);
@@ -73,7 +74,7 @@ export default function ResourcesPage() {
                 <h2><a href={item.url} target="_blank" rel="noreferrer">{item.title}<ExternalLink size={17} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a></h2>
                 {item.description && <p>{item.description}</p>}
                 <p className="connect-facts">
-                  <span>{resourceTypes[item.type] || 'Link'}</span><span>{item.category}</span>
+                  <span>{resourceTypes[item.type] || 'Link'}</span><span>{topicName(item.category)}</span>
                   {item.tags?.length > 0 && <span>{item.tags.join(', ')}</span>}
                   {item.isApproved === false && <b className="stage">Waiting for approval. Only you can see this.</b>}
                 </p>

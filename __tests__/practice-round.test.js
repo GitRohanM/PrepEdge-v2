@@ -61,6 +61,44 @@ test.each([['Data Scientist', 'Data Scientist'], ['Frontend Developer', 'Fronten
     expect(calls('start')[0][1].role).toBe(chosen);
   });
 
+describe('on the Free plan', () => {
+  const free = interviews => ({ role: 'Data Scientist', planSummary: { left: { interviews }, limits: { interviewsPerMonth: 5 } } });
+  afterEach(() => useWorkspaceUser.mockReset());
+
+  test('the page says how many interviews are left, and one fewer after a start', async () => {
+    useWorkspaceUser.mockReturnValue(free(2));
+    const updated = jest.fn();
+    window.addEventListener('prepedge:user-updated', updated);
+    server();
+    render(<InterviewPage />);
+    expect(await screen.findByText('2 of 5 free interviews left this month.')).toBeVisible();
+    await takeSeat();
+    expect(updated.mock.calls[0][0].detail.planSummary.left.interviews).toBe(1);
+    window.removeEventListener('prepedge:user-updated', updated);
+  });
+
+  test('with none left, the page says when there are new ones, but an open round can still be finished', async () => {
+    useWorkspaceUser.mockReturnValue(free(0));
+    server({ sessions: { success: true, sessions: [{ _id: 's1', role: 'Data Scientist', answeredCount: 0, totalQuestions: 1, questions: [{ questionText: 'One' }] }] } });
+    render(<InterviewPage />);
+    expect(await screen.findByText(/You’ve used your 5 free interviews for .* New ones arrive on 1 /)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'See the plans' })).toHaveAttribute('href', '/dashboard/billing');
+    expect(screen.getByRole('button', { name: 'Start a new round' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Resume interview' })).toBeEnabled();
+  });
+
+  test('a refusal stays on the page', async () => {
+    fetch.mockReset();
+    fetch.mockImplementation(async url => url.includes('/start')
+      ? json({ success: false, code: 'UPGRADE_REQUIRED', feature: 'mock_interviews', usage: { used: 5, limit: 5, period: 'month' } }, 402) : json({ success: true, sessions: [] }));
+    render(<InterviewPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Take a seat' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('You’ve used your 5 free interviews');
+    expect(alert).toHaveTextContent('See the plans');
+  });
+});
+
 test('fast double clicks start one round and submit one answer', async () => {
   const calls = server();
   render(<InterviewPage />);

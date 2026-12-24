@@ -6,6 +6,8 @@ import { useSearchParams } from 'next/navigation';
 import { AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Briefcase, Plus } from 'lucide-react';
 import { ListingFacts } from '@/components/company/overview';
+import { DemoNote } from '@/components/demo/DemoNote';
+import { DEMO } from '@/lib/demo/mode';
 import { Confirm } from '@/components/practice/Confirm';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
@@ -55,6 +57,7 @@ function JobForm({ source, onSaved, onClose }) {
       <button type="button" className="back-link" disabled={!!saving} onClick={() => changed ? setLeaving(true) : onClose()}><ArrowLeft size={18} aria-hidden="true" /> All jobs</button>
       <h1 ref={heading} tabIndex={-1}>{draftId ? 'Finish your draft' : 'Post a job'}</h1>
       {waiting && <p className="connect-notice">An admin needs to approve your company before your jobs go public. You can save drafts now and publish them afterwards.</p>}
+      <DemoNote>Posting is switched off in the demo.</DemoNote>
       <form className="profile-form job-form" onSubmit={submit}>
         <fieldset disabled={!!saving}>
           <label className="tool-field">Job title<input required maxLength={120} {...field('title')} /></label>
@@ -67,8 +70,8 @@ function JobForm({ source, onSaved, onClose }) {
         </fieldset>
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="job-buttons">
-          {!waiting && <button type="submit" className="ink-button" disabled={!!saving}>{saving === 'publish' ? 'Publishing…' : 'Publish job'}</button>}
-          <button type="submit" value="draft" className={waiting ? 'ink-button' : 'ink-button outline-button'} disabled={!!saving}>{saving === 'draft' ? 'Saving…' : 'Save draft'}</button>
+          {!waiting && <button type="submit" className="ink-button" disabled={!!saving || DEMO}>{saving === 'publish' ? 'Publishing…' : 'Publish job'}</button>}
+          <button type="submit" value="draft" className={waiting ? 'ink-button' : 'ink-button outline-button'} disabled={!!saving || DEMO}>{saving === 'draft' ? 'Saving…' : 'Save draft'}</button>
         </div>
       </form>
       {leaving && <Confirm title="Leave without saving?" text="Your changes to this job will be lost." action="Leave" onClose={() => setLeaving(false)} onConfirm={onClose} />}
