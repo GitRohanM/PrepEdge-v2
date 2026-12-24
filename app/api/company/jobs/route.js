@@ -2,28 +2,20 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { JobListing } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
-import { jsonError, safeJson } from '@/lib/api';
-import { jobTypes } from '@/lib/hiring';
+import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
+import { jobListingSchema, parseWithSchema } from '@/lib/validation';
 import { eraseApplications } from '@/lib/job-applications';
 import { transaction } from '@/lib/transaction';
 
 const company = { accountType: 'company', requireActive: true };
 const validId = id => typeof id === 'string' && /^[a-f\d]{24}$/i.test(id);
-const clean = value => typeof value === 'string' ? value.trim() : '';
 
-function listingFields(body) {
-  return {
-    title: clean(body.title),
-    location: clean(body.location) || 'Remote',
-    type: body.type || 'Full-time',
-    skills: clean(body.skills),
-    description: clean(body.description),
-    salary: clean(body.salary),
-    isDraft: body.isDraft === true,
-    isActive: body.isDraft !== true,
-    publishedAt: body.isDraft === true ? null : new Date(),
-  };
-}
+const listingFields = ({ location, isDraft, ...fields }) => ({
+  ...fields, location: location || 'Remote', isDraft, isActive: !isDraft, publishedAt: isDraft ? null : new Date(),
+});
+const tooMany = (request, userId) => applyRouteRateLimit(request, 'company:jobs', {
+  subject: userId, limit: 30, windowMs: 60 * 60 * 1000, message: 'You’ve saved many jobs in the last hour. Please try again later.',
+});
 
 export async function GET(request) {
   const auth = await requireAuth(request, company);
@@ -37,14 +29,13 @@ export async function GET(request) {
 export async function POST(request) {
   const auth = await requireAuth(request, { ...company, includeUser: true });
   if (auth.error) return auth.error;
-  const body = await safeJson(request);
-  if (!clean(body?.title)) return jsonError('Job title is required');
-  if (body.isDraft !== undefined && typeof body.isDraft !== 'boolean') return jsonError('Invalid draft state');
-  const fields = listingFields(body);
-  if (!jobTypes.includes(fields.type)) return jsonError('Invalid job type');
+  const parsed = parseWithSchema(jobListingSchema, await safeJson(request));
+  if (!parsed.success) return jsonError(parsed.message);
+  const limited = await tooMany(request, auth.userId);
+  if (limited) return limited;
   await connectDB();
   const job = await JobListing.create({
-    ...fields, company: auth.userId,
+    ...listingFields(parsed.data), company: auth.userId,
     companyName: auth.user.companyName?.trim() || auth.user.name || 'Company',
   });
   return NextResponse.json({ success: true, job });
@@ -62,10 +53,13 @@ export async function PUT(request) {
     filter.isDraft = { $ne: true };
     fields = { isActive: false };
   } else {
-    if (typeof body.isDraft !== 'boolean' || !clean(body.title)) return jsonError('Supply a title and draft state');
+    const parsed = parseWithSchema(jobListingSchema, body);
+    if (!parsed.success) return jsonError(parsed.message);
+    if (typeof body.isDraft !== 'boolean') return jsonError('Say whether this is a draft.');
+    const limited = await tooMany(request, auth.userId);
+    if (limited) return limited;
     filter.isDraft = true;
-    fields = listingFields(body);
-    if (!jobTypes.includes(fields.type)) return jsonError('Invalid job type');
+    fields = listingFields(parsed.data);
   }
   await connectDB();
   const job = await JobListing.findOneAndUpdate(filter, { $set: fields }, { returnDocument: 'after', runValidators: true });

@@ -133,7 +133,7 @@ Register and verify the account first. From a local API client, send a JSON body
 node --env-file=.env.local scripts/check-data.mjs
 ```
 
-This looks for records that today's rules no longer allow: times of one expert that overlap, and applications that still hold a student's details although the job is gone. It only reads, and prints ids instead of names. Add `--fix` to erase the details in those applications. Overlapping times are left for a person to decide, and checkout already refuses the second of them.
+This looks for records that today's rules no longer allow: times of one expert that overlap, applications that still hold a student's details although the job is gone, and resume results that still hold the text of the resume. It only reads, and prints ids or numbers instead of names. Add `--fix` to erase those details for good. The resume's scores and advice stay. Overlapping times are left for a person to decide, and checkout already refuses the second of them.
 
 ## Demo site
 

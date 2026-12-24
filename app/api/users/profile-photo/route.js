@@ -1,7 +1,9 @@
-import { NextResponse } from 'next/server'
+import { after, NextResponse } from 'next/server'
 import path from 'path'
 import crypto from 'crypto'
 import { mkdir, writeFile } from 'fs/promises'
+import { applyRouteRateLimit } from '@/lib/api'
+import { deletePhoto, uploadPhoto } from '@/lib/cloud-photos'
 import { connectDB } from '@/lib/db'
 import { User } from '@/lib/models'
 import { requireAuth } from '@/lib/middleware'
@@ -9,54 +11,18 @@ import { logError } from '@/lib/logger'
 import { PHOTO_TYPES, photoProblem } from '@/lib/photo-rules'
 import { planSummaryFor } from '@/lib/plans'
 
-const CLOUDINARY_FOLDER = process.env.CLOUDINARY_FOLDER || 'prepedge/profile-photos'
-
 const unavailable = () => NextResponse.json({ success: false, message: 'Photo uploads aren’t available right now, so your photo hasn’t changed. Please try again later.' }, { status: 503 })
-
-function getCloudinaryConfig() {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME
-  const apiKey = process.env.CLOUDINARY_API_KEY
-  const apiSecret = process.env.CLOUDINARY_API_SECRET
-
-  if (!cloudName || !apiKey || !apiSecret) return null
-  return { cloudName, apiKey, apiSecret }
-}
-
-async function uploadToCloudinary(file) {
-  const config = getCloudinaryConfig()
-  if (!config) return null
-
-  const timestamp = Math.floor(Date.now() / 1000)
-  const signaturePayload = `folder=${CLOUDINARY_FOLDER}&timestamp=${timestamp}${config.apiSecret}`
-  const signature = crypto.createHash('sha1').update(signaturePayload).digest('hex')
-
-  const form = new FormData()
-  form.append('file', file)
-  form.append('folder', CLOUDINARY_FOLDER)
-  form.append('timestamp', String(timestamp))
-  form.append('api_key', config.apiKey)
-  form.append('signature', signature)
-
-  const response = await fetch(`https://api.cloudinary.com/v1_1/${config.cloudName}/image/upload`, {
-    method: 'POST',
-    body: form,
-  })
-
-  const data = await response.json()
-  if (!response.ok) {
-    throw new Error(data?.error?.message || 'Cloud upload failed')
-  }
-
-  return data.secure_url || data.url || ''
-}
 
 export async function POST(request) {
   const auth = await requireAuth(request, { requireActive: true })
   if (auth.error) return auth.error
 
+  const limited = await applyRouteRateLimit(request, 'users:photo', {
+    subject: auth.userId, limit: 20, windowMs: 60 * 60 * 1000, message: 'You’ve changed your photo many times in the last hour. Please try again later.',
+  })
+  if (limited) return limited
   await connectDB()
-  const formData = await request.formData()
-  const file = formData.get('file')
+  const file = (await request.formData().catch(() => null))?.get('file')
 
   if (!file || typeof file === 'string') {
     return NextResponse.json({ success: false, message: 'Image file is required' }, { status: 400 })
@@ -67,7 +33,7 @@ export async function POST(request) {
 
   let publicPath = ''
 
-  const cloudinaryPath = await uploadToCloudinary(file).catch(error => {
+  const cloudinaryPath = await uploadPhoto(file).catch(error => {
     logError('users.photo_upload_failed', { message: error.message })
     return ''
   })
@@ -93,11 +59,10 @@ export async function POST(request) {
     }
   }
 
-  const user = await User.findByIdAndUpdate(
-    auth.userId,
-    { $set: { profilePhoto: publicPath } },
-    { returnDocument: 'after', runValidators: false }
-  ).lean()
+  const before = await User.findByIdAndUpdate(auth.userId, { $set: { profilePhoto: publicPath } }, { returnDocument: 'before' })
+    .select('profilePhoto').lean()
+  const user = await User.findById(auth.userId).lean()
+  after(() => deletePhoto(before?.profilePhoto))
 
   if (user) {
     user.planSummary = planSummaryFor(user);

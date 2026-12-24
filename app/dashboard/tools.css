@@ -31,9 +31,9 @@
 .resume-checks dl div { padding-block: 13px; border-top: 1px solid #ffffff3d; }
 .resume-checks dt { font-size: 17px; }
 .past-analyses { margin-top: 52px; }
-.past-analyses li { border-top: 1px solid var(--rule); }
-.past-analyses li button { display: flex; align-items: center; gap: 18px; width: 100%; padding: 14px 8px; text-align: left; }
-.past-analyses li button:hover { background: var(--lavender); }
+.past-analyses li { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--rule); }
+.past-analyses .past-open { display: flex; align-items: center; gap: 18px; flex: 1; min-width: 0; padding: 14px 8px; text-align: left; }
+.past-analyses .past-open:hover { background: var(--lavender); }
 .past-analyses span { flex: 1; min-width: 0; color: var(--copy); }
 .past-analyses span b { display: block; color: var(--ink); font-size: 17px; }
 .past-analyses strong { font-stretch: 112%; font-weight: 800; font-size: 22px; }

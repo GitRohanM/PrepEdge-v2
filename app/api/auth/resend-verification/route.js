@@ -2,7 +2,7 @@ import { mailConfigured, sendVerificationEmail } from '@/lib/email';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
-import crypto from 'crypto';
+import { newEmailCode } from '@/lib/email-codes';
 import { applyRouteRateLimit, normalizeEmail, safeJson } from '@/lib/api';
 import { logError } from '@/lib/logger';
 import { refuseInDemo } from '@/lib/demo/rules';
@@ -29,12 +29,12 @@ export async function POST(request) {
     if (user.isVerified) return NextResponse.json({ success: true });
 
     // Generate new token
-    const token = crypto.randomBytes(32).toString('hex');
-    user.verificationToken   = token;
+    const { code, hash } = newEmailCode();
+    user.verificationToken   = hash;
     user.verificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h
     await user.save({ validateBeforeSave: false });
 
-    await sendVerificationEmail(user.name, user.email, token);
+    await sendVerificationEmail(user.name, user.email, code);
 
     return NextResponse.json({ success: true });
   } catch (err) {

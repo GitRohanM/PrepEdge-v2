@@ -2,13 +2,12 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { CommunityPost } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
-import { safeJson, typedText } from '@/lib/api';
+import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
+import { communityPostSchema, parseWithSchema } from '@/lib/validation';
 import { postFor, postTopics, withAuthors } from '@/lib/community';
 import { logError } from '@/lib/logger';
 
-const MAX_TITLE_LEN = 200;
-const MAX_BODY_LEN  = 5000;
-const PAGE_SIZE     = 15;
+const PAGE_SIZE = 15;
 
 export async function GET(request) {
   const auth = await requireAuth(request);
@@ -56,24 +55,19 @@ export async function POST(request) {
     const auth = await requireAuth(request, { requireActive: true });
     if (auth.error) return auth.error;
 
+    const parsed = parseWithSchema(communityPostSchema, await safeJson(request));
+    if (!parsed.success) return jsonError(parsed.message);
+    const limited = await applyRouteRateLimit(request, 'community:post', {
+      subject: auth.userId, limit: 10, windowMs: 60 * 60 * 1000, message: 'You’ve posted a lot in the last hour. Please try again later.',
+    });
+    if (limited) return limited;
     await connectDB();
 
-    const body = await safeJson(request);
-    if (!body) return NextResponse.json({ success: false, message: 'Invalid request body' }, { status: 400 });
+    const { title, body } = parsed.data;
+    const category = postTopics.includes(parsed.data.category) ? parsed.data.category : 'General';
+    const tags = parsed.data.tags.filter(Boolean);
 
-    const title    = typedText(body.title).slice(0, MAX_TITLE_LEN);
-    const postBody = typedText(body.body).slice(0, MAX_BODY_LEN);
-    const category = postTopics.includes(body.category) ? body.category : 'General';
-    const tags     = Array.isArray(body.tags)
-      ? body.tags.slice(0, 5).map(tag => typedText(tag).slice(0, 30)).filter(Boolean)
-      : [];
-
-    if (!title.trim())        return NextResponse.json({ success: false, message: 'Title is required' }, { status: 400 });
-    if (!postBody.trim())     return NextResponse.json({ success: false, message: 'Post body is required' }, { status: 400 });
-    if (title.length < 5)     return NextResponse.json({ success: false, message: 'Title must be at least 5 characters' }, { status: 400 });
-    if (postBody.length < 10) return NextResponse.json({ success: false, message: 'Post body is too short' }, { status: 400 });
-
-    const post = await CommunityPost.create({ author: auth.userId, title, body: postBody, category, tags });
+    const post = await CommunityPost.create({ author: auth.userId, title, body, category, tags });
     await post.populate(withAuthors);
 
     return NextResponse.json({ success: true, post: postFor(post, auth.userId) }, { status: 201 });

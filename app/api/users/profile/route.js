@@ -1,8 +1,9 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User, JobListing } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { safeJson } from '@/lib/api';
+import { deletePhoto } from '@/lib/cloud-photos';
 import { parseWithSchema, profileUpdateSchema } from '@/lib/validation';
 import { logError } from '@/lib/logger';
 import { planSummaryFor } from '@/lib/plans';
@@ -52,6 +53,7 @@ export async function PUT(request) {
       if (v !== undefined) update[k] = v;
     }
 
+    const removed = update.profilePhoto === '' && await User.findById(auth.userId).select('profilePhoto').lean();
     const user = await User.findByIdAndUpdate(
       auth.userId,
       { $set: update },
@@ -59,6 +61,8 @@ export async function PUT(request) {
     ).lean();
 
     if (!user) return NextResponse.json({ success: false, message: 'User not found' }, { status: 404 });
+
+    if (removed?.profilePhoto) after(() => deletePhoto(removed.profilePhoto));
 
     user.planSummary = planSummaryFor(user);
 

@@ -13,6 +13,7 @@ jest.mock('@/lib/middleware', () => ({
 }));
 jest.mock('@/lib/db', () => ({ connectDB: jest.fn() }));
 jest.mock('@/lib/api', () => ({
+  applyRouteRateLimit: jest.fn(),
   safeJson: req => req.json(),
   jsonError: (message, status = 400) => Response.json({ success: false, message }, { status }),
   sendNotification: jest.fn(),

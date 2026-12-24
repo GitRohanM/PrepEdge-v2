@@ -101,7 +101,9 @@ const body = await safeJson(request); // null on invalid JSON; strips $-prefixed
 - `requireAuth` returns `user` only when a role, admin, verified or `includeUser` option is passed. That user is a limited projection without plan or usage fields.
 - Practice, AI tools, analytics and job applications belong to students, so their routes ask for `accountType: 'student'`. Notifications, community, resources and profiles are shared.
 - Password rules live only in `lib/password.js`; the forms and `lib/validation.js` both use them. New passwords hold at most 72 bytes, the limit of bcrypt; login accepts older, longer ones.
-- Rate limits are keyed by IP, not by user, and are skipped in development.
+- `applyRouteRateLimit` counts per network, and also per person when it gets a `subject`. Routes that create something others can see need one. Limits are skipped in development.
+- Text that people send has a schema with a length limit in `lib/validation.js`, and the form uses the same limit. Its messages are shown to people, so write them out.
+- Codes in email links are saved only as a hash (`lib/email-codes.js`), and looked up by it.
 - Admin routes use `adminRoute`, `pageOf`, `searchFilter` and `recordChange` from `lib/admin/server.js`. Call `recordChange` only after the change has succeeded.
 - Status changes (bookings, applications, listings) put the expected current state in the `findOneAndUpdate` filter and return 409 when nothing matches. Keep that pattern so stale tabs and double clicks cannot apply a change twice.
 - Changes that must happen together use `transaction` from `lib/transaction.js`. MongoDB may run the callback more than once, so nothing in it may send a message or call another service, and every query needs the `session`. Two requests exclude each other only if both write to the same document. Transactions need a replica set, also locally (`docs/setup.md`).
@@ -142,7 +144,9 @@ Styling combines Tailwind with CSS variables from `app/globals.css` and `app/des
 
 ### Personal details
 
-`lib/booking-fields.js` lists what each side of a booking may see; every booking response uses it. Student notes never go into a calendar event. Deleting a job erases what its applicants sent and leaves each student a line in `removedJob`.
+`lib/booking-fields.js` lists what each side of a booking may see; every booking response uses it. Student notes never go into a calendar event. Deleting a job erases what its applicants sent and leaves each student a line in `removedJob`. A resume's text and contact details are never saved, only the result. `lib/cloud-photos.js` deletes a profile photo from Cloudinary when it is replaced or removed. `scripts/check-data.mjs` finds older rows that still hold such details, and erases them with `--fix`.
+
+`lib/read-pdf.js` reads uploaded PDFs with `unpdf`, with limits on pages, letters and time. Version 1.9 and later need Node 22, so it stays on 1.8 while CI also runs Node 20.
 
 ## Tests
 

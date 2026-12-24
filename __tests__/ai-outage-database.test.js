@@ -1,7 +1,9 @@
 /** @jest-environment node */
 // Runs the real LangChain and Groq client against a temporary database; only the network is replaced.
+import mongoose from 'mongoose';
 import { POST as analyze } from '@/app/api/resume/analyze/route';
-import { GET as pastResumes } from '@/app/api/resume/history/route';
+import { DELETE as deleteResume, GET as pastResumes } from '@/app/api/resume/history/route';
+import { eraseResumeText, resumesWithText } from '@/lib/data-check';
 import { GET as conversation, POST as coach } from '@/app/api/users/coach/route';
 import { GET as openPlan, POST as makePlan } from '@/app/api/users/study-plan/route';
 import { CoachMemory, Resume, Session, User } from '@/lib/models';
@@ -108,6 +110,34 @@ describe('resume check', () => {
     const [saved] = (await (await pastResumes(new Request('https://example.invalid/api'))).json()).resumes;
     expect(shown).toMatchObject({ topStrengths: ['Python dashboards'], criticalGaps: ['No statistics'], hiringRecommendation: expect.any(String) });
     expect(saved).toMatchObject(shown);
+
+    // The text of the resume and the contact details in it are not kept.
+    const stored = JSON.stringify(await Resume.collection.findOne());
+    expect(stored).not.toContain('digital dashboards');
+    expect(stored).not.toContain('extracted');
+  });
+
+  test('can be deleted, but only by its owner', async () => {
+    const mine = await Resume.create({ user: mockUserId, targetRole: 'Data Scientist' });
+    const other = await Resume.create({ user: new mongoose.Types.ObjectId(), targetRole: 'Data Scientist' });
+    const remove = async id => (await deleteResume(new Request('https://example.invalid/api', { method: 'DELETE', body: JSON.stringify({ id }) }))).status;
+    expect(await remove('abc')).toBe(400);
+    expect(await remove(other.id)).toBe(404);
+    expect(await remove(mine.id)).toBe(200);
+    expect(await remove(mine.id)).toBe(404);
+    expect(await Resume.distinct('_id')).toEqual([other._id]);
+  });
+
+  test('from before loses the text on request, and nothing else', async () => {
+    const old = { user: mockUserId, targetRole: 'Data Scientist', aiSummary: 'Good.', scores: { overall: 70 } };
+    await Resume.collection.insertMany([{ ...old, rawText: 'Asha, 98765', extracted: { phone: '98765' } }, { ...old, rawText: '' }, { ...old }]);
+    expect(await resumesWithText()).toBe(2);
+    const [shown] = (await (await pastResumes(new Request('https://example.invalid/api'))).json()).resumes;
+    expect(shown).not.toHaveProperty('rawText');
+    expect(await eraseResumeText()).toBe(2);
+    expect(await resumesWithText()).toBe(0);
+    expect(JSON.stringify(await Resume.collection.find().toArray())).not.toContain('98765');
+    expect(await Resume.countDocuments({ aiSummary: 'Good.', 'scores.overall': 70 })).toBe(3);
   });
 
   test('gives up before Vercel stops the route', async () => {

@@ -57,7 +57,7 @@ describe('resume check', () => {
     const saved = { ...analysis, _id: '1', originalFilename: 'old-cv.pdf', targetRole: 'Backend Engineer', createdAt: '2026-06-01' };
     reply(() => json({ success: true, resumes: [saved] }));
     render(<ResumePage />);
-    fireEvent.click(await screen.findByRole('button', { name: /old-cv.pdf/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^old-cv.pdf/ }));
     expect(screen.getByRole('heading', { name: 'Skills to add for Backend Engineer' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Analyze another resume' }));
     expect(screen.getByRole('heading', { name: 'Resume check' })).toBeVisible();

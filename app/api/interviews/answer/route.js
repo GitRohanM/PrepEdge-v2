@@ -4,6 +4,7 @@ import { Session, Question } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { evaluateAnswer } from '@/services/langchain';
 import { applyRouteRateLimit, clampNumber, jsonError, safeJson } from '@/lib/api';
+import { objectId } from '@/lib/admin/server';
 import { takeAIRequest } from '@/lib/ai-allowance';
 import { transaction } from '@/lib/transaction';
 import { logError } from '@/lib/logger';
@@ -53,7 +54,7 @@ export async function POST(request) {
     // Trim and cap answer length
     let answer = body.answer ? String(body.answer).trim().slice(0, MAX_ANSWER_LEN) : '';
 
-    if (!sessionId || questionIndex === null) {
+    if (!objectId(sessionId) || questionIndex === null) {
       return NextResponse.json({ success: false, message: 'sessionId and questionIndex are required' }, { status: 400 });
     }
 

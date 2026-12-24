@@ -43,8 +43,8 @@ function SessionDetails({ booking, update }) {
   return (
     <form className="session-details" onSubmit={save} noValidate>
       <fieldset disabled={saving}>
-        <label className="tool-field">Meeting link<input type="url" value={link} placeholder="https://meet.google.com/" onChange={event => setLink(event.target.value)} /></label>
-        <label className="tool-field">Note for the student<textarea rows={2} value={notes} onChange={event => setNotes(event.target.value)} /></label>
+        <label className="tool-field">Meeting link<input type="url" maxLength={500} value={link} placeholder="https://meet.google.com/" onChange={event => setLink(event.target.value)} /></label>
+        <label className="tool-field">Note for the student<textarea rows={2} maxLength={2000} value={notes} onChange={event => setNotes(event.target.value)} /></label>
       </fieldset>
       {error && <p className="form-error" role="alert">{error}</p>}
       {changed && <button type="submit" className="ink-button small" disabled={saving}>{saving ? 'Saving…' : 'Save link and note'}</button>}

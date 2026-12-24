@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  serverExternalPackages: ['mongoose', 'pdf-parse', 'bcryptjs'],
+  serverExternalPackages: ['mongoose', 'unpdf', 'bcryptjs'],
   images: {
     remotePatterns: [
       {

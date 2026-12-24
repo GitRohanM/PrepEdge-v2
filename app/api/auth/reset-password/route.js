@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { hashPassword, User } from '@/lib/models';
 import { jsonError, safeJson } from '@/lib/api';
+import { hashOfCode } from '@/lib/email-codes';
 import { logError } from '@/lib/logger';
 import { parseWithSchema, resetPasswordSchema } from '@/lib/validation';
 import { refuseInDemo } from '@/lib/demo/rules';
@@ -15,13 +16,14 @@ export async function POST(request) {
     const { token, password } = parsed.data;
 
     await connectDB();
-    const unusedLink = { resetPasswordToken: token, resetPasswordExpires: { $gt: new Date() } };
+    const unusedLink = { resetPasswordToken: hashOfCode(token), resetPasswordExpires: { $gt: new Date() } };
     const expired = () => jsonError('Reset link is invalid or has expired', 400, { code: 'EXPIRED' });
     if (!await User.exists(unusedLink)) return expired(); // hashing is slow, so check first
 
     // The link is used up in the same step that sets the password, so it can only work once.
     const updated = await User.updateOne(unusedLink, {
-      $set: { password: await hashPassword(password), loginsValidFrom: new Date() }, // other devices must log in again
+      // Other devices must log in again. The link came by email, so it also proves that the address is theirs.
+      $set: { password: await hashPassword(password), loginsValidFrom: new Date(), isVerified: true },
       $unset: { resetPasswordToken: 1, resetPasswordExpires: 1 },
     });
     if (!updated.modifiedCount) return expired();

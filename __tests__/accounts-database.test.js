@@ -9,6 +9,7 @@ import { auth, authOptions } from '@/lib/auth-options';
 import { applyRouteRateLimit } from '@/lib/api';
 import { generateAccessToken, generateRefreshToken, verifyAccessToken } from '@/lib/auth';
 import { OWNER } from '@/lib/demo/visits';
+import { hashOfCode } from '@/lib/email-codes';
 import { requireAuth } from '@/lib/middleware';
 import * as models from '@/lib/models';
 import { findOrCreateSocialUser } from '@/lib/social-login';
@@ -211,7 +212,7 @@ describe('renewing a login', () => {
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'], now: Date.now() - 5000 });
     const old = generateRefreshToken(user);
     jest.useRealTimers();
-    await User.updateOne({ _id: user._id }, { resetPasswordToken: 'reset', resetPasswordExpires: new Date(Date.now() + 60000) });
+    await User.updateOne({ _id: user._id }, { resetPasswordToken: hashOfCode('reset'), resetPasswordExpires: new Date(Date.now() + 60000) });
     expect((await renew(old)).status).toBe(200);
     expect((await resetPassword(request({ token: 'reset', password: 'Second!Pass2' }))).status).toBe(200);
     expect((await renew(old)).status).toBe(401);
@@ -219,7 +220,7 @@ describe('renewing a login', () => {
   });
 
   test('a login with the old password ends, even if the reset happens while it is being checked', async () => {
-    await User.updateOne({ _id: user._id }, { resetPasswordToken: 'reset', resetPasswordExpires: new Date(Date.now() + 60000) });
+    await User.updateOne({ _id: user._id }, { resetPasswordToken: hashOfCode('reset'), resetPasswordExpires: new Date(Date.now() + 60000) });
     // The old password has just been found right when the reset finishes. The login goes on after it.
     const save = jest.spyOn(User.prototype, 'save').mockImplementationOnce(async function finishResetFirst() {
       expect((await resetPassword(request({ token: 'reset', password: 'Second!Pass2' }))).status).toBe(200);
@@ -260,7 +261,7 @@ describe('renewing a login', () => {
 
     // All of this can happen within one second.
     await new Promise(resolve => setTimeout(resolve, 5));
-    await User.updateOne({ _id: user._id }, { resetPasswordToken: 'reset', resetPasswordExpires: new Date(Date.now() + 60000) });
+    await User.updateOne({ _id: user._id }, { resetPasswordToken: hashOfCode('reset'), resetPasswordExpires: new Date(Date.now() + 60000) });
     expect((await resetPassword(request({ token: 'reset', password: 'Second!Pass2' }))).status).toBe(200);
 
     expect((await open(oldAccess)).error.status).toBe(401);

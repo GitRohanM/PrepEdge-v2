@@ -2,12 +2,11 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { CommunityPost } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
-import { safeJson, typedText } from '@/lib/api';
+import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
+import { communityReplySchema, parseWithSchema } from '@/lib/validation';
 import { objectId } from '@/lib/admin/server';
 import { postFor, withAuthors } from '@/lib/community';
 import { logError } from '@/lib/logger';
-
-const MAX_REPLY_LEN = 2000;
 
 // POST — add a reply
 export async function POST(request) {
@@ -15,21 +14,18 @@ export async function POST(request) {
     const auth = await requireAuth(request, { requireActive: true });
     if (auth.error) return auth.error;
 
+    const parsed = parseWithSchema(communityReplySchema, await safeJson(request));
+    if (!parsed.success) return jsonError(parsed.message);
+    const { postId, body } = parsed.data;
+    const limited = await applyRouteRateLimit(request, 'community:reply', {
+      subject: auth.userId, limit: 30, windowMs: 60 * 60 * 1000, message: 'You’ve replied a lot in the last hour. Please try again later.',
+    });
+    if (limited) return limited;
     await connectDB();
-
-    const body = await safeJson(request);
-    if (!body) return NextResponse.json({ success: false, message: 'Invalid request body' }, { status: 400 });
-
-    const replyBody = typedText(body.body).slice(0, MAX_REPLY_LEN);
-    const { postId } = body;
-
-    if (!objectId(postId))  return NextResponse.json({ success: false, message: 'Choose a post first' }, { status: 400 });
-    if (!replyBody.trim())  return NextResponse.json({ success: false, message: 'Reply cannot be empty' }, { status: 400 });
-    if (replyBody.length < 3) return NextResponse.json({ success: false, message: 'Reply is too short' }, { status: 400 });
 
     const post = await CommunityPost.findByIdAndUpdate(
       postId,
-      { $push: { replies: { author: auth.userId, body: replyBody } } },
+      { $push: { replies: { author: auth.userId, body } } },
       { returnDocument: 'after' }
     )
       .populate(withAuthors);

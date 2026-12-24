@@ -45,10 +45,10 @@ export async function POST(request) {
     return NextResponse.json({ success: true, reply: 'Memory cleared! Starting fresh 🧠' });
   }
 
-  if (!message?.trim()) {
+  if (typeof message !== 'string' || !message.trim()) {
     return NextResponse.json({ success: false, message: 'Message required' }, { status: 400 });
   }
-  if (String(message).trim().length > 2000) {
+  if (message.trim().length > 2000) {
     return NextResponse.json({ success: false, message: 'Message is too long' }, { status: 400 });
   }
 

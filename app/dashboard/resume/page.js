@@ -2,12 +2,14 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
+import { Confirm } from '@/components/practice/Confirm';
 import { ErrorCard } from '@/components/ui/error-card';
 import FileUpload from '@/components/ui/file-upload';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
 import { ScoreBars } from '@/components/student/score-bars';
+import { sendJson } from '@/lib/send-json';
 import { handleUpgradeRequired } from '@/lib/handle-upgrade-required';
 import { PRACTICE_ZONE } from '@/lib/student-progress';
 import { fetchWithSession } from '@/lib/fetch-with-session';
@@ -72,7 +74,19 @@ function Result({ analysis, onBack }) {
 }
 
 function PastAnalyses({ onOpen }) {
-  const { items, loading, failed, retry } = useWorkspaceList('/api/resume/history', 'resumes');
+  const { items, setItems, loading, failed, retry } = useWorkspaceList('/api/resume/history', 'resumes');
+  const [deleting, setDeleting] = useState(null);
+  const [error, setError] = useState('');
+
+  async function remove({ _id }) {
+    setError('');
+    try {
+      await sendJson('/api/resume/history', 'DELETE', { id: _id });
+      setItems(now => now.filter(item => item._id !== _id));
+    } catch (problem) {
+      setError(problem.message);
+    }
+  }
   if (!loading && !failed && !items.length) return null;
   return (
     <section className="past-analyses">
@@ -81,14 +95,17 @@ function PastAnalyses({ onOpen }) {
         <ul>
           {items.map(item => (
             <li key={item._id}>
-              <button type="button" onClick={() => onOpen(item)}>
+              <button type="button" className="past-open" onClick={() => onOpen(item)}>
                 <span><b>{item.originalFilename || 'Resume'}</b>{item.targetRole}, {dateLabel.format(new Date(item.createdAt))}</span>
                 <strong>{unscored(item) ? 'Not scored' : item.scores?.overall ?? 0}</strong><ArrowRight size={18} aria-hidden="true" />
               </button>
+              <button type="button" className="icon-action" aria-label={`Delete the analysis of ${item.originalFilename || 'your resume'}, ${dateLabel.format(new Date(item.createdAt))}`} onClick={() => setDeleting(item)}><Trash2 size={18} aria-hidden="true" /></button>
             </li>
           ))}
         </ul>
       )}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {deleting && <Confirm title="Delete this analysis?" text="Its scores and advice will be gone for good. You can’t undo this." action="Delete analysis" onConfirm={() => remove(deleting)} onClose={() => setDeleting(null)} />}
     </section>
   );
 }

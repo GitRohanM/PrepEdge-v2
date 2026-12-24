@@ -17,7 +17,11 @@ import { POST as analyze } from '@/app/api/resume/analyze/route';
 import { GET as resumes } from '@/app/api/resume/history/route';
 import { GET as coachHistory, POST as coach } from '@/app/api/users/coach/route';
 import { GET as studyPlan } from '@/app/api/users/study-plan/route';
+import { POST as forgotPassword } from '@/app/api/auth/forgot-password/route';
+import { POST as resend } from '@/app/api/auth/resend-verification/route';
 import { generateAccessToken } from '@/lib/auth';
+import { sendPasswordResetEmail, sendVerificationEmail } from '@/lib/email';
+import { hashOfCode } from '@/lib/email-codes';
 import { AdminEvent, AdminSetup, JobApplication, JobListing, User } from '@/lib/models';
 import { withTemporaryDatabase } from '../test-utils/database';
 
@@ -28,7 +32,7 @@ jest.mock('@/lib/auth', () => {
   Object.assign(process.env, { JWT_ACCESS_SECRET: 'test-only', JWT_REFRESH_SECRET: 'test-only' });
   return jest.requireActual('@/lib/auth');
 });
-jest.mock('@/lib/email', () => ({ mailConfigured: () => true, sendVerificationEmail: jest.fn() }));
+jest.mock('@/lib/email', () => ({ mailConfigured: () => true, sendVerificationEmail: jest.fn(), sendPasswordResetEmail: jest.fn(async () => {}) }));
 jest.mock('@/services/langchain', () => ({}));
 jest.mock('next/headers', () => ({ cookies: async () => ({ get: name => name === 'accessToken' && mockToken ? { value: mockToken } : undefined }) }));
 
@@ -47,7 +51,7 @@ beforeEach(() => {
 afterEach(() => { mockToken = undefined; jest.restoreAllMocks(); delete process.env.ADMIN_SECRET; });
 
 describe('passwords', () => {
-  const link = email => User.updateOne({ email }, { resetPasswordToken: 'reset', resetPasswordExpires: new Date(Date.now() + 60000) });
+  const link = email => User.updateOne({ email }, { resetPasswordToken: hashOfCode('reset'), resetPasswordExpires: new Date(Date.now() + 60000) });
   const reset = password => resetPassword(request('POST', { token: 'reset', password }));
   const signIn = (email, password) => login(request('POST', { email, password }));
 
@@ -85,13 +89,43 @@ describe('passwords', () => {
   });
 });
 
+describe('a code in an email', () => {
+  const inDatabase = async () => JSON.stringify(await User.collection.find().toArray());
+  const sentBy = mail => mail.mock.calls.at(-1).at(-1);
+
+  test('is never in the database, and what is there cannot be used instead', async () => {
+    await register(request('POST', { name: 'Asha', email: 'asha@example.com', password: 'First!Pass1' }));
+    const first = sentBy(sendVerificationEmail);
+    await resend(request('POST', { email: 'asha@example.com' }));
+    const second = sentBy(sendVerificationEmail);
+    await forgotPassword(request('POST', { email: 'asha@example.com' }));
+    const reset = sentBy(sendPasswordResetEmail);
+    expect(new Set([first, second, reset]).size).toBe(3);
+    const everything = await inDatabase();
+    for (const code of [first, second, reset]) { expect(code).toMatch(/^[0-9a-f]{64}$/); expect(everything).not.toContain(code); }
+
+    const { resetPasswordToken: stolen } = await User.collection.findOne();
+    expect((await resetPassword(request('POST', { token: stolen, password: 'Thief!Pass1' }))).status).toBe(400);
+    expect((await resetPassword(request('POST', { token: reset, password: 'Second!Pass2' }))).status).toBe(200);
+  });
+
+  test('that resets a password also proves the address, so the login works at once', async () => {
+    await register(request('POST', { name: 'Asha', email: 'asha@example.com', password: 'First!Pass1' }));
+    const signIn = password => login(request('POST', { email: 'asha@example.com', password }));
+    expect((await signIn('First!Pass1')).status).toBe(403);
+    await forgotPassword(request('POST', { email: 'asha@example.com' }));
+    await resetPassword(request('POST', { token: sentBy(sendPasswordResetEmail), password: 'Second!Pass2' }));
+    expect((await signIn('Second!Pass2')).status).toBe(200);
+  });
+});
+
 describe('the link in the verification email', () => {
   const token = 'a'.repeat(64);
   const openLink = async (value = token) => {
     const response = await verifyEmail(new Request('https://example.invalid/api/auth/verify-email?token=' + value));
     return response.headers.get('location')?.split('verified=')[1] ?? response.status;
   };
-  const newcomer = hours => person('asha', { isVerified: false, verificationToken: token, verificationExpires: new Date(Date.now() + hours * 3600000) });
+  const newcomer = hours => person('asha', { isVerified: false, verificationToken: hashOfCode(token), verificationExpires: new Date(Date.now() + hours * 3600000) });
   const isVerified = async () => (await User.findOne({ email: 'asha@example.com' })).isVerified;
 
   test('works, and opening it again says that all is well', async () => {
