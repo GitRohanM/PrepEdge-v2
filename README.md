@@ -101,6 +101,8 @@ npm run check   # lint, build, then every test
 
 More than 600 tests cover the pages, the API and the rules for payments, accounts and scoring. The ones for bookings, accounts, jobs, practice and the demo run against a real temporary MongoDB, because fake data can't prove what happens when two requests arrive together. GitHub Actions runs them on Node.js 20 and 22 for every pull request to `main`, together with a security audit.
 
+One more test opens the demo in a real browser on every pull request, like a visitor: it answers a question, tries again and compares both scores, and it opens every page in the menu of all four roles. A stand-in for the AI keeps the scores the same and saves the free AI requests.
+
 ## Where things are
 
 | Folder | What is inside |
@@ -110,6 +112,7 @@ More than 600 tests cover the pages, the API and the rules for payments, account
 | [`lib/`](lib) | Database models, login, payments, bookings and plan rules |
 | [`services/langchain.js`](services/langchain.js) | Every language model call |
 | [`__tests__/`](__tests__) | Tests |
+| [`e2e/`](e2e) | The test in a real browser |
 | [`docs/`](docs) | [Setup guide](docs/setup.md) |
 
 ## Known limits
