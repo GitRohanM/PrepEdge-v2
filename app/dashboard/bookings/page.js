@@ -26,11 +26,11 @@ function hasEnded(booking, now) {
 function describe(booking, ended) {
   const expert = booking.interviewer?.name || 'The expert';
   switch (booking.status) {
-    case 'paid': return ended ? ['Never confirmed', `${expert} didn’t confirm in time. Contact us about your payment.`, true] : ['Waiting for confirmation', `${expert} still needs to confirm. We’ll notify you.`];
+    case 'paid': return ended ? ['Never confirmed', `${expert} didn’t confirm in time. We’ll send your money back. Contact us if it hasn’t arrived in ten days.`, true] : ['Waiting for confirmation', `${expert} still needs to confirm. We’ll notify you.`];
     case 'confirmed': return ended ? ['Finished', `Waiting for ${expert} to mark it as complete. You can rate it after that.`]
       : ['Confirmed', meetingUrl(booking.meetingLink) ? 'Use the link to join at the start time.' : 'The link to join will appear here before the session.'];
     case 'completed': return ['Completed', ''];
-    case 'cancelled': return ['Declined', `${expert} couldn’t take this session. Contact us about your payment.`, true];
+    case 'cancelled': return ['Declined', `${expert} couldn’t take this session. We’ll send your money back. Contact us if it hasn’t arrived in ten days.`, true];
     case 'refund_due': return ['Refund due', 'You paid, but this time was already taken. Your full payment is owed back to you.', true];
     case 'refunded': return ['Refunded', 'Your payment was returned.'];
     default: return ['Status unavailable', ''];

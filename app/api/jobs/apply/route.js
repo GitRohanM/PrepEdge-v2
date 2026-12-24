@@ -49,8 +49,8 @@ export async function POST(request) {
     if (await JobApplication.exists({ job: jobId, student: auth.userId }).session(session)) {
       return { refused: ['You have already applied for this job', 400, { code: 'ALREADY_APPLIED' }] };
     }
-    // A suspended company gets nobody's details, whatever its jobs say.
-    if (!await User.exists({ _id: job.company, isActive: true }).session(session)) return { refused: ['This job is no longer active'] };
+    // A company that is suspended or not approved gets nobody's details, whatever its jobs say.
+    if (!await User.exists({ _id: job.company, isActive: true, isApprovedCompany: { $ne: false } }).session(session)) return { refused: ['This job is no longer active'] };
     // The company may have closed or deleted the job a moment ago. Then nothing may stay behind.
     const counted = await JobListing.updateOne({ _id: jobId, isActive: true }, { $inc: { applicants: 1 } }, { session });
     if (!counted.matchedCount) return { refused: ['This job is no longer active'] };

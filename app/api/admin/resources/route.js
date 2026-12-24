@@ -1,5 +1,5 @@
 import { Resource } from '@/lib/models';
-import { jsonError, safeJson } from '@/lib/api';
+import { jsonError, safeJson, sendNotification } from '@/lib/api';
 import { adminRoute, objectId, ok, pageOf, recordChange, searchFilter } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';
@@ -29,5 +29,8 @@ export const PUT = adminRoute(async (request, auth) => {
     ? await Resource.findOneAndUpdate(filter, { $set: { isApproved: true } })
     : await Resource.findOneAndDelete(filter);
   if (!item) return jsonError('This resource has already changed. Refresh the list.', 409);
+  if (action === 'approve' && item.addedBy) {
+    await sendNotification(item.addedBy, 'system', 'Your link is live', `“${item.title}” is approved, and everyone can see it now.`, {}, '/dashboard/resources');
+  }
   return ok(await recordChange(auth, 'resources', label, item._id, item.title));
 });

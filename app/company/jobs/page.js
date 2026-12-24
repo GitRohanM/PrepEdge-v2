@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { JobDetails } from '@/components/ui/job-details';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
+import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
 import { jobTypes, listingState } from '@/lib/hiring';
 import { sendJson } from '@/lib/send-json';
@@ -28,6 +29,7 @@ function JobForm({ source, onSaved, onClose }) {
   const [error, setError] = useState('');
   const [leaving, setLeaving] = useState(false);
   const heading = useRef(null);
+  const waiting = useWorkspaceUser()?.isApprovedCompany === false;
   const field = name => ({ value: form[name], onChange: event => setForm({ ...form, [name]: event.target.value }) });
   const changed = Object.keys(blank).some(name => form[name] !== start[name]);
 
@@ -36,7 +38,7 @@ function JobForm({ source, onSaved, onClose }) {
   async function submit(event) {
     event.preventDefault();
     if (saving) return;
-    const isDraft = event.nativeEvent.submitter?.value === 'draft';
+    const isDraft = waiting || event.nativeEvent.submitter?.value === 'draft';
     setSaving(isDraft ? 'draft' : 'publish');
     setError('');
     try {
@@ -52,6 +54,7 @@ function JobForm({ source, onSaved, onClose }) {
     <div className="tool-page connect-page account-page">
       <button type="button" className="back-link" disabled={!!saving} onClick={() => changed ? setLeaving(true) : onClose()}><ArrowLeft size={18} aria-hidden="true" /> All jobs</button>
       <h1 ref={heading} tabIndex={-1}>{draftId ? 'Finish your draft' : 'Post a job'}</h1>
+      {waiting && <p className="connect-notice">An admin needs to approve your company before your jobs go public. You can save drafts now and publish them afterwards.</p>}
       <form className="profile-form job-form" onSubmit={submit}>
         <fieldset disabled={!!saving}>
           <label className="tool-field">Job title<input required maxLength={120} {...field('title')} /></label>
@@ -64,8 +67,8 @@ function JobForm({ source, onSaved, onClose }) {
         </fieldset>
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="job-buttons">
-          <button type="submit" className="ink-button" disabled={!!saving}>{saving === 'publish' ? 'Publishing…' : 'Publish job'}</button>
-          <button type="submit" value="draft" className="ink-button outline-button" disabled={!!saving}>{saving === 'draft' ? 'Saving…' : 'Save draft'}</button>
+          {!waiting && <button type="submit" className="ink-button" disabled={!!saving}>{saving === 'publish' ? 'Publishing…' : 'Publish job'}</button>}
+          <button type="submit" value="draft" className={waiting ? 'ink-button' : 'ink-button outline-button'} disabled={!!saving}>{saving === 'draft' ? 'Saving…' : 'Save draft'}</button>
         </div>
       </form>
       {leaving && <Confirm title="Leave without saving?" text="Your changes to this job will be lost." action="Leave" onClose={() => setLeaving(false)} onConfirm={onClose} />}

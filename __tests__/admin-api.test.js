@@ -3,12 +3,13 @@ import { GET as users, PUT as change } from '@/app/api/admin/users/route';
 import { GET as activity } from '@/app/api/admin/activity/route';
 import { GET as settings } from '@/app/api/admin/settings/route';
 import { GET as stats } from '@/app/api/admin/stats/route';
+import { GET as refunds } from '@/app/api/admin/refunds/route';
 import { GET as jobs, PATCH as close } from '@/app/api/admin/jobs/route';
 import { GET as questions, PUT as edit, POST as add, DELETE as remove } from '@/app/api/admin/questions/route';
 import { GET as links, PUT as review } from '@/app/api/admin/resources/route';
 import { GET as posts, DELETE as removePost } from '@/app/api/admin/community/route';
 import { requireAuth } from '@/lib/middleware';
-import { User, Session, Question, Resume, Resource, AdminEvent, JobListing } from '@/lib/models';
+import { User, Session, Question, Resume, Resource, AdminEvent, JobListing, Booking } from '@/lib/models';
 import { chartRange, chartRows, percentage } from '@/lib/admin/metrics';
 
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
@@ -17,9 +18,9 @@ jest.mock('@/lib/transaction', () => ({ transaction: changes => changes() }));
 jest.mock('@/lib/middleware', () => ({ requireAuth: jest.fn() }));
 jest.mock('@/lib/models', () => {
   const model = () => ({
-    find: jest.fn(), findOneAndUpdate: jest.fn(), create: jest.fn(), countDocuments: jest.fn(), aggregate: jest.fn(),
+    find: jest.fn(), findOneAndUpdate: jest.fn(), create: jest.fn(), countDocuments: jest.fn(), aggregate: jest.fn(), distinct: jest.fn(async () => []), exists: jest.fn(),
   });
-  return { User: model(), Session: model(), Question: model(), Resume: model(), Resource: model(), AdminEvent: model(), JobListing: model(), CommunityPost: model() };
+  return { User: model(), Session: model(), Question: model(), Resume: model(), Resource: model(), AdminEvent: model(), JobListing: model(), CommunityPost: model(), Booking: model(), Notification: model() };
 });
 const admin = 'a123456789abcdef01234567';
 const id = 'b123456789abcdef01234567';
@@ -35,7 +36,7 @@ beforeEach(() => {
 
 test('all dashboard endpoints reject non-admin requests before accessing data', async () => {
   requireAuth.mockResolvedValue({ error: Response.json({ success: false }, { status: 403 }) });
-  for (const endpoint of [users, change, activity, settings, stats, jobs, close, questions, edit, add, remove, links, review, posts, removePost]) {
+  for (const endpoint of [users, change, activity, settings, stats, jobs, close, questions, edit, add, remove, links, review, posts, removePost, refunds]) {
     const request = req();
     expect((await endpoint(request)).status).toBe(403);
     expect(requireAuth).toHaveBeenLastCalledWith(request, expect.objectContaining({ adminOnly: true, requireActive: true }));
@@ -53,8 +54,10 @@ test('paginates beyond 100, escapes literal searches and selects only active pen
   expect(query.skip).toHaveBeenCalledWith(110);
   expect(query.sort).toHaveBeenCalledWith({ createdAt: 1, _id: 1 });
   const filter = User.find.mock.calls[0][0];
-  expect(filter).toMatchObject({ isApprovedInterviewer: { $ne: true }, accountType: 'interviewer', isActive: true, isVerified: true });
-  expect(filter.$or[0].name.$regex).toBe('A\\.\\+');
+  const [search, waiting] = filter.$and;
+  expect(waiting).toMatchObject({ isActive: true, isVerified: true });
+  expect(waiting.$or[0]).toEqual({ accountType: 'interviewer', isApprovedInterviewer: { $ne: true } });
+  expect(search.$or[0].name.$regex).toBe('A\\.\\+');
   expect(query.select.mock.calls[0][0]).not.toMatch(/password|refreshToken/);
 });
 
@@ -141,7 +144,7 @@ test('stats distinguish completion date from starting cohort and exclude skipped
     .mockResolvedValueOnce([{ learners: 2, started: 3, finished: 2, inProgress: 1, abandoned: 0 }]);
   User.find.mockReturnValue(chain([]));
   AdminEvent.find.mockReturnValue(chain([]));
-  for (const model of [User, Question, Resume, Resource, Session, JobListing]) model.countDocuments.mockResolvedValue(0);
+  for (const model of [Booking, User, Question, Resume, Resource, Session, JobListing]) model.countDocuments.mockResolvedValue(0);
   const data = await (await stats(req({}, 'days=30'))).json();
   expect(data.series).toHaveLength(30);
   expect(data.period).toMatchObject({ learners: 2, started: 3, inProgress: 1, abandoned: 0, completion: 67 });

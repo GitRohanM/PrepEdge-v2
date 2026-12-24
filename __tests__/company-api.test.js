@@ -5,6 +5,7 @@ import { GET as browse } from '@/app/api/jobs/route';
 import { POST as apply } from '@/app/api/jobs/apply/route';
 import { JobApplication, JobListing, User } from '@/lib/models';
 import { sendNotification } from '@/lib/api';
+import { logError } from '@/lib/logger';
 import { sendApplicationStatusEmail } from '@/lib/email';
 import { listingWindow } from '@/lib/hiring';
 
@@ -18,6 +19,10 @@ jest.mock('@/lib/api', () => ({
   jsonError: (message, status = 400) => Response.json({ success: false, message }, { status }),
   sendNotification: jest.fn(),
 }));
+jest.mock('@/lib/company-approval', () => ({ companyApproved: async () => true }));
+let mockLater = [];
+jest.mock('next/server', () => ({ ...jest.requireActual('next/server'), after: work => mockLater.push(work) }));
+jest.mock('@/lib/logger', () => ({ logError: jest.fn(), logWarn: jest.fn() }));
 jest.mock('@/lib/email', () => ({ sendApplicationStatusEmail: jest.fn() }));
 jest.mock('@/lib/models', () => ({
   JobListing: {
@@ -37,7 +42,8 @@ const expired = new Date(Date.now() - listingWindow - 60000);
 beforeEach(() => {
   jest.resetAllMocks();
   JobListing.find.mockReturnValue(selected([{ _id: 'owned-job' }]));
-  User.findById.mockReturnValue({ lean: async () => ({ name: 'Candidate' }) });
+  mockLater = [];
+  User.findById.mockReturnValue({ select: () => ({ lean: async () => ({}) }), lean: async () => ({ name: 'Candidate' }) });
   JobListing.findById.mockReturnValue({ lean: async () => live });
   sendApplicationStatusEmail.mockResolvedValue(undefined);
 });
@@ -71,6 +77,12 @@ test.each(['interviewed', 'hired', 'rejected'])('records %s and the previous sta
     { $set: { status }, $addToSet: { stagesReached: { $each: ['shortlisted', status] } } },
     { returnDocument: 'after', runValidators: true }
   );
+  // The email is handed over to run after the answer. Vercel may stop anything else that is still going on then.
+  expect(sendApplicationStatusEmail).not.toHaveBeenCalled();
+  expect(mockLater).toHaveLength(1);
+  sendApplicationStatusEmail.mockRejectedValueOnce(new Error('Mailbox full'));
+  await mockLater[0]();
+  expect(logError).toHaveBeenCalledWith('hiring.status_email_failed', expect.objectContaining({ message: 'Mailbox full' }));
   expect(sendApplicationStatusEmail).toHaveBeenCalledTimes(1);
   expect(sendNotification).toHaveBeenCalledTimes(1);
 });

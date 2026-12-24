@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
+import { companyApproved } from '@/lib/company-approval';
 import { planSummaryFor } from '@/lib/plans';
 
 export async function GET(request) {
@@ -16,6 +17,7 @@ export async function GET(request) {
   // Attach the *effective* plan summary so the UI can show badges, lock
   // states, and expiry without doing the math itself.
   user.planSummary = planSummaryFor(user);
+  if (user.accountType === 'company') user.isApprovedCompany = await companyApproved(user);
 
   return NextResponse.json({ success: true, user }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
 }

@@ -38,6 +38,25 @@ test('only blank profile fields are requested, and a failed logo falls back to i
   expect(screen.getByText('Edit profile')).toHaveAttribute('href', '/company/profile');
 });
 
+test('a company that is not approved yet can only save drafts, and is told why', async () => {
+  useWorkspaceUser.mockReturnValue({ ...user, isApprovedCompany: false });
+  respond({ jobs: [] }); respond({ applications: [] });
+  const { unmount } = render(<Dashboard />);
+  expect(await screen.findByText(/An admin needs to approve your company/)).toBeVisible();
+  unmount();
+  respond({ jobs: [] });
+  render(<Jobs />);
+  await screen.findByText('No jobs yet');
+  fireEvent.click(screen.getByRole('button', { name: 'Post a job' }));
+  expect(await screen.findByText(/publish them afterwards/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Publish job' })).toBeNull();
+  fireEvent.change(screen.getByLabelText('Job title'), { target: { value: 'Engineer' } });
+  respond({ job: { ...job, title: 'Engineer', isDraft: true, isActive: false } });
+  fireEvent.submit(screen.getByLabelText('Job title').closest('form')); // the Enter key
+  expect(await screen.findByText('Draft saved. Only you can see it.')).toBeVisible();
+  expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toMatchObject({ title: 'Engineer', isDraft: true });
+});
+
 test('the dashboard shows shared scores and shortlisting updates the funnel after a successful response', async () => {
   respond({ jobs: [job] });
   respond({ applications });

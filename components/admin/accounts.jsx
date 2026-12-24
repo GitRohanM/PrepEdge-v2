@@ -11,6 +11,7 @@ export function Person({ user, subtitle }) {
 function AccountPanel({ user, self, approvals, save, busy, close }) {
   const [choice, setChoice] = useState(null);
   const reviewer = user.accountType === 'interviewer';
+  const company = user.accountType === 'company';
   const approved = user.isApprovedInterviewer;
   const details = [
     ['Account', user.accountType], ['Joined', dateLabel(user.createdAt)], ['Last sign-in', dateLabel(user.lastLogin, true)],
@@ -18,10 +19,14 @@ function AccountPanel({ user, self, approvals, save, busy, close }) {
     ['Company', user.companyName || user.currentCompany], ['City', user.city],
     ...(reviewer ? [['Expertise', user.expertise], ['Experience', user.yearsOfExperience],
       ['About', user.interviewerBio], ['LinkedIn', user.linkedin], ['Approval', approved ? 'Approved' : 'Pending']] : []),
+    ...(company ? [['Industry', user.industry], ['Size', user.companySize], ['Website', user.companyWebsite],
+      ['About', user.companyDescription], ['Approval', user.isApprovedCompany ? 'Approved' : 'Pending']] : []),
   ];
   const actions = [
     ...(reviewer && user.isActive && (approved || user.isVerified) ? [['isApprovedInterviewer', approved ? 'Withdraw approval' : 'Approve interviewer',
       approved ? 'The interviewer will return to the review queue.' : 'Students will be able to find and book them.']] : []),
+    ...(company && !user.isAdmin && user.isActive && (user.isApprovedCompany || user.isVerified) ? [['isApprovedCompany', user.isApprovedCompany ? 'Withdraw approval' : 'Approve company',
+      user.isApprovedCompany ? 'Its open jobs will close, and it can’t publish new ones.' : 'It can publish jobs, and applicants will send it their name and email.']] : []),
     ['isAdmin', user.isAdmin ? 'Revoke admin access' : 'Grant admin access',
       user.isAdmin ? 'This account will lose admin access.' : 'This account will be able to manage other accounts and moderate content.'],
     ['isActive', user.isActive ? 'Suspend account' : 'Reactivate account',
@@ -41,7 +46,7 @@ function AccountPanel({ user, self, approvals, save, busy, close }) {
       {self ? <p>Another administrator must change your access.</p> :
         <div className="adm-actions">
           {approvals && <button className="outline-button" onClick={close}>Review later</button>}
-          {actions.filter(([field]) => !approvals || field === 'isApprovedInterviewer').map(action => <button key={action[0]} className={action[0] === 'isApprovedInterviewer' && !approved ? 'ink-button small' : 'outline-button'}
+          {actions.filter(([field]) => !approvals || field.startsWith('isApproved')).map(action => <button key={action[0]} className={action[0].startsWith('isApproved') && !user[action[0]] ? 'ink-button small' : 'outline-button'}
             onClick={() => setChoice(action)}>{action[1]}</button>)}
         </div>}
     </>}
@@ -50,21 +55,21 @@ function AccountPanel({ user, self, approvals, save, busy, close }) {
 
 export function Accounts({ approvals = false, admins = false }) {
   const me = useWorkspaceUser();
-  return <Collection endpoint="users" title={approvals ? 'Expert approvals' : 'Users'}
-    description={approvals ? 'Experts waiting to be shown to students, longest wait first.' : 'Everyone with an account, and what they can do.'}
+  return <Collection endpoint="users" title={approvals ? 'Approvals' : 'Users'}
+    description={approvals ? 'Experts who want to be booked and companies that want to post jobs, longest wait first.' : 'Everyone with an account, and what they can do.'}
     search="Search name or email" initial={approvals ? { status: 'pending' } : { role: admins ? 'admin' : '' }}
     filters={approvals ? [] : [
       ['role', 'Account type', [['', 'All roles'], ['student', 'Students'], ['interviewer', 'Interviewers'], ['company', 'Companies'], ['admin', 'Admins']]],
       ['status', 'Account status', [['', 'All statuses'], ['active', 'Active'], ['suspended', 'Suspended']]],
     ]}
-    columns={approvals ? ['Interviewer', 'Expertise', 'Company', 'Joined', 'Review'] : ['Account', 'Role', 'Status', 'Joined', 'Access']}
-    empty={approvals ? 'No pending interviewers found' : 'No matching accounts'}
+    columns={approvals ? ['Account', 'Type', 'About', 'Joined', 'Review'] : ['Account', 'Role', 'Status', 'Joined', 'Access']}
+    empty={approvals ? 'Nobody is waiting for approval' : 'No matching accounts'}
     render={(u, onSaved) => [
       <Person key="name" user={u} />,
-      approvals ? u.expertise || 'Not provided' : <div key="role" className="adm-roles">{u.accountType}{u.isAdmin && <Tag>Admin</Tag>}</div>,
-      approvals ? u.currentCompany || '—' : <Tag key="status" tone={u.isActive ? 'green' : 'red'}>{u.isActive ? 'Active' : 'Suspended'}</Tag>,
+      approvals ? (u.accountType === 'company' ? 'Company' : 'Expert') : <div key="role" className="adm-roles">{u.accountType}{u.isAdmin && <Tag>Admin</Tag>}</div>,
+      approvals ? (u.accountType === 'company' ? [u.companyName, u.industry] : [u.expertise, u.currentCompany]).filter(Boolean).join(', ') || 'Not provided' : <Tag key="status" tone={u.isActive ? 'green' : 'red'}>{u.isActive ? 'Active' : 'Suspended'}</Tag>,
       dateLabel(u.createdAt),
-      <Modal key="access" title={approvals ? 'Review interviewer' : 'Manage account'} trigger={approvals ? 'Review' : 'Manage'}
+      <Modal key="access" title={approvals ? 'Review account' : 'Manage account'} trigger={approvals ? 'Review' : 'Manage'}
         label={(approvals ? 'Review ' : 'Manage ') + u.name} endpoint="users" method="PUT" onSaved={onSaved}>
         {props => <AccountPanel {...props} user={u} self={u._id === me._id} approvals={approvals} />}
       </Modal>,
