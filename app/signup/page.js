@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import { ArrowRight, ArrowLeft, MailCheck } from 'lucide-react';
 import { AuthLayout, SocialLogin, ResendEmail } from '@/components/layout/AuthLayout';
+import { AddressParams } from '@/components/ui/address-params';
 import { PasswordField } from '@/components/ui/password-field';
 import { passwordProblem } from '@/lib/password';
 import { ROLES } from '@/lib/practice-roles';
@@ -15,9 +15,14 @@ const types = [
   { type: 'company', name: 'Company', detail: 'Post jobs and meet qualified candidates.' },
 ];
 
+/** A link such as /signup?type=company skips the first question. */
 export default function SignupPage() {
-  const requestedType = useSearchParams().get('type');
-  const initialType = types.find(item => item.type === requestedType)?.type || '';
+  const [params, setParams] = useState(null);
+  const type = types.find(item => item.type === params?.get('type'))?.type || '';
+  return <><AddressParams onRead={setParams} /><SignupForm key={type} initialType={type} /></>;
+}
+
+function SignupForm({ initialType }) {
   const [step, setStep] = useState(initialType ? 1 : 0);
   const [form, setForm] = useState({ accountType: initialType, name: '', email: '', password: '', role: 'Full Stack Developer', companyName: '' });
   const [loading, setLoading] = useState(false);

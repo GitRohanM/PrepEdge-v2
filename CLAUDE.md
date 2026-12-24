@@ -143,6 +143,8 @@ Everything people read uses American spelling. A few saved values are British, s
 
 The look is a blue room: blue is the room, and yellow is only for the candidate's voice and scores. Its colours, type and buttons are CSS variables in `app/design.css`, and every page uses them. The logo is `app/icon.svg`, which is also the browser tab's icon; `app/favicon.ico` (16, 32 and 48 pixels) and `app/apple-icon.png` (180 pixels, without round corners) are drawn from it, so draw them again when it changes. Public pages and the practice round also wrap themselves in `room-theme` (`app/room.css`) for larger type and full-width sections. Tailwind's `violet`, `indigo`, `purple` and `blue` classes all map to the room's blue in `tailwind.config.js`.
 
+Every page is built once for everybody, and Vercel serves it from near the visitor; only `app/api` runs for each request. So a page can't use `cookies()`, `headers()` or `searchParams`, and `useSearchParams` in a public page would leave it empty until the JavaScript has loaded. Read the address with `AddressParams` (`components/ui/address-params.jsx`) instead. `scripts/check-static.mjs` checks this after the build in CI. What depends on today, such as the year in the footer, has to be corrected in the browser.
+
 Styling combines Tailwind with CSS variables from `app/globals.css` and `app/design.css`. `app/workspace.css` and `app/public.css` cover the dashboard and public pages, and some routes add their own CSS file.
 
 ### Personal details

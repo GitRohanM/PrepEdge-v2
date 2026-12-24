@@ -36,6 +36,9 @@ jobs:
     - name: Build application
       run: npm run build
 
+    - name: Check that the public pages are ready to serve
+      run: node scripts/check-static.mjs
+
 
   security:
     runs-on: ubuntu-latest
