@@ -1,5 +1,6 @@
 import { adminRoute, ok } from '@/lib/admin/server';
 import { mailConfigured } from '@/lib/email';
+import { serviceHealth } from '@/lib/service-health';
 
 // Authentication already required a successful database read. For external
 // providers only report configuration presence, never values or inferred uptime.
@@ -7,6 +8,7 @@ export const GET = adminRoute(async () => {
   const present = (...keys) => keys.every(key => Boolean(process.env[key]?.trim()));
   const google = present('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET');
   return ok({
+    health: await serviceHealth(),
     integrations: [
       { name: 'MongoDB', state: 'Connected' },
       ...[

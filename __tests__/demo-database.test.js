@@ -59,7 +59,7 @@ const read = async (handler, query = '') => (await handler(new Request('http://d
 describe('changes on the demo site', () => {
   // A new route is refused until someone adds it here and in lib/demo/rules.js on purpose.
   const open = [
-    'POST /api/auth/demo', 'POST /api/auth/logout', 'POST /api/auth/refresh', 'PUT /api/notifications', 'POST /api/users/coach', 'POST /api/users/study-plan',
+    'POST /api/auth/demo', 'POST /api/auth/logout', 'POST /api/auth/refresh', 'POST /api/errors', 'PUT /api/notifications', 'POST /api/users/coach', 'POST /api/users/study-plan',
     'POST /api/interviews/start', 'POST /api/interviews/answer', 'POST /api/interviews/complete', 'POST /api/interviews/transcribe', 'POST /api/interviews/live-token', 'DELETE /api/interviews/sessions', 'DELETE /api/resume/history',
   ];
   const api = path.join(process.cwd(), 'app/api');

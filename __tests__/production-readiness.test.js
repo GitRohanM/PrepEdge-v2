@@ -18,6 +18,7 @@ jest.mock('@/lib/api', () => ({
   ...jest.requireActual('@/lib/api'),
   applyRouteRateLimit: jest.fn(),
 }));
+jest.mock('@/lib/service-health', () => ({ serviceHealth: async () => [] })); // tested in service-health-database.test.js
 jest.mock('@/lib/models', () => ({
   InterviewerService: { findById: jest.fn() },
   User: { exists: jest.fn(), findOne: jest.fn(), create: jest.fn() },
@@ -96,7 +97,7 @@ test('the health check tells which commit is live, the way the last check after 
   expect((await response.text()).match(pattern)[0]).toContain(process.env.VERCEL_GIT_COMMIT_SHA);
 
   delete process.env.VERCEL_GIT_COMMIT_SHA; // on a developer's computer
-  expect(await (await health()).json()).toMatchObject({ status: 'ok', commit: null });
+  expect(await (await health()).json()).toMatchObject({ status: 'ok', problems: [], commit: null });
   delete mongoose.connection.db;
 });
 

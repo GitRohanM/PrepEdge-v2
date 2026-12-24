@@ -1,0 +1,30 @@
+# Looks at the live sites every three hours. GitHub emails the owner when something is broken.
+# What it checks is in lib/live-check.js, and docs/setup.md explains the emails.
+name: Live check
+
+on:
+  schedule:
+    - cron: '17 */3 * * *' # not on the full hour, when GitHub is busiest
+  workflow_dispatch:
+    inputs:
+      sites:
+        description: 'Sites to check. A wrong address shows what an alert looks like.'
+        default: 'https://prepedge-v2.vercel.app https://prepedge-demo.vercel.app'
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    if: github.repository == 'GitRohanM/PrepEdge-v2' # a copy of this project must not check our sites
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Open both sites like a visitor
+      env:
+        SITES: ${{ inputs.sites || 'https://prepedge-v2.vercel.app https://prepedge-demo.vercel.app' }}
+      run: node --no-warnings scripts/check-live.mjs $SITES

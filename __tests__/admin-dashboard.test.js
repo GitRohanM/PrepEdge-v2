@@ -234,9 +234,13 @@ test('the activity log retries a failed response without rendering false empty d
 });
 
 test('settings shows configuration state and provides a link to the administrator filter', async () => {
-  answer({ integrations: [{ name: 'Image uploads', state: 'Missing configuration' }] });
+  answer({ integrations: [{ name: 'Image uploads', state: 'Missing configuration' }], health: [
+    { id: 'ai', name: 'The AI', problem: 'The AI doesn’t work: Groq refused the API key.', okAt: null, failedAt: null }, { id: 'pages', name: 'Pages', problem: null, okAt: null, failedAt: null },
+  ] });
   render(<Settings />);
   await waitFor(() => expect(screen.getByText('Missing configuration')).toBeVisible());
+  expect(screen.getByText('The AI').closest('li')).toHaveTextContent(/refused the API key\.Problem/);
+  expect(screen.getByText('Pages').closest('li')).toHaveTextContent(/No crash so farOK/);
   expect(screen.getByRole('link', { name: 'View admins' })).toHaveAttribute('href', '/admin?tab=users&role=admin');
   expect(screen.queryByText(/secret|copy key/i)).toBeNull();
 });

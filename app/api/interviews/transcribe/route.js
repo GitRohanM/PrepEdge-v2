@@ -16,10 +16,12 @@ import { requireAuth } from '@/lib/middleware';
 import { applyRouteRateLimit } from '@/lib/api';
 import { audioFormat } from '@/lib/audio-format';
 import { logError, logInfo } from '@/lib/logger';
+import { SPEECH_MODEL, watchedFetch } from '@/lib/service-health';
 
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024; // 25 MB — Groq Whisper hard limit
 // Vercel stops this route after 30 seconds (vercel.json). Giving up earlier leaves time to say so.
 const TIME_LIMIT = 22_000;
+const askGroq = watchedFetch('speech');
 
 export async function POST(request) {
   const auth = await requireAuth(request, { accountType: 'student' });
@@ -68,7 +70,7 @@ export async function POST(request) {
     // Build multipart form for Groq Whisper API
     const groqForm = new FormData();
     groqForm.append('file',             audio,       `recording.${format}`);
-    groqForm.append('model',            'whisper-large-v3');
+    groqForm.append('model',            SPEECH_MODEL);
     groqForm.append('response_format',  'json');
     groqForm.append('language',         'en');
     // Prompt helps Whisper understand technical interview context
@@ -78,7 +80,7 @@ export async function POST(request) {
       'AWS, CI/CD, JWT, HTTP, JSON, and similar technical vocabulary.'
     );
 
-    const groqResponse = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+    const groqResponse = await askGroq('https://api.groq.com/openai/v1/audio/transcriptions', {
       method:  'POST',
       headers: { Authorization: `Bearer ${GROQ_API_KEY}` },
       body:    groqForm,

@@ -28,18 +28,30 @@ export function Settings() {
   return <>
     <Heading title="Settings" description="Connected services and admin access." state={state} />
     <div className="adm-columns">
-      <section>
-        <h2>Services</h2>
-        <p className="adm-sub">This checks that the keys are present, not that the service is working.</p>
-        {state.pending || <ul className="adm-integrations">
-          {state.data.integrations.map(({ name, state }) => {
-            const missing = state === 'Missing configuration';
-            return <li key={name} className="adm-between"><strong>{name}</strong>
-              <Tag tone={missing ? 'amber' : 'green'}>{missing ? <CircleAlert size={14} /> : <CheckCircle2 size={14} />}{state}</Tag>
-            </li>;
-          })}
-        </ul>}
-      </section>
+      <div className="adm-stack">
+        <section>
+          <h2>Working right now</h2>
+          <p className="adm-sub">Counted from real use. The API key and the models are also checked every hour.</p>
+          {state.pending || <ul className="adm-integrations">
+            {state.data.health.map(({ id, name, problem, okAt, failedAt }) => <li key={id}>
+              <div><strong>{name}</strong><small>{problem || (okAt ? 'Last used ' + dateLabel(okAt, true) : failedAt ? 'Last problem ' + dateLabel(failedAt, true) : id === 'pages' ? 'No crash so far' : 'Not used yet')}</small></div>
+              <Tag tone={problem ? 'amber' : 'green'}>{problem ? <CircleAlert size={14} /> : <CheckCircle2 size={14} />}{problem ? 'Problem' : 'OK'}</Tag>
+            </li>)}
+          </ul>}
+        </section>
+        <section>
+          <h2>Services</h2>
+          <p className="adm-sub">This checks that the keys are present, not that the service is working.</p>
+          {state.pending || <ul className="adm-integrations">
+            {state.data.integrations.map(({ name, state }) => {
+              const missing = state === 'Missing configuration';
+              return <li key={name} className="adm-between"><strong>{name}</strong>
+                <Tag tone={missing ? 'amber' : 'green'}>{missing ? <CircleAlert size={14} /> : <CheckCircle2 size={14} />}{state}</Tag>
+              </li>;
+            })}
+          </ul>}
+        </section>
+      </div>
       <div className="adm-stack">
         <section>
           <h2>Your account</h2>

@@ -19,6 +19,7 @@ jest.mock('@/lib/models', () => ({
   },
 }));
 
+jest.mock('@/lib/service-health', () => ({ CHAT_MODEL: 'test-model', watchedFetch: jest.fn() }));
 jest.mock('@/lib/logger', () => ({
   logError: jest.fn(),
 }));

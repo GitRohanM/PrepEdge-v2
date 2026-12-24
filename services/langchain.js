@@ -10,6 +10,7 @@ import { AIMessage, HumanMessage,
 import { z }                                  from 'zod';
 import { CoachMemory as CoachMemoryModel }    from '@/lib/models';
 import { logError, logWarn }                  from '@/lib/logger';
+import { CHAT_MODEL, watchedFetch }           from '@/lib/service-health';
 import { MIN_ANSWER, SKIPPED }                from '@/lib/practice-answers';
 import { PRACTICE_ROLES }                     from '@/lib/practice-roles';
 import { builtInTechnical }                   from '@/lib/built-in-questions';
@@ -24,11 +25,11 @@ import { freshFirst, shuffled,
 let fastModel;
 let smartModel;
 let scoringModel;
-const chatModel = process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-120b';
+const watched = watchedFetch('ai'); // notices when the AI stops working
 
 // Hidden reasoning uses the same token allowance as the reply. Too much of it cuts the reply off
 // halfway, or leaves nothing at all, and then a fallback is used although the AI is working.
-const shortReasoning = chatModel.startsWith('openai/gpt-oss') && { reasoningEffort: 'low' };
+const shortReasoning = CHAT_MODEL.startsWith('openai/gpt-oss') && { reasoningEffort: 'low' };
 
 // Vercel stops these routes after 30 seconds (vercel.json). A stopped route can neither give a
 // free turn back nor use a fallback, so the AI work of one request has to give up before that.
@@ -38,10 +39,11 @@ const timeLimit = () => ({ signal: AbortSignal.timeout(22_000) });
 function getFastModel() {
   return (fastModel ??= new ChatGroq({
     apiKey:      process.env.GROQ_API_KEY,
-    model:       chatModel,
+    model:       CHAT_MODEL,
     temperature: 0.7,
     maxTokens:   1800,
     maxRetries,
+    fetch:       watched,
     ...shortReasoning,
   }));
 }
@@ -49,10 +51,11 @@ function getFastModel() {
 function getSmartModel() {
   return (smartModel ??= new ChatGroq({
     apiKey:      process.env.GROQ_API_KEY,
-    model:       chatModel,
+    model:       CHAT_MODEL,
     temperature: 0.3,
     maxTokens:   3500,
     maxRetries,
+    fetch:       watched,
     ...shortReasoning,
   }));
 }
@@ -61,10 +64,11 @@ function getSmartModel() {
 function getScoringModel() {
   return (scoringModel ??= new ChatGroq({
     apiKey:      process.env.GROQ_API_KEY,
-    model:       chatModel,
+    model:       CHAT_MODEL,
     temperature: 0.2,
     maxTokens:   2500,
     maxRetries,
+    fetch:       watched,
     ...shortReasoning,
   }).withStructuredOutput(evaluationSchema, { name: 'evaluation' }));
 }
@@ -296,7 +300,7 @@ First copy such parts into textAboutMarking. If the candidate wrote them to infl
         improvements: result.improvements.map(withoutFullStop),
         ...(!attemptsQuestion && zeroMarks),
         ...(steersExaminer && steeredMarks),
-        modelUsed: `groq/${chatModel}`, evaluatedAt: new Date(),
+        modelUsed: `groq/${CHAT_MODEL}`, evaluatedAt: new Date(),
       };
     } catch (err) {
       failure = err;
