@@ -151,7 +151,7 @@ export default function DashboardShell({ children, navItems, roleName, accountTy
 
   async function logout() {
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
-    localStorage.removeItem('user');
+    localStorage.removeItem('user'); // earlier versions left the name and email here
     localStorage.removeItem(DRAFT_KEY);
     router.replace(entrance());
   }

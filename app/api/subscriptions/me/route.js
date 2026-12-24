@@ -15,7 +15,7 @@ export async function GET(request) {
 
   await connectDB();
   const user = await User.findById(auth.userId)
-    .select('plan planStatus planBillingCycle planStartedAt planExpiresAt planAutoRenew usage usageDay')
+    .select('plan planStatus planBillingCycle planStartedAt planExpiresAt usage usageDay')
     .lean();
 
   const history = await Subscription.find({ user: auth.userId })

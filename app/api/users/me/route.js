@@ -11,7 +11,7 @@ export async function GET(request) {
   if (auth.error) return auth.error;
   await connectDB();
   const user = await User.findById(auth.userId)
-    .select('-password -refreshToken -verificationToken -verificationExpires -__v')
+    .select('-password -verificationToken -verificationExpires -__v')
     .lean();
   if (!user) return NextResponse.json({ success: false, message: 'Not found' }, { status: 404 });
 

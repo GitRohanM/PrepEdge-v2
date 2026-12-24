@@ -2,8 +2,8 @@
 import { useRef } from 'react';
 import { InterviewRequest } from '@/components/student/interview-request';
 import {
-  LayoutGrid, Mic, Code, FileText, History, BarChart2, Bot,
-  Users, BookOpen, Calendar, User, Lightbulb, Shield,
+  LayoutGrid, Mic, FileText, History, BarChart2, Bot,
+  Users, BookOpen, Calendar, User, Lightbulb,
   Briefcase, CreditCard
 } from 'lucide-react';
 import DashboardShell from '@/components/layout/DashboardShell';

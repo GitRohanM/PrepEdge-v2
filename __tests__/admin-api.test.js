@@ -58,7 +58,7 @@ test('paginates beyond 100, escapes literal searches and selects only active pen
   expect(waiting).toMatchObject({ isActive: true, isVerified: true });
   expect(waiting.$or[0]).toEqual({ accountType: 'interviewer', isApprovedInterviewer: { $ne: true } });
   expect(search.$or[0].name.$regex).toBe('A\\.\\+');
-  expect(query.select.mock.calls[0][0]).not.toMatch(/password|refreshToken/);
+  expect(query.select.mock.calls[0][0]).not.toMatch(/password|Token/);
 });
 
 test('rejects self-promotion, self-suspension and non-boolean account changes', async () => {
@@ -85,11 +85,11 @@ test('approval is conditional on an active interviewer, with one event after a s
   });
 });
 
-test('clears the saved token on suspension and reports a failed history write separately', async () => {
+test('a suspension is saved, and reports a failed history write separately', async () => {
   User.findOneAndUpdate.mockReturnValue(chain({ _id: id, name: 'A', isActive: true }));
   AdminEvent.create.mockRejectedValue(new Error('internal details'));
   const data = await (await change(req({ userId: id, isActive: false }))).json();
-  expect(User.findOneAndUpdate.mock.calls[0][1]).toEqual({ $set: { isActive: false, refreshToken: null } });
+  expect(User.findOneAndUpdate.mock.calls[0][1]).toEqual({ $set: { isActive: false } });
   expect(data.success).toBe(true);
   expect(data.warning).toMatch(/activity log/);
   expect(data.warning).not.toMatch(/internal details/);

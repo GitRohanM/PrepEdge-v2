@@ -23,7 +23,6 @@ export default function OAuthCallback() {
         const data = await res.json();
 
         if (data.success) {
-          localStorage.setItem('user', JSON.stringify(data.user));
           router.replace(dashboardPath(data.user));
         } else {
           // Retry once after another delay (session may still be setting)
@@ -37,7 +36,6 @@ export default function OAuthCallback() {
           const data2 = await res2.json();
           
           if (data2.success) {
-            localStorage.setItem('user', JSON.stringify(data2.user));
             router.replace(dashboardPath(data2.user));
           } else {
             setError(data2.message || 'Sign in failed');
