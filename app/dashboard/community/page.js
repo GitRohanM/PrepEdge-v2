@@ -7,6 +7,9 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { FormDialog } from '@/components/ui/form-dialog';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { LoadMore, usePagedList } from '@/components/ui/use-paged-list';
+import { DemoNote } from '@/components/demo/DemoNote';
+import { DEMO } from '@/lib/demo/mode';
+import { topicName } from '@/lib/wording';
 import { postTopics } from '@/lib/community';
 import { sendJson } from '@/lib/send-json';
 import '../connect.css';
@@ -37,7 +40,7 @@ function WritePost({ onPosted }) {
   return (
     <FormDialog trigger="Write a post" title="Write a post" description="Everyone on PrepEdge can see your name with it." action="Publish post" busyAction="Publishing…" onSubmit={publish}>
       <label className="tool-field">Title<input required minLength={5} maxLength={200} {...field('title')} /></label>
-      <label className="tool-field">Topic<select {...field('category')}>{postTopics.map(topic => <option key={topic}>{topic}</option>)}</select></label>
+      <label className="tool-field">Topic<select {...field('category')}>{postTopics.map(topic => <option key={topic} value={topic}>{topicName(topic)}</option>)}</select></label>
       <label className="tool-field">Your post<textarea required minLength={10} maxLength={5000} rows={6} {...field('body')} /></label>
     </FormDialog>
   );
@@ -88,14 +91,15 @@ function Post({ post, onChange }) {
         <div className="post-actions">
           <button type="button" aria-pressed={!!post.voted} aria-label={`Helpful, ${post.upvotes || 0}`} onClick={vote}><ArrowBigUp size={22} aria-hidden="true" /> Helpful <b>{post.upvotes || 0}</b></button>
           <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}><MessageSquare size={18} aria-hidden="true" /> {open ? 'Close' : count ? `Read and see ${count} ${count === 1 ? 'reply' : 'replies'}` : 'Read and reply'}</button>
-          <span>{post.isPinned && 'Pinned, '}{post.category}</span>
+          <span>{post.isPinned && 'Pinned, '}{topicName(post.category)}</span>
         </div>
         {open && (
           <div className="post-replies">
             {count > 0 && <ul aria-label="Replies">{post.replies.map(item => <li key={item._id}><Byline author={item.author} date={item.createdAt} /><p>{item.body}</p></li>)}</ul>}
+            <DemoNote />
             <form onSubmit={send}>
               <label className="tool-field">Your reply<textarea required minLength={3} maxLength={2000} rows={3} value={reply} disabled={sending} onChange={event => setReply(event.target.value)} /></label>
-              <button type="submit" className="ink-button small" disabled={sending || !reply.trim()}>{sending ? 'Sending…' : 'Send reply'}</button>
+              <button type="submit" className="ink-button small" disabled={DEMO || sending || !reply.trim()}>{sending ? 'Sending…' : 'Send reply'}</button>
             </form>
           </div>
         )}
@@ -120,7 +124,7 @@ export default function CommunityPage() {
     <div className="tool-page connect-page">
       <header><div><h1>Community</h1><p>Ask a question, or share what happened in your interview.</p></div><WritePost onPosted={posted} /></header>
       <div className="connect-filters">
-        <label className="tool-field">Topic<select value={topic} onChange={event => setTopic(event.target.value)}><option value="">All topics</option>{postTopics.map(name => <option key={name}>{name}</option>)}</select></label>
+        <label className="tool-field">Topic<select value={topic} onChange={event => setTopic(event.target.value)}><option value="">All topics</option>{postTopics.map(name => <option key={name} value={name}>{topicName(name)}</option>)}</select></label>
       </div>
       {list.status === 'failed' ? <ErrorCard message="We couldn’t load the posts." onRetry={list.retry} />
         : list.status === 'loading' ? <SkeletonCard label="Loading posts" />

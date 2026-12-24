@@ -6,19 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { ArrowRight, ArrowLeft, MailCheck } from 'lucide-react';
 import { AuthLayout, SocialLogin, PasswordField, ResendEmail } from '@/components/layout/AuthLayout';
 import { passwordProblem } from '@/lib/password';
-
-const ROLES = [
-  'Frontend Developer',
-  'Backend Engineer',
-  'Full Stack Developer',
-  'Data Scientist',
-  'ML Engineer',
-  'DevOps Engineer',
-  'Android Developer',
-  'System Design',
-  'Cloud Architect',
-  'Product Manager'
-];
+import { ROLES } from '@/lib/practice-roles';
 
 const types = [
   { type: 'student', name: 'Student', detail: 'Practice interviews and prepare for a new role.' },

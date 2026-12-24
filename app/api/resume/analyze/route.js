@@ -9,6 +9,7 @@ import { logError, logWarn } from '@/lib/logger';
 import { takeAIRequest } from '@/lib/ai-allowance';
 import { consumeUsage, releaseUsage } from '@/lib/usage';
 import { getEffectivePlan } from '@/lib/plans';
+import { practiceRole } from '@/lib/practice-roles';
 import { upgradeRequired } from '@/lib/upgrade-required';
 
 const MIN_RESUME_TEXT_CHARS = 200;
@@ -17,7 +18,7 @@ const MIN_RESUME_TEXT_CHARS = 200;
 // The AI performs the actual intelligent matching against resume content.
 const ROLE_SKILLS = {
   'Full Stack Developer': ['React','Node.js','MongoDB','REST APIs','JavaScript','TypeScript','Git','Docker','SQL','CSS','HTML','Next.js','Express','GraphQL','AWS','CI/CD'],
-  'Frontend Developer': ['React','CSS','JavaScript','TypeScript','HTML','Webpack','Performance','Accessibility','Responsive Design','Figma','Tailwind','Next.js','Vue','Testing','Git','UI/UX'],
+  'Frontend Engineer': ['React','CSS','JavaScript','TypeScript','HTML','Webpack','Performance','Accessibility','Responsive Design','Figma','Tailwind','Next.js','Vue','Testing','Git','UI/UX'],
   'Backend Engineer': ['Node.js','Python','Databases','REST API','Microservices','Docker','Redis','SQL','PostgreSQL','MongoDB','AWS','Kubernetes','Message Queues','CI/CD','System Design','Security'],
   'Data Scientist': ['Python','Machine Learning','SQL','TensorFlow','Statistics','Pandas','NumPy','Visualization','Deep Learning','Scikit-learn','R','Data Wrangling','A/B Testing','Feature Engineering'],
   'ML Engineer': ['Python','TensorFlow','PyTorch','MLOps','Docker','REST APIs','Feature Engineering','Model Deployment','Kubernetes','Data Pipelines','GPU Computing','NLP','Computer Vision'],
@@ -85,7 +86,8 @@ export async function POST(request) {
   try {
     const formData = await request.formData();
     const file = formData.get('resume');
-    const targetRole = formData.get('targetRole') || 'Full Stack Developer';
+    const wanted = practiceRole(formData.get('targetRole'));
+    const targetRole = Object.hasOwn(ROLE_SKILLS, wanted) ? wanted : 'Full Stack Developer';
     if (!file) return NextResponse.json({ success:false, message:'No file uploaded' }, { status:400 });
     if (file.size > 2 * 1024 * 1024) return NextResponse.json({ success:false, message:'Resume file must be 2MB or smaller' }, { status:400 });
     if (!['application/pdf', 'text/plain'].includes(file.type))
@@ -116,7 +118,7 @@ export async function POST(request) {
       }, { status: 422 });
     }
 
-    const requiredSkills = ROLE_SKILLS[targetRole] || ROLE_SKILLS['Full Stack Developer'];
+    const requiredSkills = ROLE_SKILLS[targetRole];
     // Plan gate: Free = 3 analyses / month. Pro+ = unlimited. A rejected file costs nothing.
     const usage = await consumeUsage(user, 'resumeAnalyses');
     if (!usage.allowed) {

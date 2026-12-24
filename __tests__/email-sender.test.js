@@ -97,3 +97,15 @@ test('a contact message can be answered directly, and its content stays plain te
   await sendNewBookingEmail('Meera', 'recipient@example.org', { student: 'Asha', service: 'Mock interview', slot: 'Fri' });
   expect(sent()).not.toHaveProperty('reply_to');
 });
+
+test('a message from somebody with priority support stands out in the inbox', async () => {
+  fetch.mockResolvedValue({ ok: true });
+  const message = { name: 'Asha', email: 'asha@example.org', type: 'Bug Report', subject: 'Help', message: 'It does not load.' };
+  await sendContactEmail('inbox@example.org', message, { email: 'asha.account@example.org', plan: 'Elite', priority: true });
+  await sendContactEmail('inbox@example.org', message, { email: 'asha.account@example.org', plan: 'Pro', priority: false });
+  await sendContactEmail('inbox@example.org', message);
+  const sent = fetch.mock.calls.map(([, { body }]) => JSON.parse(body));
+  expect(sent.map(({ subject }) => subject)).toEqual(['Priority: [PrepEdge Bug Report] Help', '[PrepEdge Bug Report] Help', '[PrepEdge Bug Report] Help']);
+  expect(sent[0].text).toContain('asha.account@example.org, Elite plan');
+  expect(sent[2].text).not.toContain('plan');
+});

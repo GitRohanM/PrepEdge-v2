@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { DemoNote } from '@/components/demo/DemoNote';
+import { DEMO } from '@/lib/demo/mode';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Calendar, Star, UserCheck } from 'lucide-react';
 import { useSessionCheckout } from '@/components/booking/use-session-checkout';
@@ -152,8 +154,9 @@ function Session({ expert, onBack, onSettled }) {
           <label>What do you want to work on? <small>Optional</small>
             <textarea rows={3} maxLength={1000} value={notes} disabled={paying} onChange={event => setNotes(event.target.value)} />
           </label>
+          <DemoNote>Booking is switched off in the demo.</DemoNote>
           {notice && <p className="form-error" role="alert">{notice} <button type="button" onClick={reload}>Refresh times</button></p>}
-          <button type="button" className="ink-button light-button" disabled={!service || !slot || paying} onClick={() => pay({ service, slot, notes, expertName: expert.name, price })}>
+          <button type="button" className="ink-button light-button" disabled={DEMO || !service || !slot || paying} onClick={() => pay({ service, slot, notes, expertName: expert.name, price })}>
             {paying ? 'Opening payment…' : service && slot ? 'Pay ' + rupees(price) : 'Choose a session and time'}
           </button>
           <p>You pay through Razorpay. {expert.name} then confirms or declines your request.</p>

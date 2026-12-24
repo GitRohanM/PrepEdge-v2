@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
 import { Confirm } from '@/components/practice/Confirm';
 import { ErrorCard } from '@/components/ui/error-card';
@@ -10,12 +9,17 @@ import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
 import { ScoreBars } from '@/components/student/score-bars';
 import { sendJson } from '@/lib/send-json';
-import { handleUpgradeRequired } from '@/lib/handle-upgrade-required';
+import { useWorkspaceUser } from '@/components/layout/DashboardShell';
+import { DemoNote } from '@/components/demo/DemoNote';
+import { PlansLink } from '@/components/ui/plans-link';
+import { DEMO } from '@/lib/demo/mode';
+import { SAMPLE_RESUME } from '@/lib/demo/sample-resume';
+import { leftText, limitReached } from '@/lib/plan-limit';
+import { PRACTICE_ROLES, practiceRole } from '@/lib/practice-roles';
 import { PRACTICE_ZONE } from '@/lib/student-progress';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 import '../tools.css';
 
-const ROLES = ['Full Stack Developer', 'Frontend Developer', 'Backend Engineer', 'Data Scientist', 'ML Engineer', 'DevOps Engineer', 'Android Developer', 'System Design'];
 const checks = [
   ['Applicant tracking', 'Can hiring software read it, and does it use the words employers search for?'],
   ['Skills', 'Do your skills match what the role needs?'],
@@ -63,7 +67,7 @@ function Result({ analysis, onBack }) {
           )}
         </div>
         <aside>
-          <List title={'Skills to add for ' + (analysis.targetRole || 'this role')} items={analysis.missingSkills} />
+          <List title={'Skills to add for ' + (practiceRole(analysis.targetRole) || 'this role')} items={analysis.missingSkills} />
           <List title="Skills we found" items={analysis.matchedSkills} />
           {!missed && <List title="What works" items={analysis.topStrengths} />}
           {!missed && <List title="Biggest gaps" items={analysis.criticalGaps} />}
@@ -96,7 +100,7 @@ function PastAnalyses({ onOpen }) {
           {items.map(item => (
             <li key={item._id}>
               <button type="button" className="past-open" onClick={() => onOpen(item)}>
-                <span><b>{item.originalFilename || 'Resume'}</b>{item.targetRole}, {dateLabel.format(new Date(item.createdAt))}</span>
+                <span><b>{item.originalFilename || 'Resume'}</b>{practiceRole(item.targetRole)}, {dateLabel.format(new Date(item.createdAt))}</span>
                 <strong>{unscored(item) ? 'Not scored' : item.scores?.overall ?? 0}</strong><ArrowRight size={18} aria-hidden="true" />
               </button>
               <button type="button" className="icon-action" aria-label={`Delete the analysis of ${item.originalFilename || 'your resume'}, ${dateLabel.format(new Date(item.createdAt))}`} onClick={() => setDeleting(item)}><Trash2 size={18} aria-hidden="true" /></button>
@@ -111,12 +115,14 @@ function PastAnalyses({ onOpen }) {
 }
 
 export default function ResumePage() {
-  const router = useRouter();
   const [file, setFile] = useState(null);
-  const [targetRole, setTargetRole] = useState(ROLES[0]);
+  const user = useWorkspaceUser();
+  const own = practiceRole(user?.role);
+  const [targetRole, setTargetRole] = useState(PRACTICE_ROLES.includes(own) ? own : 'Full Stack Developer');
   const [loading, setLoading] = useState(false);
   const [analysis, setAnalysis] = useState(null);
   const [error, setError] = useState('');
+  const [limited, setLimited] = useState(false); // the error is about the plan
 
   function open(result) {
     setAnalysis(result);
@@ -128,13 +134,16 @@ export default function ResumePage() {
     if (!file || loading) return;
     setLoading(true);
     setError('');
+    setLimited(false);
     const form = new FormData();
     form.append('resume', file);
     form.append('targetRole', targetRole);
     try {
       const response = await fetchWithSession('/api/resume/analyze', { method: 'POST', credentials: 'include', body: form });
       const data = await response.json();
-      if (handleUpgradeRequired(response, data, router)) return;
+      const limit = limitReached(response, data);
+      setLimited(Boolean(limit));
+      if (limit) return setError(limit);
       if (data.success) open({ ...data.analysis, targetRole });
       else setError(data.message || 'We couldn’t analyze that resume. Please try again.');
     } catch {
@@ -156,15 +165,22 @@ export default function ResumePage() {
       <h1>Resume check</h1>
       <p className="tool-lead">See how your resume fits a role, and what to fix first.</p>
       <div className="resume-start">
-        <form onSubmit={analyze}>
+        {DEMO ? (
+          <div className="demo-example">
+            <h2>See what you would get</h2>
+            <DemoNote>Uploads are switched off in the demo, so nobody’s real resume ends up here.</DemoNote>
+            <button type="button" className="ink-button" onClick={() => open(SAMPLE_RESUME)}>Open an example result</button>
+          </div>
+        ) : <form onSubmit={analyze}>
           <label className="tool-field">Target role
-            <select value={targetRole} disabled={loading} onChange={event => setTargetRole(event.target.value)}>{ROLES.map(role => <option key={role}>{role}</option>)}</select>
+            <select value={targetRole} disabled={loading} onChange={event => setTargetRole(event.target.value)}>{PRACTICE_ROLES.map(role => <option key={role}>{role}</option>)}</select>
           </label>
           <FileUpload label="Choose your resume or drop it here" sublabel="PDF or TXT, up to 2 MB" disabled={loading} onFileSelect={choose} />
-          {error && <p className="form-error" role="alert">{error}</p>}
+          {error && <p className="form-error" role="alert">{error}{limited && <> <PlansLink /></>}</p>}
+          {!limited && leftText(user, 'resumeAnalyses', 'resume_analysis') && <p>{leftText(user, 'resumeAnalyses', 'resume_analysis')}</p>}
           <button type="submit" className="ink-button" disabled={!file || loading}>{loading ? 'Reading your resume…' : 'Analyze resume'}</button>
           {loading && <p role="status">This can take up to 30 seconds.</p>}
-        </form>
+        </form>}
         <section className="resume-checks" aria-labelledby="checks-title">
           <h2 id="checks-title">What we check</h2>
           <dl>{checks.map(([name, detail]) => <div key={name}><dt>{name}</dt><dd>{detail}</dd></div>)}</dl>

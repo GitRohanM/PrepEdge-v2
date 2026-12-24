@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { DemoNote } from '@/components/demo/DemoNote';
+import { DEMO } from '@/lib/demo/mode';
 import { sendJson } from '@/lib/send-json';
 
 const valuesOf = (fields, user) => Object.fromEntries(fields.map(name => [name, user[name] ?? '']));
@@ -43,8 +45,9 @@ export function SaveBar({ profile }) {
   return (
     <>
       {profile.error && <p className="form-error" role="alert">{profile.error}</p>}
+      <DemoNote>Saving is switched off in the demo.</DemoNote>
       <div className="save-bar">
-        <button type="submit" className="ink-button" disabled={!profile.changed || profile.saving}>{profile.saving ? 'Saving…' : 'Save profile'}</button>
+        <button type="submit" className="ink-button" disabled={DEMO || !profile.changed || profile.saving}>{profile.saving ? 'Saving…' : 'Save profile'}</button>
         <p role="status">{profile.status === 'saved' ? 'Profile saved.' : profile.changed ? 'You have unsaved changes.' : ''}</p>
       </div>
     </>

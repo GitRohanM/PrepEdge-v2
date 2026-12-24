@@ -7,6 +7,7 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
 import { formatBooking } from '@/lib/booking-time';
 import { nextBooking, todaysTasks } from '@/lib/student-progress';
+import { topicName } from '@/lib/wording';
 import { usePracticeRound } from './interview-request';
 
 export function FocusNext({ skill, role }) {
@@ -19,7 +20,7 @@ export function FocusNext({ skill, role }) {
       {skill && (
         <button type="button" className="ink-button small"
           onClick={() => start({ role, questionType: skill.questionType, difficulty: 'Medium', totalQuestions: 3 }, skill)}>
-          <Mic size={16} aria-hidden="true" /> Start {skill.questionType.toLowerCase()} mock
+          <Mic size={16} aria-hidden="true" /> Start {topicName(skill.questionType).toLowerCase()} mock
         </button>
       )}
     </section>

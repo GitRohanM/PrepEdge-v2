@@ -5,6 +5,7 @@ import { User } from '@/lib/models';
 import { newEmailCode } from '@/lib/email-codes';
 import { applyRouteRateLimit, getRequestMeta, isValidEmail, normalizeEmail, safeJson } from '@/lib/api';
 import { logError, logInfo } from '@/lib/logger';
+import { practiceRole } from '@/lib/practice-roles';
 import { parseWithSchema, registerSchema } from '@/lib/validation';
 import { refuseInDemo } from '@/lib/demo/rules';
 
@@ -67,7 +68,7 @@ export async function POST(request) {
       name: trimmedName, email, password,
       accountType: type,
       // student fields
-      role:           role           || 'Full Stack Developer',
+      role:           practiceRole(role) || 'Full Stack Developer',
       phone:          phone          || '',
       experience:     experience     || 'Fresher',
       college:        college        || '',

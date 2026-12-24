@@ -19,7 +19,7 @@ export const metadata = {
     template: '%s | PrepEdge',
   },
   description: 'Practice role-specific interviews, review feedback on each answer and get resume suggestions with PrepEdge.',
-  keywords: ['interview preparation', 'mock interview', 'AI interview coach', 'resume analyser', 'ATS score', 'job preparation'],
+  keywords: ['interview preparation', 'mock interview', 'AI interview coach', 'resume analyzer', 'ATS score', 'job preparation'],
   authors: [{ name: 'PrepEdge' }],
   openGraph: {
     type: 'website', locale: 'en_IN',

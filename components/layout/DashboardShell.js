@@ -17,6 +17,7 @@ import Loading from '@/app/loading';
 import { DemoBar } from '@/components/demo/DemoBar';
 import { DEMO } from '@/lib/demo/mode';
 import { fetchWithSession } from '@/lib/fetch-with-session';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const LOGIN_ENDED = [401, 403, 404]; // not logged in, suspended, or deleted
 const entrance = () => DEMO ? '/demo' : '/login'; // the demo has no passwords
@@ -120,6 +121,9 @@ export default function DashboardShell({ children, navItems, roleName, accountTy
     setOpen(false);
   }, [pathname, searchParams]);
 
+  const place = current?.label || 'Notifications';
+  usePageTitle(place);
+
   // Asked again on every page, because this is how an ended login or a suspension is noticed.
   useEffect(() => {
     const controller = new AbortController();
@@ -182,7 +186,7 @@ export default function DashboardShell({ children, navItems, roleName, accountTy
             </Dialog.Root>
             <div className="crumbs">
               <span>{roleName} workspace</span><ChevronRight size={15}/>
-              <b className="truncate">{current?.label || 'Notifications'}</b>
+              <b className="truncate">{place}</b>
             </div>
             {basePath === '/dashboard' && <Link href="/dashboard/billing" className="plan-link">{user.planSummary?.plan || 'Free'} plan</Link>}
             <AnimatedThemeToggler />

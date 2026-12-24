@@ -18,9 +18,9 @@ const templates = {
   'Mock Interview': ['60', '1499', 'One realistic interview for your target role, then feedback on what went well and what to change.'],
   'Resume Review': ['30', '799', 'We go through your resume together and improve its wording, order and evidence.'],
   'System Design Session': ['60', '1500', 'One design question from requirements to trade-offs, with feedback on how you explained your choices.'],
-  'Behavioural Interview Prep': ['45', '999', 'We turn your own experience into clear answers to common behavioural questions.'],
+  'Behavioral Interview Prep': ['45', '999', 'We turn your own experience into clear answers to common behavioral questions.'],
   'Career Roadmap': ['45', '999', 'We look at where you are now, choose a target role and agree on your next steps.'],
-  'Salary Negotiation Coaching': ['45', '1999', 'We prepare for your offer conversation and practise what to say.'],
+  'Salary Negotiation Coaching': ['45', '1999', 'We prepare for your offer conversation and practice what to say.'],
   'LinkedIn Profile Review': ['30', '499', 'We improve your headline, summary and experience so your profile matches the roles you want.'],
 };
 const fromTemplate = type => ({ type, duration: templates[type][0], price: templates[type][1], description: templates[type][2] });

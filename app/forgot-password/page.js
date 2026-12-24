@@ -24,7 +24,7 @@ export default function ForgotPasswordPage() {
       });
       const d = await res.json();
       if (!d.success) {
-        setError(d.message || 'Verification failed.');
+        setError(d.message || 'We couldn’t send the email. Please try again.');
         return;
       }
       setSent(true);

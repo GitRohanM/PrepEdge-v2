@@ -1,12 +1,12 @@
 'use client';
 
 import { SaveBar, useProfileForm } from '@/components/ui/profile-form';
+import { ROLES } from '@/lib/practice-roles';
 import { ProfilePhotoPicker } from '@/components/ui/profile-photo-picker';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import '../connect.css';
 import '../account.css';
 
-const roles = ['Frontend Developer', 'Backend Engineer', 'Full Stack Developer', 'Data Scientist', 'ML Engineer', 'DevOps Engineer', 'Android Developer', 'Cloud Architect', 'Product Manager', 'System Design'];
 const levels = ['Fresher', '0-1 years', '1-2 years', '2-4 years', '4-6 years', '6+ years'];
 const thisYear = new Date().getFullYear();
 const years = Array.from({ length: 16 }, (_, index) => String(thisYear + 5 - index));
@@ -33,7 +33,7 @@ export default function ProfilePage() {
         </fieldset>
         <fieldset disabled={saving}>
           <legend>What you’re preparing for</legend>
-          <label className="tool-field">Role<select {...field('role')}>{choices('role', roles)}</select></label>
+          <label className="tool-field">Role<select {...field('role')}>{choices('role', ROLES)}</select></label>
           <label className="tool-field">Experience<select {...field('experience')}>{choices('experience', levels)}</select></label>
           <label className="tool-field">Skills <small>Separated by commas</small><input maxLength={500} {...field('skills')} /></label>
           <label className="tool-field">Companies you want <small>Separated by commas</small><input maxLength={500} {...field('targetCompanies')} /></label>

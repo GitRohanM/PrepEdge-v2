@@ -1,9 +1,9 @@
 import { Plus } from 'lucide-react';
 import { listingAge, listingState } from '@/lib/hiring';
+import { PRACTICE_ROLES } from '@/lib/practice-roles';
+import { topicName } from '@/lib/wording';
 import { Collection, Confirm, Modal, Tag, number } from './shared';
 
-const roles = ['Frontend Developer', 'Backend Engineer', 'Full Stack Developer', 'Data Scientist',
-  'ML Engineer', 'DevOps Engineer', 'Android Developer', 'System Design'];
 const levels = ['Easy', 'Medium', 'Hard'];
 const categories = ['Technical', 'Behavioural'];
 
@@ -18,11 +18,11 @@ function QuestionEditor({ question: q, onSaved }) {
       save({ ...fields, questionId: q?._id, updatedAt: q?.updatedAt }, q ? 'Question updated.' : 'Question added.');
     }}>
       <label>Question<textarea name="text" rows={3} required maxLength={5000} defaultValue={q?.text} /></label>
-      <label>Role<input name="role" required maxLength={120} list="adm-role-options" defaultValue={q?.role || roles[0]} /></label>
-      <datalist id="adm-role-options">{roles.map(r => <option key={r} value={r} />)}</datalist>
+      <label>Role<input name="role" required maxLength={120} list="adm-role-options" defaultValue={q?.role || PRACTICE_ROLES[0]} /></label>
+      <datalist id="adm-role-options">{PRACTICE_ROLES.map(r => <option key={r} value={r} />)}</datalist>
       <div className="adm-form-row">
         <label>Category<select name="category" defaultValue={q?.category || categories[0]}>
-          {[...new Set([...categories, q?.category].filter(Boolean))].map(c => <option key={c}>{c}</option>)}
+          {[...new Set([...categories, q?.category].filter(Boolean))].map(c => <option key={c} value={c}>{topicName(c)}</option>)}
         </select></label>
         <label>Difficulty<select name="difficulty" defaultValue={q?.difficulty || 'Medium'}>
           {levels.map(level => <option key={level}>{level}</option>)}
@@ -36,7 +36,7 @@ function QuestionEditor({ question: q, onSaved }) {
 }
 
 export function Questions() {
-  return <Collection endpoint="questions" title="Question bank" description="Questions used in mock interviews. Behavioural rounds never ask the AI, so check that yours ask about something the student did."
+  return <Collection endpoint="questions" title="Question bank" description="Questions used in mock interviews. Behavioral rounds never ask the AI, so check that yours ask about something the student did."
     action={onSaved => <QuestionEditor onSaved={onSaved} />}
     search="Search question bank" empty="No matching questions"
     initial={{ status: 'active' }} filters={[
@@ -44,7 +44,7 @@ export function Questions() {
       ['status', 'Question status', [['active', 'Active'], ['archived', 'Removed']]],
     ]} columns={['Question', 'Role', 'Difficulty', 'Actions']}
     render={(q, onSaved) => [
-      <div key="text"><strong>{q.text}</strong><small>{[q.category, ...(q.keyConcepts || [])].filter(Boolean).join(' · ')}</small></div>,
+      <div key="text"><strong>{q.text}</strong><small>{[topicName(q.category), ...(q.keyConcepts || [])].filter(Boolean).join(' · ')}</small></div>,
       q.role,
       <Tag key="level" tone={{ Easy: 'green', Medium: 'amber', Hard: 'red' }[q.difficulty]}>{q.difficulty}</Tag>,
       q.isActive ? <div key="buttons" className="adm-actions">

@@ -1,3 +1,4 @@
+import { topicName } from '@/lib/wording';
 import { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { resourceTypes } from '@/lib/resources';
@@ -12,12 +13,12 @@ export function Resources() {
     columns={['Resource', 'Topic', 'Shared by', 'Date', 'Review']}
     render={(item, onSaved) => [
       <div key="title"><strong>{item.title}</strong><small>{resourceTypes[item.type] || 'Link'}</small></div>,
-      item.category, nameOf(item.addedBy), dateLabel(item.createdAt),
+      topicName(item.category), nameOf(item.addedBy), dateLabel(item.createdAt),
       <Modal key="review" title={item.title} trigger="Review" label={'Review ' + item.title} endpoint="resources" method="PUT" onSaved={onSaved}>
         {({ save, busy }) => <>
           <p><a className="adm-link" href={item.url} target="_blank" rel="noreferrer">{item.url} <ExternalLink size={16} aria-hidden="true" /></a></p>
           {item.description && <p className="adm-description">{item.description}</p>}
-          <p>{[item.category, ...(item.tags || [])].join(', ')}</p>
+          <p>{[topicName(item.category), ...(item.tags || [])].join(', ')}</p>
           <div className="adm-actions">
             {item.isApproved ? <button type="button" className="ink-button small" data-danger disabled={busy} onClick={() => save({ resourceId: item._id, action: 'remove' }, 'Resource removed.')}>Remove for everyone</button> : <>
               <button type="button" className="ink-button small" disabled={busy} onClick={() => save({ resourceId: item._id, action: 'approve' }, 'Resource approved. Students can see it now.')}>Approve</button>
@@ -55,7 +56,7 @@ export function Community() {
     columns={['Post', 'Author', 'Topic', 'Replies', 'Review']}
     render={(post, onSaved) => [
       <div key="title"><strong>{post.title}</strong><small>{dateLabel(post.createdAt)}</small></div>,
-      nameOf(post.author), <Tag key="topic">{post.category}</Tag>, number(post.replies?.length || 0),
+      nameOf(post.author), <Tag key="topic">{topicName(post.category)}</Tag>, number(post.replies?.length || 0),
       <Modal key="review" title={post.title} trigger="Review" label={'Review ' + post.title} endpoint="community" method="DELETE" onSaved={onSaved}>
         {props => <PostPanel {...props} post={post} />}
       </Modal>,

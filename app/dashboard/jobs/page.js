@@ -10,11 +10,10 @@ import { JobDetails } from '@/components/ui/job-details';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { LoadMore, usePagedList, useSettled } from '@/components/ui/use-paged-list';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
-import { jobTypes, listingAge } from '@/lib/hiring';
+import { applicantStages as stages, jobTypes, listingAge } from '@/lib/hiring';
 import { sendJson } from '@/lib/send-json';
 import '../connect.css';
 
-const stages = { applied: 'Applied', reviewed: 'Reviewed', shortlisted: 'Shortlisted', interviewed: 'Interviewed', hired: 'Hired', rejected: 'Not selected' };
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
 function Job({ job, when, children, action }) {

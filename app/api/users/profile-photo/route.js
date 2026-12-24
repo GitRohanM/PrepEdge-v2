@@ -10,6 +10,7 @@ import { requireAuth } from '@/lib/middleware'
 import { logError } from '@/lib/logger'
 import { PHOTO_TYPES, photoProblem } from '@/lib/photo-rules'
 import { planSummaryFor } from '@/lib/plans'
+import { practiceRole } from '@/lib/practice-roles'
 
 const unavailable = () => NextResponse.json({ success: false, message: 'Photo uploads aren’t available right now, so your photo hasn’t changed. Please try again later.' }, { status: 503 })
 
@@ -66,6 +67,7 @@ export async function POST(request) {
 
   if (user) {
     user.planSummary = planSummaryFor(user);
+    user.role = practiceRole(user.role);
   }
 
   return NextResponse.json({ success: true, profilePhoto: publicPath, user })
