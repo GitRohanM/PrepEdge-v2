@@ -4,8 +4,7 @@ import { connectDB } from '@/lib/db';
 import { JobListing } from '@/lib/models';
 import { searchFilter } from '@/lib/admin/server';
 import { logError } from '@/lib/logger';
-
-const PAGE_SIZE = 20;
+import { pageFrom } from '@/lib/paging';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,40 +14,21 @@ export async function GET(request) {
     await connectDB();
 
     const url    = new URL(request.url);
-    const page   = Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1);
     const type   = url.searchParams.get('type') || '';
-    const skip   = (page - 1) * PAGE_SIZE;
+    const page   = pageFrom(url.searchParams, 20);
 
+    // Publishing always saves `publishedAt`. The few old jobs without one closed long ago.
     const filter = {
-      isActive: true, isDraft: { $ne: true },
-      $expr: { $gt: [{ $ifNull: ['$publishedAt', '$createdAt'] }, new Date(Date.now() - listingWindow)] },
+      isActive: true, isDraft: { $ne: true }, publishedAt: { $gt: new Date(Date.now() - listingWindow) },
       ...searchFilter(url.searchParams, ['title', 'companyName', 'skills', 'location']),
     };
-
     if (type && jobTypes.includes(type)) filter.type = type;
 
     const [jobs, total] = await Promise.all([
-      JobListing.aggregate([
-        { $match: filter },
-        { $set: { publishedAt: { $ifNull: ['$publishedAt', '$createdAt'] } } },
-        { $sort: { publishedAt: -1, _id: -1 } },
-        { $skip: skip },
-        { $limit: PAGE_SIZE },
-      ]),
+      JobListing.find(filter).sort({ publishedAt: -1, _id: -1 }).skip(page.skip).limit(page.size).lean(),
       JobListing.countDocuments(filter),
     ]);
-
-    return NextResponse.json({
-      success: true,
-      jobs,
-      pagination: {
-        page,
-        pageSize: PAGE_SIZE,
-        total,
-        totalPages: Math.ceil(total / PAGE_SIZE),
-        hasMore: skip + jobs.length < total,
-      },
-    });
+    return NextResponse.json({ success: true, jobs, pagination: page.pagination(jobs, total) });
   } catch (err) {
     logError('jobs.get_failed', { message: err.message });
     return NextResponse.json({ success: false, message: 'Failed to load jobs' }, { status: 500 });

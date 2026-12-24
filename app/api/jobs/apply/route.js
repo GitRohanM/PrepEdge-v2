@@ -2,12 +2,13 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { JobListing, JobApplication, User } from '@/lib/models';
 import { applicationScore } from '@/lib/application-score';
-import { listingState } from '@/lib/hiring';
+import { listingState, listingWindow } from '@/lib/hiring';
 import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
 import { objectId } from '@/lib/admin/server';
 import { withdrawApplication } from '@/lib/job-applications';
 import { applicationSchema, parseWithSchema } from '@/lib/validation';
 import { requireAuth } from '@/lib/middleware';
+import { pageFrom } from '@/lib/paging';
 import { transaction } from '@/lib/transaction';
 
 /**
@@ -72,19 +73,31 @@ export async function POST(request) {
   return NextResponse.json({ success: true, application, message: 'Application submitted successfully!' });
 }
 
-// GET — student checks which jobs they have applied for
+/**
+ * One page of the student's applications. The first page also has `applied`, which marks the jobs on the board. A job is
+ * open for 15 days, so only applications from that time can belong to one.
+ */
 export async function GET(request) {
   const auth = await requireAuth(request, { accountType: 'student' });
   if (auth.error) return auth.error;
   await connectDB();
 
-  const applications = await JobApplication.find({ student: auth.userId })
-    .populate('job', 'title companyName location type salary isActive description skills createdAt publishedAt')
-    .sort({ createdAt: -1 })
-    .lean();
+  const page = pageFrom(new URL(request.url).searchParams, 20);
+  const own = { student: auth.userId };
+  const [applications, total] = await Promise.all([
+    JobApplication.find(own).sort({ createdAt: -1, _id: -1 }).skip(page.skip).limit(page.size)
+      .populate('job', 'title companyName location type salary isActive description skills createdAt publishedAt').lean(),
+    JobApplication.countDocuments(own),
+  ]);
+  const answer = { success: true, applications, pagination: page.pagination(applications, total) };
+  if (page.page > 1) return NextResponse.json(answer);
 
-  const { score, rounds } = await applicationScore(auth.userId);
-  return NextResponse.json({ success: true, applications, mockScore: score, scoredRounds: rounds });
+  const [recent, { score, rounds }] = await Promise.all([
+    JobApplication.find({ ...own, createdAt: { $gt: new Date(Date.now() - listingWindow) } }).select('job withdrawnAt').lean(),
+    applicationScore(auth.userId),
+  ]);
+  const applied = Object.fromEntries(recent.map(({ job, withdrawnAt }) => [job, withdrawnAt ? 'Withdrawn' : 'Applied']));
+  return NextResponse.json({ ...answer, applied, mockScore: score, scoredRounds: rounds });
 }
 
 // Sharing is opt-in per application. A later practice session never changes a shared snapshot.

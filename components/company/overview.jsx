@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Briefcase } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
-import { funnelCounts, listingAge, listingState, milestones } from '@/lib/hiring';
+import { listingAge, listingState, milestones } from '@/lib/hiring';
 import { stageLabel } from './applicants';
 
 export function ListingFacts({ job }) {
@@ -9,8 +9,7 @@ export function ListingFacts({ job }) {
   return <><b className="stage" data-stage={state}>{state}</b><span>{listingAge(job)}</span></>;
 }
 
-export function HiringFunnel({ applications }) {
-  const counts = funnelCounts(applications);
+export function HiringFunnel({ counts }) {
   return (
     <section className="score-band hiring-funnel" aria-labelledby="funnel-title">
       <h2 id="funnel-title">How far applicants got</h2>

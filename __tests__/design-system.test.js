@@ -33,7 +33,7 @@ test('reduced motion shows the final stat without starting a counter', () => {
 
 test('a failed applicant request offers retry before showing an empty result', async () => {
   fetch.mockResolvedValueOnce(response({ success: false }))
-    .mockResolvedValueOnce(response({ success: true, applications: [] }));
+    .mockResolvedValueOnce(response({ success: true, applications: [], summary: { total: 0 } }));
   render(<CandidatesPage />);
   expect(screen.getByRole('status')).toHaveTextContent('Loading applicants');
   expect(await screen.findByRole('alert')).toHaveTextContent(/load your applicants/);

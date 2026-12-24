@@ -8,6 +8,9 @@ import { logError } from '@/lib/logger';
 import { hasEstimate, hasUnscored, wasAnswered } from '@/lib/practice-answers';
 import { retakeType } from '@/lib/student-progress';
 
+// What the list says about a finished round. The answers and their feedback stay in the database until one is opened.
+const FINISHED = 'role difficulty questionType status summary createdAt completedAt answers.category answers.skipped answers.evaluation.modelUsed';
+
 // GET — fetch a user's in-progress OR recent completed sessions
 export async function GET(request) {
   const auth = await requireAuth(request, { accountType: 'student' });
@@ -17,26 +20,18 @@ export async function GET(request) {
     await connectDB();
 
     const url    = new URL(request.url);
-    const status = url.searchParams.get('status'); // 'in_progress' | 'completed' | 'all'
+    const status = url.searchParams.get('status') === 'in_progress' ? 'in_progress' : 'completed';
     const page   = Math.max(1, parseInt(url.searchParams.get('page')) || 1);
     const limit  = Math.min(50, Math.max(1, parseInt(url.searchParams.get('limit')) || 10));
     const skip   = (page - 1) * limit;
 
-    const filter = { user: auth.userId, ...searchFilter(url.searchParams, ['role', 'difficulty']) };
-    if (status === 'in_progress') {
-      filter.status = 'in_progress';
-    } else if (status === 'all') {
-      // no status filter
-    } else {
-      // default is completed
-      filter.status = 'completed';
-    }
+    const filter = { user: auth.userId, status, ...searchFilter(url.searchParams, ['role', 'difficulty']) };
 
     const sessions = await Session.find(filter)
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
-      .select('_id role difficulty questionType status summary createdAt completedAt answers')
+      .select(status === 'completed' ? FINISHED : 'role difficulty questionType status summary createdAt completedAt answers')
       .lean();
 
     const total = await Session.countDocuments(filter);
@@ -55,7 +50,7 @@ export async function GET(request) {
       createdAt:     s.createdAt,
       completedAt:   s.completedAt,
       totalQuestions: s.answers?.length || 0,
-      answeredCount:  s.answers?.filter(wasAnswered).length || 0,
+      answeredCount:  status === 'completed' ? s.summary?.answeredQuestions : s.answers?.filter(wasAnswered).length || 0,
       // Only return question texts for in-progress sessions (so user can resume)
       questions: s.status === 'in_progress'
         ? s.answers?.map((a, i) => ({

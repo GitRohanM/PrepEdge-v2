@@ -41,7 +41,7 @@ const expired = new Date(Date.now() - listingWindow - 60000);
 
 beforeEach(() => {
   jest.resetAllMocks();
-  JobListing.find.mockReturnValue(selected([{ _id: 'owned-job' }]));
+  JobListing.find.mockReturnValue({ select: () => ({ sort: () => ({ lean: async () => [{ _id: 'owned-job' }] }) }) });
   mockLater = [];
   User.findById.mockReturnValue({ select: () => ({ lean: async () => ({}) }), lean: async () => ({ name: 'Candidate' }) });
   JobListing.findById.mockReturnValue({ lean: async () => live });
@@ -117,14 +117,12 @@ test('publishing a draft starts a fresh window, closing only affects an owned li
 });
 
 test('public listings and pagination both exclude drafts, closed jobs and old posts', async () => {
-  JobListing.aggregate.mockResolvedValue([]);
+  const query = { sort: () => query, skip: () => query, limit: () => query, lean: async () => [] };
+  JobListing.find.mockReturnValue(query);
   JobListing.countDocuments.mockResolvedValue(0);
   expect((await browse({ url: 'https://example.invalid/api/jobs' })).status).toBe(200);
-  const match = JobListing.aggregate.mock.calls[0][0][0].$match;
-  expect(match).toEqual({
-    isActive: true, isDraft: { $ne: true },
-    $expr: { $gt: [{ $ifNull: ['$publishedAt', '$createdAt'] }, expect.any(Date)] },
-  });
+  const [[match]] = JobListing.find.mock.calls;
+  expect(match).toEqual({ isActive: true, isDraft: { $ne: true }, publishedAt: { $gt: expect.any(Date) } });
   expect(JobListing.countDocuments).toHaveBeenCalledWith(match);
 });
 

@@ -1,29 +1,41 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Confirm } from '@/components/practice/Confirm';
-import { useWorkspaceList } from '@/components/ui/use-workspace-list';
+import { usePagedList } from '@/components/ui/use-paged-list';
 import { BOOKING_ZONE } from '@/lib/booking-time';
-import { applicationStages } from '@/lib/hiring';
+import { afterMove, applicationStages } from '@/lib/hiring';
 import { sendJson } from '@/lib/send-json';
 
 const day = new Intl.DateTimeFormat('en-GB', { timeZone: BOOKING_ZONE, day: 'numeric', month: 'short', year: 'numeric' });
 export const stageLabel = stage => stage.charAt(0).toUpperCase() + stage.slice(1);
 
-export function useApplicants() {
-  const list = useWorkspaceList('/api/company/applicants', 'applications');
+const FEW = 5;
+
+/** The applicants that match the filters, and `summary` with the numbers that are about all of them. */
+export function useApplicants({ stage = '', ...filters } = {}) {
+  const params = new URLSearchParams(Object.entries({ stage, ...filters }).filter(([, value]) => value));
+  const list = usePagedList('/api/company/applicants?' + params, 'applications');
   const [notice, setNotice] = useState('');
 
   async function change(app, status) {
     setNotice('');
     await sendJson('/api/company/applicants', 'PUT', { appId: app._id, status, previousStatus: app.status });
-    list.setItems(items => items.map(row => row._id !== app._id ? row : {
-      ...row, status, stagesReached: [...new Set([...(row.stagesReached || []), row.status, status])],
-    }));
+    const moved = { ...app, status, stagesReached: [...new Set([...(app.stagesReached || []), app.status, status])] };
+    list.setData(data => ({ ...data, summary: afterMove(data.summary, app, status) }));
+    // Somebody who left the chosen stage leaves the list too.
+    list.setItems(items => stage && stage !== status ? items.filter(row => row._id !== app._id) : items.map(row => row._id === app._id ? moved : row));
     setNotice(`${app.name || 'Applicant'} is now marked ${status}.`);
   }
 
-  return { ...list, notice, change };
+  // Working through a stage empties the list, so the next ones move up by themselves.
+  const { items, hasMore, status, more } = list;
+  useEffect(() => {
+    if (status === 'ready' && hasMore && items.length < FEW) more();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `more` is new each time, and it reads the same list
+  }, [status, hasMore, items.length]);
+
+  return { ...list, summary: list.data?.summary, notice, change };
 }
 
 /** One application. The candidate hears about every stage change, so final ones ask first. */

@@ -4,7 +4,7 @@ import Candidates from '@/app/company/candidates/page';
 import Jobs from '@/app/company/jobs/page';
 import StudentJobs from '@/app/dashboard/jobs/page';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
-import { funnelCounts, listingAge, listingState, listingWindow, missingProfileFields, visibleApplicants } from '@/lib/hiring';
+import { afterMove, applicationStages, listingAge, listingState, listingWindow, missingProfileFields } from '@/lib/hiring';
 
 jest.mock('@/components/account/account-settings', () => ({ AccountSettings: () => null })); // tested in account-settings.test.js
 jest.mock('@/components/layout/DashboardShell', () => ({ useWorkspaceUser: jest.fn() }));
@@ -17,6 +17,11 @@ const applications = [
   { ...base, _id: '2', name: 'Zero score', mockScore: 0 },
   { ...base, _id: '3', name: 'High score', mockScore: 92 },
 ];
+/** What the server sends for these people, when nobody has gone further than "applied". */
+const answer = (list, more = {}) => ({
+  applications: list, pagination: { total: list.length, hasMore: false }, ...more,
+  summary: { total: list.length, funnel: [list.length, 0, 0, 0], stages: { ...Object.fromEntries(applicationStages.map(stage => [stage, 0])), applied: list.length }, jobs: [{ _id: job._id, title: job.title }] },
+});
 const respond = body => fetch.mockResolvedValueOnce({ json: async () => ({ success: true, ...body }) });
 beforeEach(() => {
   fetch.mockReset();
@@ -30,7 +35,7 @@ test('only blank profile fields are requested, and a failed logo falls back to i
   expect(missingProfileFields({})).toEqual(['company name', 'company description']);
   useWorkspaceUser.mockReturnValue({ ...user, companyDescription: ' ', profilePhoto: '/example.png' });
   respond({ jobs: [] });
-  respond({ applications: [] });
+  respond(answer([]));
   render(<Dashboard />);
   fireEvent.error(await screen.findByAltText('Orbit Studio logo'));
   expect(screen.getByText('OS')).toBeInTheDocument();
@@ -41,7 +46,7 @@ test('only blank profile fields are requested, and a failed logo falls back to i
 
 test('a company that is not approved yet can only save drafts, and is told why', async () => {
   useWorkspaceUser.mockReturnValue({ ...user, isApprovedCompany: false });
-  respond({ jobs: [] }); respond({ applications: [] });
+  respond({ jobs: [] }); respond(answer([]));
   const { unmount } = render(<Dashboard />);
   expect(await screen.findByText(/An admin needs to approve your company/)).toBeVisible();
   unmount();
@@ -60,9 +65,10 @@ test('a company that is not approved yet can only save drafts, and is told why',
 
 test('the dashboard shows shared scores and shortlisting updates the funnel after a successful response', async () => {
   respond({ jobs: [job] });
-  respond({ applications });
+  respond(answer(applications));
   render(<Dashboard />);
   expect(await screen.findByText('92%')).toBeInTheDocument();
+  expect(fetch.mock.calls[1][0]).toContain('stage=applied');
   expect(screen.getByText('0%')).toBeInTheDocument();
   expect(screen.getByText('Not shared')).toBeVisible();
   expect(screen.queryByText(/to finish your profile/)).toBeNull();
@@ -76,45 +82,78 @@ test('the dashboard shows shared scores and shortlisting updates the funnel afte
   expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toEqual({ appId: '3', status: 'shortlisted', previousStatus: 'applied' });
 });
 
-test('funnel counts recorded milestones once, even after rejection, without inferring skipped stages', () => {
-  expect(funnelCounts([
-    { status: 'hired', stagesReached: ['shortlisted', 'hired'] },
-    { status: 'rejected', stagesReached: ['shortlisted', 'interviewed'] },
-    { status: 'reviewed' },
-  ])).toEqual([3, 2, 1, 1]);
+test('a milestone counts once, even after a rejection, and a skipped one is not invented', () => {
+  const start = answer(applications).summary;
+  const app = { status: 'applied', stagesReached: ['applied'] };
+  const hired = afterMove(start, app, 'hired');
+  expect(hired).toMatchObject({ funnel: [3, 0, 0, 1], stages: { applied: 2, hired: 1 } });
+  const rejected = afterMove(hired, { status: 'hired', stagesReached: ['applied', 'hired'] }, 'rejected');
+  expect(rejected).toMatchObject({ funnel: [3, 0, 0, 1], stages: { hired: 0, rejected: 1 } });
+  expect(afterMove(rejected, { status: 'rejected', stagesReached: ['applied', 'hired', 'rejected'] }, 'hired').funnel).toEqual([3, 0, 0, 1]);
+  expect(start.stages.applied).toBe(3); // the old numbers stay as they were
 });
 
-test('candidates support high and low sorts, thresholds, stages and reset, with missing scores last', async () => {
-  respond({ applications });
+test('the server gets the chosen filters, and they can be cleared', async () => {
+  respond(answer(applications));
   render(<Candidates />);
+  const asked = () => Object.fromEntries(new URL(fetch.mock.calls.at(-1)[0], 'http://test').searchParams);
   const sort = await screen.findByLabelText('Sort by');
-  const names = () => screen.getAllByRole('article').map(a => within(a).getByRole('heading').textContent);
+  expect(asked()).toEqual({ page: '1' });
+  expect(screen.getByRole('option', { name: 'Applied (3)' })).toBeInTheDocument();
+  respond(answer([applications[2]]));
   fireEvent.change(sort, { target: { value: 'high' } });
-  expect(names()).toEqual(['High score', 'Zero score', 'No score']);
-  fireEvent.change(sort, { target: { value: 'low' } });
-  expect(names()).toEqual(['Zero score', 'High score', 'No score']);
-  fireEvent.change(screen.getByLabelText('Practice average'), { target: { value: '80' } });
-  expect(names()).toEqual(['High score']);
+  expect(await screen.findByRole('heading', { name: '1 application' })).toBeVisible();
+  expect(asked()).toEqual({ order: 'high', page: '1' });
+  respond({ ...answer([]), summary: answer(applications).summary });
   fireEvent.change(screen.getByLabelText('Stage'), { target: { value: 'hired' } });
-  expect(screen.getByText('No matching applications')).toBeVisible();
+  expect(await screen.findByText('No matching applications')).toBeVisible();
+  expect(asked()).toEqual({ order: 'high', stage: 'hired', page: '1' });
+  respond(answer(applications));
   fireEvent.click(screen.getByText('Clear filters'));
-  expect(names()).toHaveLength(3);
-  expect(visibleApplicants(applications, { score: '0' })).toHaveLength(2);
+  expect(await screen.findByRole('heading', { name: '3 applications' })).toBeVisible();
+  expect(asked()).toEqual({ page: '1' });
+});
+
+test('the next page counts those who left the list, and comes by itself when it runs dry', async () => {
+  const people = Array.from({ length: 6 }, (_, i) => ({ ...base, _id: 'p' + i, name: 'Person ' + i }));
+  const next = { ...base, _id: 'next', name: 'Next person' };
+  respond(answer(people, { pagination: { total: 7, hasMore: true } }));
+  render(<Candidates />);
+  await screen.findByRole('heading', { name: '7 applications' });
+  respond(answer(people, { pagination: { total: 7, hasMore: true } }));
+  fireEvent.change(screen.getByLabelText('Stage'), { target: { value: 'applied' } });
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  await screen.findByRole('article', { name: /Person 0/ });
+
+  respond({ status: 'shortlisted' });
+  fireEvent.click(screen.getByRole('button', { name: /Shortlist Person 0/ }));
+  expect(await screen.findByRole('heading', { name: '6 applications' })).toBeVisible();
+  expect(screen.queryByRole('article', { name: /Person 0/ })).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(3); // five are left, enough for now
+
+  respond({ status: 'shortlisted' });
+  respond({ applications: [next], pagination: { total: 5, hasMore: false } });
+  fireEvent.click(screen.getByRole('button', { name: /Shortlist Person 1/ }));
+  expect(await screen.findByRole('article', { name: /Next person/ })).toBeVisible();
+  expect(fetch.mock.calls.at(-1)[0]).toContain('page=2&shift=-2');
+  expect(screen.getByRole('heading', { name: '5 applications' })).toBeVisible();
+  expect(screen.getByRole('option', { name: 'Shortlisted (2)' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Show more applicants' })).toBeNull();
 });
 
 test.each([['rejected', 'Reject applicant'], ['hired', 'Mark as hired']])('marking someone as %s asks first, and a failure keeps the stage', async (stage, action) => {
-  respond({ applications: [applications[0]] });
+  respond(answer([applications[0]]));
   render(<Candidates />);
   const select = await screen.findByLabelText('Stage for No score');
-  const answer = name => {
+  const decide = name => {
     fireEvent.change(select, { target: { value: stage } });
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name }));
   };
-  answer('Cancel');
+  decide('Cancel');
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(select).toHaveValue('applied');
   respond({ success: false, message: 'Stage changed' });
-  answer(action);
+  decide(action);
   expect(await screen.findByRole('alert')).toHaveTextContent('Stage changed');
   expect(select).toHaveValue('applied');
   respond({ status: 'interviewed' });

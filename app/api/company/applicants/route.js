@@ -3,26 +3,33 @@ import { connectDB } from '@/lib/db';
 import { JobApplication, JobListing } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { jsonError, safeJson, sendNotification } from '@/lib/api';
+import { applicantFilter, applicantPage, applicantSummary } from '@/lib/applicants';
 import { applicantStages, applicationStages } from '@/lib/hiring';
 import { logError } from '@/lib/logger';
+import { pageFrom } from '@/lib/paging';
 
 const company = { accountType: 'company', requireActive: true };
 
-async function ownedJobs(companyId) {
-  const jobs = await JobListing.find({ company: companyId }).select('_id').lean();
-  return jobs.map(j => j._id);
-}
+const ownedJobs = companyId => JobListing.find({ company: companyId }).select('title').sort({ createdAt: -1 }).lean();
+const ids = jobs => jobs.map(job => job._id);
 
+/** One page of applicants. The first page also has the numbers that are about all of them. */
 export async function GET(request) {
   const auth = await requireAuth(request, company);
   if (auth.error) return auth.error;
   await connectDB();
-  const applications = await JobApplication.find({ job: { $in: await ownedJobs(auth.userId) }, withdrawnAt: null })
-    .populate('job', 'title')
-    .sort({ createdAt: -1 })
-    .lean();
+  const { searchParams } = new URL(request.url);
+  const asked = Object.fromEntries(['job', 'stage', 'score', 'order'].map(name => [name, searchParams.get(name) || '']));
+  const page = pageFrom(searchParams, 20);
+  const jobs = await ownedJobs(auth.userId);
+  const filter = applicantFilter(jobs, asked);
+  const [rows, total, summary] = await Promise.all([
+    applicantPage(filter, asked.order, page), JobApplication.countDocuments(filter), page.page === 1 ? applicantSummary(jobs, asked.job) : undefined,
+  ]);
 
-  return NextResponse.json({ success: true, applications });
+  const byId = new Map(jobs.map(job => [String(job._id), job]));
+  const applications = rows.map(row => ({ ...row, job: byId.get(String(row.job)) }));
+  return NextResponse.json({ success: true, applications, pagination: page.pagination(rows, total), summary });
 }
 
 export async function PUT(request) {
@@ -33,7 +40,7 @@ export async function PUT(request) {
     return jsonError('Invalid application or stage');
   }
   await connectDB();
-  const filter = { _id: appId, job: { $in: await ownedJobs(auth.userId) }, withdrawnAt: null };
+  const filter = { _id: appId, job: { $in: ids(await ownedJobs(auth.userId)) }, withdrawnAt: null };
   const current = await JobApplication.findOne(filter).select('status').lean();
   if (!current) return jsonError('Application not found', 404);
   if (current.status === status) return NextResponse.json({ success: true, status });
