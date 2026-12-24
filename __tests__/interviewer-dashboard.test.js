@@ -8,6 +8,7 @@ import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { bookingGroups, interviewerAgenda, meetingUrl, sessionCountdown } from '@/lib/interviewer-agenda';
 import { dateKey, formatBooking, formatTime, startOfSession } from '@/lib/booking-time';
 
+jest.mock('@/components/account/account-settings', () => ({ AccountSettings: () => null })); // tested in account-settings.test.js
 jest.mock('@/components/layout/DashboardShell', () => ({ useWorkspaceUser: jest.fn() }));
 const now = Date.parse('2026-12-18T08:30:00+05:30');
 const user = { _id: 'coach', name: 'Test Coach', interviewerBio: 'Mentor', isApprovedInterviewer: true };

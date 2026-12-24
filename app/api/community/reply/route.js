@@ -67,3 +67,21 @@ export async function PUT(request) {
     return NextResponse.json({ success: false, message: 'Failed to update vote' }, { status: 500 });
   }
 }
+
+/** Removes the person's own reply. */
+export async function DELETE(request) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+  try {
+    const { postId, replyId } = await safeJson(request) || {};
+    if (!objectId(postId) || !objectId(replyId)) return jsonError('Choose a reply first.');
+    await connectDB();
+    const own = { _id: replyId, author: auth.userId };
+    const post = await CommunityPost.findOneAndUpdate({ _id: postId, replies: { $elemMatch: own } }, { $pull: { replies: own } }, { returnDocument: 'after' })
+      .populate(withAuthors);
+    return post ? NextResponse.json({ success: true, post: postFor(post, auth.userId) }) : jsonError('This reply is already gone. Refresh the page.', 404);
+  } catch (err) {
+    logError('community.reply_delete_failed', { message: err.message });
+    return jsonError('We couldn’t delete your reply. Please try again.', 500);
+  }
+}

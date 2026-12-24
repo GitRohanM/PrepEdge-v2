@@ -6,6 +6,7 @@ import { Refunds } from '@/components/admin/refunds';
 import { Overview } from '@/components/admin/overview';
 import { Activity, Settings } from '@/components/admin/platform';
 
+jest.mock('@/components/account/account-settings', () => ({ AccountSettings: () => null })); // tested in account-settings.test.js
 jest.mock('@/components/layout/DashboardShell', () => ({
   useWorkspaceUser: () => ({ _id: 'admin', name: 'Administrator', email: 'admin@example.invalid' }),
 }));

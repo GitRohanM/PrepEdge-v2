@@ -10,6 +10,7 @@ import { MONGO_VERSION } from './mongo-binary';
  * reach the database configured in .env.
  */
 export function withTemporaryDatabase(name = 'prepedge-test') {
+  jest.setTimeout(30000); // hashing passwords and long histories are slow while other files run too
   let server;
   beforeAll(async () => {
     server = await MongoMemoryReplSet.create({ binary: { version: MONGO_VERSION }, replSet: { count: 1 } });

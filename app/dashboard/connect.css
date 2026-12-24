@@ -25,7 +25,8 @@
 .connect-action { flex: none; }
 .connect-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 20px; margin-top: 8px; color: var(--copy); }
 .connect-facts > b:first-child { color: var(--ink); }
-.connect-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 6px; font-weight: 600; color: var(--grape); }
+.connect-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 6px; font-weight: 600; color: var(--grape); vertical-align: top; }
+.connect-toggle + .connect-toggle { margin-left: 24px; }
 .connect-toggle svg { transition: rotate .2s; }
 .connect-toggle[aria-expanded=true] svg { rotate: 45deg; }
 .connect-list .connect-row + div { max-width: 74ch; }
@@ -46,6 +47,8 @@
 .post-actions button:hover { border-color: var(--grape); }
 .post-actions button[aria-pressed=true] { background: var(--grape); border-color: var(--grape); color: var(--paper); }
 .post-actions button[aria-pressed=true] svg { fill: currentColor; }
+body .delete-own { min-height: 44px; padding: 6px 0; border: 0; font-weight: 600; color: var(--copy); }
+body .delete-own:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .post-replies { max-width: 74ch; margin-top: 22px; }
 .post-replies li { padding: 14px 18px; border-radius: 6px; background: var(--lavender); }
 .post-replies li + li { margin-top: 10px; }

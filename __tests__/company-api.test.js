@@ -54,7 +54,7 @@ test('only an owned application at the expected stage may change', async () => {
   const change = req({ appId: id, status: 'rejected', previousStatus: 'applied' });
   expect((await stage(change)).status).toBe(404);
   expect(JobListing.find).toHaveBeenCalledWith({ company: 'owner' });
-  expect(JobApplication.findOne).toHaveBeenCalledWith({ _id: id, job: { $in: ['owned-job'] } });
+  expect(JobApplication.findOne).toHaveBeenCalledWith({ _id: id, job: { $in: ['owned-job'] }, withdrawnAt: null });
   expect((await stage(change)).status).toBe(409);
   expect(JobApplication.findOneAndUpdate).not.toHaveBeenCalled();
   expect(sendApplicationStatusEmail).not.toHaveBeenCalled();
@@ -73,7 +73,7 @@ test.each(['interviewed', 'hired', 'rejected'])('records %s and the previous sta
   expect((await stage(change)).status).toBe(200);
   expect(JobApplication.findOneAndUpdate).toHaveBeenCalledTimes(1);
   expect(JobApplication.findOneAndUpdate).toHaveBeenCalledWith(
-    { _id: id, status: 'shortlisted', job: { $in: ['owned-job'] } },
+    { _id: id, status: 'shortlisted', job: { $in: ['owned-job'] }, withdrawnAt: null },
     { $set: { status }, $addToSet: { stagesReached: { $each: ['shortlisted', status] } } },
     { returnDocument: 'after', runValidators: true }
   );

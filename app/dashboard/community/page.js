@@ -46,7 +46,11 @@ function WritePost({ onPosted }) {
   );
 }
 
-function Post({ post, onChange }) {
+function Delete({ what, text, onDelete }) {
+  return <FormDialog trigger="Delete" triggerLabel={'Delete ' + what} triggerClass="delete-own" title={`Delete ${what}?`} description={text} action="Delete" busyAction="Deleting…" danger onSubmit={onDelete} />;
+}
+
+function Post({ post, onChange, onRemove }) {
   const [open, setOpen] = useState(false);
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
@@ -92,10 +96,13 @@ function Post({ post, onChange }) {
           <button type="button" aria-pressed={!!post.voted} aria-label={`Helpful, ${post.upvotes || 0}`} onClick={vote}><ArrowBigUp size={22} aria-hidden="true" /> Helpful <b>{post.upvotes || 0}</b></button>
           <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}><MessageSquare size={18} aria-hidden="true" /> {open ? 'Close' : count ? `Read and see ${count} ${count === 1 ? 'reply' : 'replies'}` : 'Read and reply'}</button>
           <span>{post.isPinned && 'Pinned, '}{topicName(post.category)}</span>
+          {post.mine && <Delete what="your post" text={count ? 'Its replies go too. Nobody can bring them back.' : 'Nobody can bring it back.'}
+            onDelete={async () => { await sendJson('/api/community/posts', 'DELETE', { postId: post._id }); onRemove(); }} />}
         </div>
         {open && (
           <div className="post-replies">
-            {count > 0 && <ul aria-label="Replies">{post.replies.map(item => <li key={item._id}><Byline author={item.author} date={item.createdAt} /><p>{item.body}</p></li>)}</ul>}
+            {count > 0 && <ul aria-label="Replies">{post.replies.map(item => <li key={item._id}><Byline author={item.author} date={item.createdAt} /><p>{item.body}</p>
+              {item.mine && <Delete what="your reply" text="Nobody can bring it back." onDelete={async () => onChange((await sendJson('/api/community/reply', 'DELETE', { postId: post._id, replyId: item._id })).post)} />}</li>)}</ul>}
             <DemoNote />
             <form onSubmit={send}>
               <label className="tool-field">Your reply<textarea required minLength={3} maxLength={2000} rows={3} value={reply} disabled={sending} onChange={event => setReply(event.target.value)} /></label>
@@ -130,7 +137,7 @@ export default function CommunityPage() {
         : list.status === 'loading' ? <SkeletonCard label="Loading posts" />
         : !list.items.length ? <EmptyState icon={MessageSquare} title={topic ? 'No posts on this topic' : 'No posts yet'} description="Write the first one. A question is a good way to start." />
         : <>
-          <ul className="connect-list">{list.items.map(post => <Post key={post._id} post={post} onChange={change} />)}</ul>
+          <ul className="connect-list">{list.items.map(post => <Post key={post._id} post={post} onChange={change} onRemove={() => list.setItems(all => all.filter(item => item._id !== post._id))} />)}</ul>
           <LoadMore list={list} label="Show more posts" />
         </>}
     </div>

@@ -96,6 +96,7 @@ section[id], div[id] { scroll-margin-top: calc(var(--nav-height) + 12px); }
 .ink-button.small { min-height: 43px; padding: 9px 18px; gap: 9px; font-size: 15px; }
 .dark .ink-button { background: var(--button-fill); }
 .ink-button:not(:disabled):hover { background: var(--room-deep); }
+.ink-button[data-danger=true], .ink-button[data-danger=true]:not(:disabled):hover { background: #ae1e37; color: #fff; }
 .outline-button, .dark .outline-button { color: var(--grape); background: transparent; box-shadow: inset 0 0 0 2px var(--grape); }
 .outline-button:not(:disabled):hover { background: var(--lavender); }
 .icon-action { width: 38px; height: 38px; border-radius: 50%; color: var(--ink); display: inline-grid; place-items: center; transition: background .2s; }

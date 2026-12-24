@@ -188,6 +188,7 @@ These are common routes. Follow the links to the handlers for the current inputs
 | Database health | [`GET /api/health`](../app/api/health/route.js) |
 | Registration | [`POST /api/auth/register`](../app/api/auth/register/route.js) · [`GET /api/auth/verify-email`](../app/api/auth/verify-email/route.js) · [`POST /api/auth/resend-verification`](../app/api/auth/resend-verification/route.js) |
 | Sessions | [`POST /api/auth/login`](../app/api/auth/login/route.js) · [`GET /api/users/me`](../app/api/users/me/route.js) · [`POST /api/auth/logout`](../app/api/auth/logout/route.js) |
+| Password and account deletion | [`GET`, `PUT` and `DELETE /api/users/account`](../app/api/users/account/route.js) |
 | Account recovery | [`POST /api/auth/forgot-password`](../app/api/auth/forgot-password/route.js) · [`POST /api/auth/reset-password`](../app/api/auth/reset-password/route.js) |
 | Mock interview | [`POST /api/interviews/start`](../app/api/interviews/start/route.js) · [`POST /api/interviews/answer`](../app/api/interviews/answer/route.js) · [`POST /api/interviews/complete`](../app/api/interviews/complete/route.js) |
 | Audio and history | [`POST /api/interviews/transcribe`](../app/api/interviews/transcribe/route.js) · [`GET /api/interviews/sessions`](../app/api/interviews/sessions/route.js) |

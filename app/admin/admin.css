@@ -89,7 +89,6 @@
 .adm-dialog p { margin-block: 12px; }
 .adm-dialog .adm-facts { margin: 18px 0; }
 .adm-dialog .adm-actions { margin-top: 22px; }
-.adm-dialog .ink-button[data-danger=true] { background: #ae1e37; color: #fff; }
 .adm-description { white-space: pre-wrap; }
 .adm-replies { margin-top: 24px; }
 .adm-replies li { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-block: 14px; border-top: 1px solid var(--rule); }

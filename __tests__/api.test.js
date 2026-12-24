@@ -8,7 +8,8 @@ import { logError } from '@/lib/logger';
 jest.mock('@/lib/models', () => ({
   Notification: {
     create: jest.fn()
-  }
+  },
+  User: { exists: jest.fn(async () => ({ _id: 'user123' })) }
 }));
 
 jest.mock('@/lib/logger', () => ({
@@ -55,6 +56,14 @@ describe('API Utilities', () => {
         data: { bookingId: 'booking123' },
         actionUrl: '/dashboard/bookings'
       });
+    });
+
+    it('writes nothing for an account that is gone', async () => {
+      const { Notification, User } = require('@/lib/models');
+      Notification.create = jest.fn();
+      User.exists.mockResolvedValueOnce(null);
+      await sendNotification('user123', 'test', 'Test', 'Test message');
+      expect(Notification.create).not.toHaveBeenCalled();
     });
 
     it('handles errors gracefully via the structured logger', async () => {

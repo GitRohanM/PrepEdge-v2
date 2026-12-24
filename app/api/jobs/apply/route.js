@@ -4,6 +4,8 @@ import { JobListing, JobApplication, User } from '@/lib/models';
 import { applicationScore } from '@/lib/application-score';
 import { listingState } from '@/lib/hiring';
 import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
+import { objectId } from '@/lib/admin/server';
+import { withdrawApplication } from '@/lib/job-applications';
 import { applicationSchema, parseWithSchema } from '@/lib/validation';
 import { requireAuth } from '@/lib/middleware';
 import { transaction } from '@/lib/transaction';
@@ -94,7 +96,7 @@ export async function PUT(request) {
     return jsonError('Invalid score sharing request');
   }
   await connectDB();
-  const application = { _id: appId, student: auth.userId };
+  const application = { _id: appId, student: auth.userId, withdrawnAt: null };
   // Sharing can always be stopped, but not started again once the job is gone.
   if (shareScore) {
     application.removedJob = null;
@@ -107,4 +109,20 @@ export async function PUT(request) {
   const saved = await JobApplication.findOneAndUpdate(application, { $set: { mockScore } }, { returnDocument: 'after', runValidators: true });
   if (!saved) return jsonError('Application not found', 404);
   return NextResponse.json({ success: true, mockScore: saved.mockScore });
+}
+
+// The student takes an application back. It can't be undone: what they sent is erased.
+export async function DELETE(request) {
+  const auth = await requireAuth(request, { accountType: 'student' });
+  if (auth.error) return auth.error;
+  const { appId } = await safeJson(request) || {};
+  if (!objectId(appId)) return jsonError('Choose an application first.');
+  await connectDB();
+  const application = await transaction(async session => {
+    const withdrawn = await withdrawApplication({ _id: appId, student: auth.userId }, session);
+    if (withdrawn) await JobListing.updateOne({ _id: withdrawn.job, applicants: { $gt: 0 } }, { $inc: { applicants: -1 } }, { session, timestamps: false });
+    return withdrawn;
+  });
+  if (!application) return jsonError('This application is already gone. Refresh the page.', 404);
+  return NextResponse.json({ success: true, withdrawnAt: application.withdrawnAt });
 }

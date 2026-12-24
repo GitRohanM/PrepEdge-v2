@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
 import { useVisitor } from '@/components/landing/Navbar';
-import { AuthLayout, SocialLogin, PasswordField, ResendEmail } from '@/components/layout/AuthLayout';
+import { AuthLayout, SocialLogin, ResendEmail } from '@/components/layout/AuthLayout';
+import { PasswordField } from '@/components/ui/password-field';
 import { dashboardPath } from '@/lib/dashboard-path';
 import { DEMO_LINK } from '@/lib/demo/mode';
 
@@ -57,6 +58,7 @@ function LoginForm() {
   return (
     <AuthLayout title="Welcome back" subtitle="Log in to pick up where you left off.">
       {(verified === 'true' || verified === 'already') && <p className="form-success" role="status">Your email is verified. You can log in now.</p>}
+      {params.get('deleted') && <p className="form-success" role="status">Your account is deleted. Thank you for trying PrepEdge.</p>}
       <SocialLogin />
       <form className="form-stack" onSubmit={submit}>
         <label>Email address
