@@ -2,6 +2,8 @@ const { contentPolicy } = require('./lib/content-security-policy');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Only on Vercel, which sets this itself. See lib/build-adapter.mjs.
+  ...(process.env.NEXT_ADAPTER_PATH && { adapterPath: require.resolve('./lib/build-adapter.mjs') }),
   env: { BUILD_YEAR: String(new Date().getFullYear()) },
   serverExternalPackages: ['mongoose', 'unpdf', 'bcryptjs'],
   async headers() {

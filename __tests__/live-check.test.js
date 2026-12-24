@@ -1,14 +1,17 @@
 /** @jest-environment node */
 import { readFileSync } from 'fs';
 import { checkSite, problemsOf } from '@/lib/live-check';
+import { lockScripts } from '@/lib/content-security-policy';
 import { DEMO_ROLES } from '@/lib/demo/mode';
 
 const SITE = 'https://demo.test';
 let site;
+const html = '<html><head></head><body><script>ours()</script></body></html>';
+const page = () => new Response(lockScripts(html));
 const json = (data, init) => Response.json(data, init);
 beforeEach(() => {
   site = {
-    '/api/health': () => json({ status: 'ok', problems: [], demo: true }), '/': () => new Response('Hi'), '/demo': () => new Response('Hi'), '/login': () => new Response('Hi'),
+    '/api/health': () => json({ status: 'ok', problems: [], demo: true }), '/': page, '/demo': page, '/login': page,
     '/api/auth/demo': () => json({ success: true }, { headers: [['set-cookie', 'accessToken=abc; HttpOnly'], ['set-cookie', 'refreshToken=x']] }),
     '/api/interviews/sessions': ({ headers }) => headers.cookie === 'accessToken=abc' ? json({ sessions: [{}] }) : json({}, { status: 401 }),
   };
@@ -28,6 +31,8 @@ test('a site that works gives no problems, and the main site gets no demo visito
 test.each([
   ['what the site says about itself', { '/api/health': () => json({ problems: ['The AI doesn’t work.', 'A page crashed.'], demo: true }, { status: 503 }) }, ['The AI doesn’t work.', 'A page crashed.']],
   ['a page with an error', { '/': () => new Response('', { status: 500 }) }, ['The page / answers with the error 500.']],
+  ['a page without fingerprints', { '/demo': () => new Response(html) }, [expect.stringMatching(/The page \/demo doesn’t say which scripts/)]],
+  ['a page with a script that isn’t ours', { '/': () => new Response(lockScripts(html).replace('ours', 'theirs')) }, [expect.stringMatching(/The page \/ doesn’t say/)]],
   ['a demo that lets nobody in', { '/api/auth/demo': () => json({ success: false }, { status: 500 }) }, ['Nobody can enter the demo (error 500).']],
   ['a demo without data', { '/api/interviews/sessions': () => json({ sessions: [] }) }, [expect.stringMatching(/no interviews to look at/)]],
   ['a health page that isn’t ours', { '/api/health': () => new Response('<html>', { status: 404 }) }, ['The health page answers with the error 404.']],
