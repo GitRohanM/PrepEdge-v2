@@ -55,7 +55,8 @@ Node 22 is recommended. CI runs 20.x and 22.x, and Mongoose needs at least 20.19
 
 ```sh
 npm ci                 # install
-npm run dev            # http://localhost:3000
+npm run dev:local      # http://localhost:3000 with a temporary database and made-up people
+npm run dev            # the same address with the database in .env, which can be the live one
 npm run lint           # eslint; ignores scratch/
 npm test               # all Jest suites
 npm run build
@@ -65,7 +66,7 @@ npm test -- __tests__/plans.test.js                     # one file
 npm test -- __tests__/plans.test.js -t "part of name"   # one test
 ```
 
-- There is no seed script, and none is needed, because interview questions are generated when the question bank is empty.
+- Try changes with `npm run dev:local` (`scripts/dev-local.mjs`, `lib/demo/local.js`). It never uses the database in `.env`, and switches off every setting in `.env.example` except the AI keys. A new setting that can reach the outside world therefore needs a line in `.env.example`. `lib/demo` files it loads run in plain Node, so their imports need the `.js` ending.
 - `scratch/interview-room/` renders the room pictures in `public/landing/room/`. The app does not import it.
 - Copy `.env.example` to `.env.local` for setup. `GET /api/health` checks MongoDB only.
 - CI also runs `npm audit`, and any finding of any severity fails that job. Vercel deploys every push to `main` without waiting for CI.

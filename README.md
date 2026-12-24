@@ -80,15 +80,16 @@ The app is one Next.js project written in JavaScript, with Mongoose for the data
 
 ## Run it locally
 
-You need Node.js 22, a MongoDB database and a free [Groq](https://console.groq.com) key.
+You need Node.js 22. The database is included: a temporary one with made-up people, which is gone when you stop the app.
 
 ```sh
 git clone https://github.com/GitRohanM/PrepEdge-v2.git
 cd PrepEdge-v2
 npm ci
-cp .env.example .env.local   # then fill in your own values
-npm run dev                  # http://localhost:3000
+npm run dev:local   # http://localhost:3000, and it prints the logins to use
 ```
+
+Add a free [Groq](https://console.groq.com) key as `GROQ_API_KEY` in `.env.local` to get AI scores. To use your own database and services instead, copy `.env.example` to `.env.local`, fill it in and start `npm run dev`.
 
 The [setup guide](docs/setup.md) explains each setting, along with email, sign-in providers, payments, the API and deployment.
 
