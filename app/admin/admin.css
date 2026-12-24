@@ -28,6 +28,7 @@
 .adm-stack { display: grid; align-content: start; gap: 36px; }
 .adm-columns h3 { margin-top: 22px; font-size: 17px; }
 .adm-rows li, .adm-waiting li, .adm-integrations li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 12px; border-top: 1px solid var(--rule); }
+.adm-integrations .adm-tag { flex: none; }
 .adm-rows li > small { flex: none; max-width: 45%; text-align: right; }
 .adm-waiting a { font-size: 17px; font-weight: 600; color: var(--grape); text-decoration: underline; text-underline-offset: 4px; }
 .adm-waiting b { font-stretch: 112%; font-weight: 800; font-size: 26px; }

@@ -26,6 +26,7 @@ export default function PrivacyPage() {
             <li><strong>Interview data:</strong> Your answers, evaluation scores, and session history for feedback and analytics.</li>
             <li><strong>Resume data:</strong> We don&apos;t keep the file you upload or the text in it. We save the result, such as scores and advice, so you can look back at it until you delete it.</li>
             <li><strong>AI coach messages:</strong> On Pro and Elite, we save your recent conversation so your coach can remember it, until you clear it. On Free, we don&apos;t save your messages.</li>
+            <li><strong>Crash reports:</strong> If a page crashes, your browser sends us the address of the page and the technical error message. We don&apos;t save who you are with it.</li>
             <li><strong>Payment data:</strong> Processed through Razorpay. We do not store card details.</li>
           </ul>
         </Section>

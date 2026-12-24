@@ -16,6 +16,7 @@ jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
 jest.mock('@/lib/db', () => ({ connectDB: jest.fn() }));
 jest.mock('@/lib/transaction', () => ({ transaction: changes => changes() }));
 jest.mock('@/lib/middleware', () => ({ requireAuth: jest.fn() }));
+jest.mock('@/lib/service-health', () => ({ serviceHealth: async () => [{ id: 'ai', name: 'The AI', problem: null, okAt: null, failedAt: null }] }));
 jest.mock('@/lib/models', () => {
   const model = () => ({
     find: jest.fn(), findOneAndUpdate: jest.fn(), create: jest.fn(), countDocuments: jest.fn(), aggregate: jest.fn(), distinct: jest.fn(async () => []), exists: jest.fn(),
@@ -160,6 +161,7 @@ test('configuration output exposes labels only and omits secret values', async (
   try {
     const data = await (await settings(req())).json();
     expect(data.integrations).toContainEqual({ name: 'AI interviews', state: 'Configured' });
+    expect(data.health).toMatchObject([{ id: 'ai', problem: null }]);
     expect(JSON.stringify(data)).not.toMatch(/fixture-never-expose|GROQ_API_KEY|ADMIN_SECRET/);
   } finally {
     process.env = previous;

@@ -83,7 +83,7 @@ Open [PrepEdge](http://localhost:3000) and check [the health endpoint](http://lo
 
 [Create a student account](http://localhost:3000/signup), follow the verification link, and [sign in](http://localhost:3000/login). Start a [mock interview](http://localhost:3000/dashboard/interview), submit an answer, and check that feedback appears. With Groq configured, PrepEdge can generate questions from an empty question bank. No seed step is required.
 
-The health endpoint checks MongoDB only. A successful response does not verify email, OAuth, payments, or AI credentials.
+The health endpoint also says whether the AI, voice recognition and the pages work (`problems`). It asks Groq for its list of models at most once an hour, which uses none of your AI requests. It doesn't verify email, OAuth, or payments.
 
 ## Configuration
 
@@ -185,7 +185,7 @@ These are common routes. Follow the links to the handlers for the current inputs
 
 | Workflow | Methods and paths |
 | --- | --- |
-| Database health | [`GET /api/health`](../app/api/health/route.js) |
+| Health of the database, the AI and the pages | [`GET /api/health`](../app/api/health/route.js) |
 | Registration | [`POST /api/auth/register`](../app/api/auth/register/route.js) · [`GET /api/auth/verify-email`](../app/api/auth/verify-email/route.js) · [`POST /api/auth/resend-verification`](../app/api/auth/resend-verification/route.js) |
 | Sessions | [`POST /api/auth/login`](../app/api/auth/login/route.js) · [`GET /api/users/me`](../app/api/users/me/route.js) · [`POST /api/auth/logout`](../app/api/auth/logout/route.js) |
 | Password and account deletion | [`GET`, `PUT` and `DELETE /api/users/account`](../app/api/users/account/route.js) |
@@ -221,6 +221,15 @@ The [CI workflow](../.github/workflows/ci.yml) runs lint, tests, and a productio
 The [Vercel Git integration](https://vercel.com/docs/git) deploys `main` to production for the `prepedge-v2` project. Deployment starts on push, independently of GitHub Actions. After tests and security checks pass, the [workflow](../.github/workflows/ci.yml) asks both sites which commit they run (`commit` in `/api/health`) and waits up to 12 minutes until it is the pushed one, or a newer version of `main`. Any other commit, for example from a branch that isn't merged, fails the check. It needs no Vercel credentials.
 
 If that check fails, open `/api/health` on the site it names and look at the project's deployments on Vercel. If a project gets another name, change it in the workflow.
+
+**How you hear about problems.** The [live check](../.github/workflows/live-check.yml) opens both sites every three hours, the way a visitor does: the pages, `/api/health`, and one visit to the demo as a student. If something is wrong twice within a minute, the run fails, and GitHub sends an email to the person who last changed its schedule. It costs nothing on a public repository.
+
+- In GitHub, under Settings → Notifications → Actions, email must be on. "Only notify for failed workflows" is enough.
+- To see what an alert looks like, open Actions → Live check → Run workflow, and enter a wrong address.
+- To run the same check yourself: `node scripts/check-live.mjs https://your-site.example`
+- **GitHub turns the schedule off after 60 days without a commit in a public repository.** It sends an email first. Turn it on again under Actions → Live check.
+
+What went wrong is also under Admin → Settings. The details are in the project's logs on Vercel, for example `langchain.evaluate_failed` or `browser.page_crashed`.
 
 **Turn off Vercel's own marks on commits.** When several merges arrive together, Vercel builds only the newest and marks the others as failed, although nothing is wrong. `autoJobCancelation` in `vercel.json` is meant to prevent that, but had no effect when it was tried on the Hobby plan. So both projects have their commit status turned off, under Settings → Git. The workflow runs the same build and checks the live sites, so a real failure still shows.
 
