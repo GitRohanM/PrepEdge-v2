@@ -2,11 +2,11 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
 import { LoaderCircle } from 'lucide-react';
 import { signIn } from 'next-auth/react';
 import Logo from '@/components/ui/logo';
 import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler';
+import { MainSiteLink } from '@/components/ui/main-site-link';
 
 const GoogleIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 48 48">
@@ -36,7 +36,7 @@ export function AuthLayout({ title, subtitle, children, back, step }) {
           {subtitle && <p className="account-subtitle">{subtitle}</p>}
           {children}
         </section>
-        <footer><Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy policy</Link> · <Link href="/contact">Help</Link></footer>
+        <footer><MainSiteLink href="/terms">Terms</MainSiteLink> · <MainSiteLink href="/privacy">Privacy policy</MainSiteLink> · <MainSiteLink href="/contact">Help</MainSiteLink></footer>
       </div>
       <aside className="account-visual">
         <Image alt="" src="/landing/room/seat.webp" width={1920} height={1080} unoptimized />

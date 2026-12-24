@@ -10,6 +10,7 @@ import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler';
 import { ProfileAvatar } from '@/components/ui/profile-avatar';
 import { NotificationBell } from '@/components/ui/notification-bell';
 import { ErrorCard } from '@/components/ui/error-card';
+import { MainSiteLink } from '@/components/ui/main-site-link';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { dashboardPath } from '@/lib/dashboard-path';
 import { DRAFT_KEY } from '@/components/practice/round';
@@ -61,7 +62,7 @@ function AccountMenu({ user, basePath, roleName, logout, compact = false }) {
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild><Link href={profile}><User size={16} /> Profile settings</Link></DropdownMenuItem>
         {basePath === '/dashboard' && <DropdownMenuItem asChild><Link href="/dashboard/billing"><CreditCard size={16}/> Billing & plan</Link></DropdownMenuItem>}
-        <DropdownMenuItem asChild><Link href="/contact"><LifeBuoy size={16}/> Contact support</Link></DropdownMenuItem>
+        <DropdownMenuItem asChild><MainSiteLink href="/contact"><LifeBuoy size={16}/> Contact support</MainSiteLink></DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={logout} className="text-red-600"><LogOut size={16} /> Log out</DropdownMenuItem>
       </DropdownMenuContent>

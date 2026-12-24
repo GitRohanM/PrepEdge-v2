@@ -1,7 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import { DemoNote } from '@/components/demo/DemoNote';
+import { MainSiteLink } from '@/components/ui/main-site-link';
 import { DEMO } from '@/lib/demo/mode';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -131,7 +131,7 @@ export default function BillingPage() {
           <h2>We’re checking your payment</h2>
           <p>{unconfirmed.message} Please don’t pay again yet. If money left your account, your plan should start within a few minutes.</p>
           <div><button type="button" className="ink-button small" disabled={checking} onClick={checkAgain}>{checking ? 'Checking…' : 'Check again'}</button>
-            <Link className="ink-button small outline-button" href="/contact?subject=Help%20with%20a%20plan%20payment">Contact us</Link></div>
+            <MainSiteLink className="ink-button small outline-button" href="/contact?subject=Help%20with%20a%20plan%20payment">Contact us</MainSiteLink></div>
           <p>Order {unconfirmed.orderId}</p>
         </section>
       )}
@@ -169,7 +169,7 @@ export default function BillingPage() {
       <section>
         <h2>Payments</h2>
         <Payments history={history} />
-        <p className="billing-help">Need an invoice or a refund? <Link href="/contact?subject=Help%20with%20a%20plan%20payment">Contact us</Link></p>
+        <p className="billing-help">Need an invoice or a refund? <MainSiteLink href="/contact?subject=Help%20with%20a%20plan%20payment">Contact us</MainSiteLink></p>
       </section>
 
       {switching && <Confirm title={`Switch to ${PLANS[switching].name}?`} action="Continue to payment" onClose={() => setSwitching('')} onConfirm={() => pay(switching, cycle)}

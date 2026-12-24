@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect } from 'react';
 import Logo from '@/components/ui/logo';
+import { MainSiteLink } from '@/components/ui/main-site-link';
 
 export default function ErrorPage({ error, reset }) {
   useEffect(() => {
@@ -17,7 +17,7 @@ export default function ErrorPage({ error, reset }) {
   }, [error]);
   return <main className="status-page"><Logo />
     <h1 className="public-title">Something went wrong</h1>
-    <p>Try again or <Link href="/contact" className="text-link">contact support</Link> if this keeps happening.</p>
+    <p>Try again or <MainSiteLink href="/contact" className="text-link">contact support</MainSiteLink> if this keeps happening.</p>
     <button className="ink-button" onClick={reset}>Try again</button>
   </main>;
 }

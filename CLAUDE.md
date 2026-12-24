@@ -146,6 +146,8 @@ The look is a blue room: blue is the room, and yellow is only for the candidate'
 
 Every page is built once for everybody, and Vercel serves it from near the visitor; only `app/api` runs for each request. So a page can't use `cookies()`, `headers()` or `searchParams`, and `useSearchParams` in a public page would leave it empty until the JavaScript has loaded. Read the address with `AddressParams` (`components/ui/address-params.jsx`) instead. `scripts/check-static.mjs` checks this after the build in CI. What depends on today, such as the year in the footer, has to be corrected in the browser.
 
+The browser may only use the addresses in `lib/content-security-policy.js`, so a new outside service needs a line there; the console says what was blocked. After the build, `scripts/lock-scripts.mjs` (`postbuild`) writes the fingerprints of each page's inline scripts into the page, and no other inline script runs. In development only the header applies. Links to a page that the demo doesn't have, such as Contact, use `MainSiteLink`.
+
 Styling combines Tailwind with CSS variables from `app/globals.css` and `app/design.css`. `app/workspace.css` and `app/public.css` cover the dashboard and public pages, and some routes add their own CSS file.
 
 ### Personal details
