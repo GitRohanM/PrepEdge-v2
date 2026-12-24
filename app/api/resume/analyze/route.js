@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Resume, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
+import { pdfText } from '@/lib/read-pdf';
 import { analyzeResume } from '@/services/langchain';
 import { applyRouteRateLimit, jsonError } from '@/lib/api';
 import { logError, logWarn } from '@/lib/logger';
@@ -91,14 +92,11 @@ export async function POST(request) {
       return NextResponse.json({ success:false, message:'Only PDF and TXT resumes are supported' }, { status:400 });
 
     const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
     let resumeText = '';
 
     if (file.type === 'application/pdf') {
       try {
-        const pdfParse = (await import('pdf-parse')).default;
-        const parsed = await pdfParse(buffer);
-        resumeText = parsed.text || '';
+        resumeText = await pdfText(bytes);
       } catch (parseErr) {
         logWarn('resume.pdf_parse_failed', { message: parseErr.message, file: file.name });
         return NextResponse.json({
@@ -107,10 +105,10 @@ export async function POST(request) {
         }, { status: 422 });
       }
     } else {
-      resumeText = buffer.toString('utf-8');
+      resumeText = Buffer.from(bytes).toString('utf-8');
     }
 
-    // pdf-parse returns "" for image-based / scanned PDFs (no embedded text layer)
+    // A scanned PDF holds a picture of the text, so there is nothing to read
     if (!resumeText || resumeText.trim().length < MIN_RESUME_TEXT_CHARS) {
       return NextResponse.json({
         success: false,
@@ -147,13 +145,12 @@ export async function POST(request) {
     // Calibrate scores to ensure complete mathematical and logical alignment
     analysis = calibrateResumeScores(analysis);
 
+    // Only the result is kept: not the resume's text, and not the contact details in it.
     const resume = await Resume.create({
       user: auth.userId,
       originalFilename: file.name,
       fileSize: file.size,
       targetRole,
-      rawText: resumeText.substring(0, 5000),
-      extracted: analysis.extracted || {},
       scores: analysis.scores || {},
       matchedSkills: analysis.matchedSkills || [],
       missingSkills: analysis.missingSkills || [],

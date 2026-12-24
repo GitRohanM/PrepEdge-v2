@@ -7,7 +7,8 @@ import { releaseBookedSlot, withCalendar } from '@/lib/booking-payments';
 import { formatBooking } from '@/lib/booking-time';
 import { meetingUrl } from '@/lib/interviewer-agenda';
 import { logError } from '@/lib/logger';
-import { safeJson, sendNotification } from '@/lib/api';
+import { jsonError, safeJson, sendNotification } from '@/lib/api';
+import { bookingUpdateSchema, parseWithSchema } from '@/lib/validation';
 
 export async function GET(request) {
   const auth = await requireAuth(request);
@@ -77,20 +78,19 @@ const transitions = {
 export async function PUT(request) {
   const auth = await requireAuth(request, { accountType: 'interviewer', requireActive: true, requireVerified: true });
   if (auth.error) return auth.error;
-  const { id, status, meetingLink, interviewerNotes } = await safeJson(request) || {};
-  const transition = typeof status === 'string' && Object.hasOwn(transitions, status) ? transitions[status] : null;
-  if (typeof id !== 'string' || !/^[a-f0-9]{24}$/i.test(id) || (status !== undefined && !transition)) {
-    return NextResponse.json({ success: false, message: 'Invalid booking or status.' }, { status: 400 });
-  }
+  const parsed = parseWithSchema(bookingUpdateSchema, await safeJson(request));
+  if (!parsed.success) return jsonError(parsed.message);
+  const { id, status, meetingLink, interviewerNotes } = parsed.data;
+  const transition = transitions[status];
   const updates = {};
   if (transition) updates.status = status;
-  if (typeof meetingLink === 'string') {
-    if (meetingLink.trim() && !meetingUrl(meetingLink)) {
+  if (meetingLink !== undefined) {
+    if (meetingLink && !meetingUrl(meetingLink)) {
       return NextResponse.json({ success: false, message: 'Enter a valid meeting URL.' }, { status: 400 });
     }
-    updates.meetingLink = meetingLink.trim();
+    updates.meetingLink = meetingLink;
   }
-  if (typeof interviewerNotes === 'string') updates.interviewerNotes = interviewerNotes.trim();
+  if (interviewerNotes !== undefined) updates.interviewerNotes = interviewerNotes;
   if (!Object.keys(updates).length) {
     return NextResponse.json({ success: false, message: 'No booking changes supplied.' }, { status: 400 });
   }

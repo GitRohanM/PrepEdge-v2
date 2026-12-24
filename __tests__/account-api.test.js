@@ -5,10 +5,12 @@ import { POST as upload } from '@/app/api/users/profile-photo/route';
 import { Notification, User } from '@/lib/models';
 import { photoProblem } from '@/lib/photo-rules';
 
+jest.mock('next/server', () => ({ ...jest.requireActual('next/server'), after: jest.fn() }));
 jest.mock('fs/promises', () => ({ mkdir: jest.fn(), writeFile: jest.fn() }));
 jest.mock('@/lib/db', () => ({ connectDB: jest.fn() }));
+jest.mock('@/lib/rate-limit', () => ({ applyRateLimit: async () => ({ ok: true }) }));
 jest.mock('@/lib/middleware', () => ({ requireAuth: jest.fn(async () => ({ userId: 'me' })) }));
-jest.mock('@/lib/models', () => ({ Notification: { find: jest.fn(), countDocuments: jest.fn(async () => 14), updateMany: jest.fn(), findOneAndDelete: jest.fn() }, User: { findByIdAndUpdate: jest.fn() } }));
+jest.mock('@/lib/models', () => ({ Notification: { find: jest.fn(), countDocuments: jest.fn(async () => 14), updateMany: jest.fn(), findOneAndDelete: jest.fn() }, User: { findByIdAndUpdate: jest.fn(), findById: jest.fn(() => ({ lean: async () => null })) } }));
 
 beforeEach(() => jest.clearAllMocks());
 const send = (method, body) => new Request('http://test/api/notifications', { method, headers: { 'Content-Type': 'application/json' }, body });
@@ -36,7 +38,7 @@ describe('profile photo', () => {
   const photo = (name, type) => { const form = new FormData(); form.append('file', new File(['x'], name, { type })); return new Request('http://test/api', { method: 'POST', body: form }); };
 
   test('the saved name never uses the visitor’s extension, and SVG is refused', async () => {
-    User.findByIdAndUpdate.mockReturnValue({ lean: async () => null });
+    User.findByIdAndUpdate.mockReturnValue({ select: () => ({ lean: async () => null }) });
     const data = await (await upload(photo('page.html', 'image/png'))).json();
     expect(data.profilePhoto).toMatch(/\.png$/);
     expect((await upload(photo('a.svg', 'image/svg+xml'))).status).toBe(400);
@@ -44,7 +46,7 @@ describe('profile photo', () => {
 
   test('the page and the server follow the same rules', async () => {
     const sized = (type, size) => { const file = new File([new Uint8Array(size)], 'me', { type }); const form = new FormData(); form.append('file', file); return [photoProblem(file), new Request('http://test/api', { method: 'POST', body: form })]; };
-    User.findByIdAndUpdate.mockReturnValue({ lean: async () => null });
+    User.findByIdAndUpdate.mockReturnValue({ select: () => ({ lean: async () => null }) });
     for (const [type, size, allowed] of [['image/webp', 2 * 1024 * 1024, true], ['image/png', 2 * 1024 * 1024 + 1, false], ['image/gif', 10, false], ['', 10, false], ['constructor', 10, false]]) {
       const [problem, request] = sized(type, size);
       expect([type, problem === null, (await upload(request)).status]).toEqual([type, allowed, allowed ? 200 : 400]);

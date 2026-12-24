@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Session, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
+import { objectId } from '@/lib/admin/server';
+import { jsonError } from '@/lib/api';
 import { logError } from '@/lib/logger';
 
 export async function GET(request) {
@@ -14,7 +16,8 @@ export async function GET(request) {
     const url       = new URL(request.url);
     const sessionId = url.searchParams.get('sessionId');
 
-    if (sessionId) {
+    if (sessionId !== null) {
+      if (!objectId(sessionId)) return jsonError('Choose an interview first.');
       const session = await Session.findById(sessionId).lean();
 
       // Always verify the session belongs to the requesting user

@@ -8,6 +8,7 @@ import { CommunityPost, JobListing, Resource } from '@/lib/models';
 
 jest.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 jest.mock('@/lib/db', () => ({ connectDB: jest.fn() }));
+jest.mock('@/lib/rate-limit', () => ({ applyRateLimit: async () => ({ ok: true }) }));
 jest.mock('@/lib/middleware', () => ({ requireAuth: jest.fn() }));
 jest.mock('@/lib/models', () => ({
   CommunityPost: { find: jest.fn(), countDocuments: jest.fn(), findOneAndUpdate: jest.fn(), findByIdAndUpdate: jest.fn() },

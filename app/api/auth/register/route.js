@@ -2,7 +2,7 @@ import { mailConfigured, sendVerificationEmail } from '@/lib/email';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
-import crypto from 'crypto';
+import { newEmailCode } from '@/lib/email-codes';
 import { applyRouteRateLimit, getRequestMeta, isValidEmail, normalizeEmail, safeJson } from '@/lib/api';
 import { logError, logInfo } from '@/lib/logger';
 import { parseWithSchema, registerSchema } from '@/lib/validation';
@@ -58,7 +58,7 @@ export async function POST(request) {
     if (exists)
       return NextResponse.json({ success: false, message: 'An account with this email already exists' }, { status: 409 });
 
-    const verificationToken   = crypto.randomBytes(32).toString('hex');
+    const { code, hash } = newEmailCode();
     const verificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
     const type = accountType || 'student';
@@ -92,14 +92,14 @@ export async function POST(request) {
       companyDescription: companyDescription || '',
       // auth
       isVerified: false,
-      verificationToken,
+      verificationToken: hash,
       verificationExpires,
       // Interviewers need admin approval before they can accept bookings
       isActive: true,
     });
 
     try {
-      await sendVerificationEmail(trimmedName, email, verificationToken);
+      await sendVerificationEmail(trimmedName, email, code);
     } catch (e) {
       logError('auth.register_email_failed', { ...getRequestMeta(request), message: e.message });
       return NextResponse.json({ success: false, message: 'Account created, but email delivery failed. Request a new verification email from sign-in.' }, { status: 502 });

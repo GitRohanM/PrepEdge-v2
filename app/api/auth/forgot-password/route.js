@@ -2,7 +2,7 @@ import { mailConfigured, sendPasswordResetEmail } from '@/lib/email';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
-import crypto from 'crypto';
+import { newEmailCode } from '@/lib/email-codes';
 import { applyRouteRateLimit, safeJson, normalizeEmail } from '@/lib/api';
 import { logError } from '@/lib/logger';
 import { refuseInDemo } from '@/lib/demo/rules';
@@ -30,15 +30,15 @@ export async function POST(request) {
     // Always return success — don't reveal if email exists
     if (!user) return NextResponse.json({ success: true });
 
-    const token   = crypto.randomBytes(32).toString('hex');
+    const { code, hash } = newEmailCode();
     const expires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
-    user.resetPasswordToken   = token;
+    user.resetPasswordToken   = hash;
     user.resetPasswordExpires = expires;
     await user.save({ validateBeforeSave: false });
 
     // Keep the same response for registered and unknown addresses.
-    await sendPasswordResetEmail(user.name, user.email, token).catch(() => {
+    await sendPasswordResetEmail(user.name, user.email, code).catch(() => {
       logError('auth.reset_email_failed', {});
     });
 

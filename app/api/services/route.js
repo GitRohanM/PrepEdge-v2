@@ -3,7 +3,8 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { InterviewerService } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
-import { clampNumber, safeJson } from '@/lib/api';
+import { applyRouteRateLimit, clampNumber, jsonError, safeJson } from '@/lib/api';
+import { parseWithSchema, serviceSchema } from '@/lib/validation';
 import { objectId } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';
@@ -31,16 +32,18 @@ export async function GET(request) {
 export async function POST(request) {
   const auth = await requireAuth(request, { accountType: 'interviewer', requireActive: true, requireVerified: true });
   if (auth.error) return auth.error;
+  const parsed = parseWithSchema(serviceSchema, await safeJson(request));
+  if (!parsed.success) return jsonError(parsed.message);
+  const { type, description } = parsed.data;
+  const duration = clampNumber(parsed.data.duration, 15, 180);
+  const price = clampNumber(parsed.data.price, 1, 50000);
+  if (!duration || !price) return jsonError('Enter a length and a price.');
+  const limited = await applyRouteRateLimit(request, 'services:add', {
+    subject: auth.userId, limit: 30, windowMs: 60 * 60 * 1000, message: 'You’ve added many services in the last hour. Please try again later.',
+  });
+  if (limited) return limited;
   await connectDB();
-  const body = await safeJson(request);
-  if (!body) return NextResponse.json({ success: false, message: 'Invalid request body' }, { status: 400 });
-  const type = String(body.type || '').trim();
-  const duration = clampNumber(body.duration, 15, 180);
-  const price = clampNumber(body.price, 1, 50000);
-  const description = String(body.description || '').trim();
-  if (!type || !duration || !price)
-    return NextResponse.json({ success: false, message: 'Type, duration and price are required' }, { status: 400 });
-  const service = await InterviewerService.create({ interviewer: auth.userId, type, duration: Number(duration), price: Number(price), description: description || '' });
+  const service = await InterviewerService.create({ interviewer: auth.userId, type, duration, price, description });
   return NextResponse.json({ success: true, service }, { status: 201 });
 }
 

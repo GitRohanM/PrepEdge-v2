@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Resource } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
-import { safeJson } from '@/lib/api';
+import { applyRouteRateLimit, safeJson } from '@/lib/api';
 import { searchFilter } from '@/lib/admin/server';
 import { resourceTopics, resourceTypes } from '@/lib/resources';
 import { logError } from '@/lib/logger';
@@ -98,6 +98,11 @@ export async function POST(request) {
       const message = parsed.error.issues[0]?.message || 'Validation failed';
       return NextResponse.json({ success: false, message }, { status: 400 });
     }
+
+    const limited = await applyRouteRateLimit(request, 'resources:share', {
+      subject: auth.userId, limit: 10, windowMs: 60 * 60 * 1000, message: 'You’ve shared a lot in the last hour. Please try again later.',
+    });
+    if (limited) return limited;
 
     const { title, url, description, type, category, tags } = parsed.data;
 

@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Booking, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
+import { objectId } from '@/lib/admin/server';
+import { jsonError, safeJson } from '@/lib/api';
+import { logError } from '@/lib/logger';
 
 export async function POST(request) {
   const auth = await requireAuth(request, { accountType: 'student' });
@@ -9,11 +12,8 @@ export async function POST(request) {
 
   try {
     await connectDB();
-    const { bookingId, rating } = await request.json();
-
-    if (!bookingId) {
-      return NextResponse.json({ success: false, message: 'Booking ID is required' }, { status: 400 });
-    }
+    const { bookingId, rating } = await safeJson(request) || {};
+    if (!objectId(bookingId)) return jsonError('Choose a session to rate.');
 
     const ratingVal = parseInt(rating, 10);
     if (isNaN(ratingVal) || ratingVal < 1 || ratingVal > 5) {
@@ -57,6 +57,7 @@ export async function POST(request) {
       newAverageRating: newAvg
     });
   } catch (err) {
-    return NextResponse.json({ success: false, message: err.message || 'Failed to submit rating' }, { status: 500 });
+    logError('bookings.rate_failed', { message: err.message });
+    return jsonError('We couldn’t save your rating. Please try again.', 500);
   }
 }

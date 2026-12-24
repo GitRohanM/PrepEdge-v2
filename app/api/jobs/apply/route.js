@@ -3,7 +3,8 @@ import { connectDB } from '@/lib/db';
 import { JobListing, JobApplication, User } from '@/lib/models';
 import { applicationScore } from '@/lib/application-score';
 import { listingState } from '@/lib/hiring';
-import { jsonError, safeJson } from '@/lib/api';
+import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
+import { applicationSchema, parseWithSchema } from '@/lib/validation';
 import { requireAuth } from '@/lib/middleware';
 import { transaction } from '@/lib/transaction';
 
@@ -23,10 +24,15 @@ async function agreedScore(userId, shownScore) {
 export async function POST(request) {
   const auth = await requireAuth(request, { accountType: 'student' });
   if (auth.error) return auth.error;
-  await connectDB();
 
-  const { jobId, message, shareScore, shownScore } = await safeJson(request) || {};
-  if (typeof jobId !== 'string' || !/^[a-f\d]{24}$/i.test(jobId)) return NextResponse.json({ success:false, message:'Job ID required' }, { status:400 });
+  const parsed = parseWithSchema(applicationSchema, await safeJson(request));
+  if (!parsed.success) return jsonError(parsed.message);
+  const { jobId, message, shareScore, shownScore } = parsed.data;
+  const limited = await applyRouteRateLimit(request, 'jobs:apply', {
+    subject: auth.userId, limit: 30, windowMs: 60 * 60 * 1000, message: 'You’ve applied for many jobs in the last hour. Please try again later.',
+  });
+  if (limited) return limited;
+  await connectDB();
 
   const [user, job] = await Promise.all([
     User.findById(auth.userId).lean(),

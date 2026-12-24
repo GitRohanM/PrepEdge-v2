@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
 import { jsonError } from '@/lib/api';
+import { hashOfCode } from '@/lib/email-codes';
 import { logError } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +14,7 @@ export async function GET(request) {
     if (!token)
       return NextResponse.json({ success: false, message: 'Invalid token' }, { status: 400 });
 
-    const user = await User.findOne({ verificationToken: token }).select('isVerified verificationExpires').lean();
+    const user = await User.findOne({ verificationToken: hashOfCode(token) }).select('isVerified verificationExpires').lean();
     if (!user)
       return NextResponse.redirect(new URL('/login?verified=invalid', request.url));
     if (user.isVerified)
