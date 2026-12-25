@@ -1,6 +1,7 @@
 'use client';
 
-import { useContext, useEffect, useEffectEvent, useReducer, useRef } from 'react';
+import { useContext, useEffect, useEffectEvent, useReducer, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { InterviewRequest } from '@/components/student/interview-request';
 import { Setup } from '@/components/practice/Setup';
@@ -18,6 +19,17 @@ const post = (url, body) => fetchWithSession(url, {
   method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 });
 
+const load = (url, signal) => fetchWithSession(url, { credentials: 'include', signal }).then(response => response.json()).catch(() => null);
+
+/** The latest finished round, if one of its questions was answered twice. The demo's entrance leads here. */
+async function latestComparison(signal) {
+  const list = await load('/api/interviews/sessions?status=completed&limit=1', signal);
+  const id = list?.sessions?.[0]?._id;
+  const session = id && (await load('/api/report?sessionId=' + id, signal))?.session;
+  const index = session ? session.answers.findIndex(({ retry }) => retry?.evaluation) : -1;
+  return index === -1 ? null : { session, index };
+}
+
 // The role in the student's profile is chosen first.
 const roundFor = user => ({ ...initialRound, config: { ...initialRound.config, role: practiceRole(user?.role) || initialRound.config.role } });
 
@@ -25,6 +37,8 @@ export default function InterviewPage() {
   const user = useWorkspaceUser();
   const [round, dispatch] = useReducer(roundReducer, user, roundFor);
   const request = useContext(InterviewRequest);
+  const show = useSearchParams().get('show');
+  const [comparing] = useState(show === 'comparison'); // it stays true after the address has been cleaned
   const pending = useRef(null);
   const busy = useRef(false);
 
@@ -75,12 +89,18 @@ export default function InterviewPage() {
       dispatch({ type: 'configure', config: pending.current.settings });
     }
     const controller = new AbortController();
-    fetchWithSession('/api/interviews/sessions?status=in_progress', { credentials: 'include', signal: controller.signal })
-      .then(response => response.json())
-      .catch(() => null)
-      .then(result => { if (!controller.signal.aborted) finishCheck(result); });
+    const { signal } = controller;
+    (async () => {
+      const found = comparing && await latestComparison(signal);
+      const result = found ? null : await load('/api/interviews/sessions?status=in_progress', signal);
+      if (signal.aborted) return;
+      if (!found) return finishCheck(result);
+      // Otherwise a refresh would show the comparison again, even in the middle of a new round.
+      window.history.replaceState(null, '', window.location.pathname);
+      dispatch({ type: 'opened', ...found });
+    })();
     return () => controller.abort();
-  }, [request]);
+  }, [request, comparing]);
 
   const discard = () => once(async () => {
     try {

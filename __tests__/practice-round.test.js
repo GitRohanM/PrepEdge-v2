@@ -1,8 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import InterviewPage from '@/app/dashboard/interview/page';
+import { useSearchParams } from 'next/navigation';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { DRAFT_KEY, initialRound, roundReducer, skillAverages } from '@/components/practice/round';
 
+jest.mock('next/navigation', () => ({ useSearchParams: jest.fn(() => new URLSearchParams()) }));
 jest.mock('@/components/layout/DashboardShell', () => ({ useWorkspaceUser: jest.fn() }));
 
 const evaluation = { score: 72, feedback: 'Clear answer.', strengths: ['Good example'], improvements: ['Name a trade-off'], conceptUnderstanding: 80, communicationClarity: 60, problemSolvingApproach: 70, realWorldApplication: 90, modelUsed: 'groq/test' };
@@ -299,6 +301,32 @@ describe('trying a question again', () => {
     expect(screen.getByText('Clear answer.')).toBeVisible();
     press('Next question');
     expect(screen.getByLabelText('Your answer')).toHaveValue('');
+  });
+});
+
+describe('a link to the comparison', () => {
+  beforeEach(() => useSearchParams.mockReturnValue(new URLSearchParams('show=comparison')));
+  afterEach(() => useSearchParams.mockReturnValue(new URLSearchParams()));
+  const saved = retry => ({ success: true, session: { _id: 's9', role: 'Frontend Engineer', difficulty: 'Medium', summary, answers: [
+    { questionText: questions[0].text, userAnswer: 'A first answer.', evaluation },
+    { questionText: questions[1].text, userAnswer: 'A weak answer.', evaluation: { ...evaluation, score: 58 }, retry },
+  ] } });
+  const latest = { success: true, sessions: [{ _id: 's9' }] };
+
+  test('opens the latest round at the question that was answered twice', async () => {
+    const calls = server({ sessions: latest, report: saved({ userAnswer: 'A better answer.', evaluation: { ...evaluation, score: 83 } }) });
+    render(<InterviewPage />);
+    expect(await screen.findByRole('heading', { name: 'Up 25 points.' })).toBeVisible();
+    for (const text of [questions[1].text, 'A weak answer.', 'A better answer.']) expect(screen.getByText(text)).toBeVisible();
+    expect(calls('report')[0][0]).toContain('sessionId=s9');
+    press('Back to your results');
+    expect(screen.getByRole('heading', { name: 'You scored 72 out of 100.' })).toBeVisible();
+  });
+
+  test('leads to the normal start when nothing was answered twice', async () => {
+    server({ sessions: calls => calls.at(-1)[0].includes('in_progress') ? { success: true, sessions: [] } : latest, report: saved() });
+    render(<InterviewPage />);
+    expect(await screen.findByRole('button', { name: 'Take a seat' })).toBeEnabled();
   });
 });
 

@@ -12,8 +12,8 @@ PrepEdge is a full-stack web app for people preparing for job interviews. Studen
 
 ## See it in one minute
 
-1. Open the [demo](https://prepedge-demo.vercel.app/demo) and choose **Student**.
-2. Press **Take a seat** and give the first question a vague answer. Then press **Try again** and use a real example. The two scores appear side by side.
+1. Open the [demo](https://prepedge-demo.vercel.app/demo) and press **View a sample comparison**: one question answered twice, with 58 and then 83 points.
+2. To do it yourself, go back, press **Try an interview** and give the first question a vague answer. Then press **Try again** and use a real example. The two scores appear side by side.
 3. Press **Switch role** to see the same product as an interviewer, a company or an admin.
 
 Everyone in the demo is made up, and it has its own database. You get your own student account, so nobody else can change it.

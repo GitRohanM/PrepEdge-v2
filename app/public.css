@@ -119,5 +119,11 @@ h1 + .form-stack { margin-top: 25px; }
   .inquiry-types button { padding: 12px 5px; font-size: 12px; gap: 5px; justify-content: center; }
   .billing-cycle button { padding: 8px 12px; }
 }
-.demo-roles .demo-note { margin-top: 8px; font-weight: 650; color: var(--ink); }
+.demo-preview .room { min-height: max(600px, 100svh); }
+.demo-shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.demo-shortcuts > :first-child, .demo-shortcuts p { grid-column: 1 / -1; }
+.demo-shortcuts p { margin-bottom: 8px; color: var(--copy); }
+.demo-shortcuts button:disabled { cursor: progress; }
+.demo-shortcuts + .form-error { margin-top: 12px; }
+.room-theme .demo-choose { margin: 36px 0 14px; font-size: 22px; }
 .demo-roles button:disabled { cursor: progress; }

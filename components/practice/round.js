@@ -28,6 +28,8 @@ export const initialRound = {
 const reviewPhase = question => question.retry ? 'compare' : 'feedback';
 const nextUnanswered = questions => questions.findIndex(question => !question.evaluation);
 
+const asked = ({ questionText, category, difficulty, answer, evaluation, retry }) => ({ text: questionText, category, difficulty, answer, evaluation, retry });
+
 /** Every change to a practice round goes through here, so two steps can never be active at once. */
 export function roundReducer(state, action) {
   switch (action.type) {
@@ -43,7 +45,7 @@ export function roundReducer(state, action) {
       return { ...state, phase: 'setup', error: action.error || '', limited: Boolean(action.limited) };
     case 'resume': {
       const { open } = state;
-      const questions = open.questions.map(({ questionText, category, difficulty, answer, evaluation, retry }) => ({ text: questionText, category, difficulty, answer, evaluation, retry }));
+      const questions = open.questions.map(asked);
       const next = nextUnanswered(questions);
       const retrying = Boolean(questions[action.retry]?.evaluation); // a second try was cut short
       return {
@@ -53,6 +55,14 @@ export function roundReducer(state, action) {
         retrying,
         index: retrying ? action.retry : next === -1 ? questions.length - 1 : next,
         phase: next === -1 && !retrying ? reviewPhase(questions.at(-1)) : 'question',
+      };
+    }
+    case 'opened': { // a finished round from the server, at a question that was answered twice
+      const { session, index } = action;
+      const questions = session.answers.map(({ userAnswer, retry, ...answer }) => asked({ ...answer, answer: userAnswer, retry: retry && { answer: retry.userAnswer, evaluation: retry.evaluation } }));
+      return {
+        ...state, phase: 'compare', open: null, error: '', sessionId: session._id, questions, index, summary: session.summary,
+        config: { ...state.config, role: session.role, difficulty: session.difficulty },
       };
     }
     case 'discarded':
