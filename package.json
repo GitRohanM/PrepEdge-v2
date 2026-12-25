@@ -14,6 +14,7 @@
     "test:coverage": "jest --coverage --coverageDirectory=coverage",
     "test:ci": "jest --ci",
     "test:browser": "playwright test",
+    "bench:judge": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON bench/judge/run.mjs",
     "check": "npm run lint && npm run build && npm run test"
   },
   "dependencies": {
