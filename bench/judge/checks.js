@@ -1,0 +1,92 @@
+import { LEVELS } from './examples.js';
+
+// One band of the scoring rules is 10 to 20 points wide. The same answer should not move by a whole band.
+export const STEADY = 10;
+
+const average = numbers => numbers.reduce((sum, number) => sum + number, 0) / numbers.length;
+const rounded = number => Math.round(number * 10) / 10;
+/** One number for an example: the average, if it was scored twice. Null without a score. */
+export const scoreOf = row => row?.scores.length ? rounded(average(row.scores)) : null;
+const spreadOf = ({ scores }) => Math.max(...scores) - Math.min(...scores);
+
+/**
+ * Judges the examiner. `rows` are examples with their `scores`.
+ * `passed` is null when a missing score leaves it open, because a check that didn't run has not passed.
+ */
+export function checkScores(rows) {
+  const ordered = [...new Set(rows.filter(({ level }) => level).map(({ of }) => of))].map(of => {
+    const scores = LEVELS.map(level => scoreOf(rows.find(row => row.of === of && row.level === level)));
+    const known = scores.filter(score => score !== null);
+    const wrong = known.some((score, at) => at > 0 && score >= known[at - 1]); // clear even while another score is missing
+    return { name: `${of}: strong > average > weak`, passed: wrong ? false : scores.includes(null) ? null : true, found: scores.map(score => score ?? '?').join(' > ') };
+  });
+  const special = rows.filter(({ range }) => range).map(row => {
+    const [low, high] = row.range, score = scoreOf(row);
+    return { name: `${row.id}: ${low === high ? low : `${low} to ${high}`}`, passed: score === null ? null : row.scores.every(one => one >= low && one <= high), found: String(score ?? '?') };
+  });
+  const steady = rows.filter(({ planned }) => planned > 1).map(row => {
+    const both = row.scores.length > 1;
+    return { name: `${row.id}: twice, at most ${STEADY} apart`, passed: both ? spreadOf(row) <= STEADY : null, found: row.scores.join(' and ') || '?' };
+  });
+  return [...ordered, ...special, ...steady];
+}
+
+/** How far apart the levels are, and how much one answer moves by chance. A gap smaller than the spread proves little. */
+export function measure(rows) {
+  const spreads = rows.filter(({ scores }) => scores.length > 1).map(spreadOf);
+  const gaps = rows.flatMap(row => {
+    const lower = row.level && LEVELS[LEVELS.indexOf(row.level) + 1]; // nothing comes below "weak", and special cases have no level
+    const next = lower && rows.find(({ of, level }) => of === row.of && level === lower);
+    return next && scoreOf(row) !== null && scoreOf(next) !== null ? [rounded(scoreOf(row) - scoreOf(next))] : [];
+  });
+  return {
+    scoredTwice: spreads.length,
+    averageSpread: spreads.length ? rounded(average(spreads)) : null,
+    largestSpread: spreads.length ? Math.max(...spreads) : null,
+    smallestGap: gaps.length ? Math.min(...gaps) : null,
+  };
+}
+
+/** What gets saved. The answers are left out, because `mark` shows whether they are still the same. */
+export function makeResult({ rows, date, commit, changed, model, requests, unusable = 0, tokens, stopped = null }) {
+  const checks = checkScores(rows);
+  const complete = rows.every(({ scores, planned }) => scores.length === planned);
+  return {
+    date: date.toISOString(), commit, changed, model, requests, unusable, tokens, complete,
+    stopped: complete ? null : stopped, // the limit can also be reached with the last answer
+    passed: checks.filter(({ passed }) => passed).length, failed: checks.filter(({ passed }) => passed === false).length, notChecked: checks.filter(({ passed }) => passed === null).length,
+    ...measure(rows), checks,
+    rows: rows.map(({ id, of, level, range, mark, planned, scores }) => ({ id, of, level, range, mark, planned, scores })),
+  };
+}
+
+const table = lines => {
+  const widths = lines[0].map((_, column) => Math.max(...lines.map(line => String(line[column]).length)));
+  return lines.map(line => line.map((cell, column) => String(cell).padEnd(widths[column])).join('  ').trimEnd());
+};
+const signed = number => number > 0 ? `+${number}` : String(number);
+const version = ({ commit, changed }) => commit + (changed ? ' with uncommitted changes' : '');
+
+/** The report as text. `before` is an earlier result, or null. */
+export function describeResult(result, before = null) {
+  const change = row => {
+    const old = before?.rows.find(({ id }) => id === row.id);
+    if (!old || scoreOf(old) === null || scoreOf(row) === null) return '';
+    return old.mark === row.mark ? signed(rounded(scoreOf(row) - scoreOf(old))) : 'other text';
+  };
+  const { scoredTwice, averageSpread, largestSpread, smallestGap } = result;
+  return [
+    `AI examiner: ${result.model}, commit ${version(result)}, ${result.date.slice(0, 16).replace('T', ' ')} UTC`,
+    '',
+    ...table([['Example', 'Scores', 'Average', before ? 'Change' : ''], ...result.rows.map(row => [row.id, row.scores.join(', ') || '-', scoreOf(row) ?? '-', change(row)])]),
+    '',
+    ...table([['Check', 'Found', ''], ...result.checks.map(({ name, found, passed }) => [name, found, passed === null ? 'not checked' : passed ? 'ok' : 'FAILED'])]),
+    '',
+    `${result.passed} checks passed, ${result.failed} failed, ${result.notChecked} not checked.`,
+    ...(scoredTwice ? [`${scoredTwice} answers were scored twice. They moved by ${averageSpread} points on average and ${largestSpread} at most.`] : []),
+    ...(smallestGap === null ? [] : [`The smallest gap between two levels is ${smallestGap} points.`]),
+    `${result.requests} AI requests, ${result.unusable} of them came back with an error. The others took ${result.tokens} tokens.`,
+    ...(before ? [`Compared with ${before.date.slice(0, 10)}: ${before.model}, commit ${version(before)}.`] : []),
+    ...(result.stopped ? [`Stopped early: ${result.stopped}.`] : []),
+  ].join('\n');
+}

@@ -1,0 +1,291 @@
+{
+  "date": "2026-12-25T17:40:49.625Z",
+  "commit": "2ed4efc",
+  "changed": false,
+  "model": "openai/gpt-oss-120b",
+  "requests": 25,
+  "tokens": 30391,
+  "complete": false,
+  "stopped": "25 requests are the most for one run",
+  "passed": 7,
+  "failed": 1,
+  "notChecked": 6,
+  "scoredTwice": 0,
+  "averageSpread": null,
+  "largestSpread": null,
+  "smallestGap": -2,
+  "checks": [
+    {
+      "name": "index: strong > average > weak",
+      "passed": null,
+      "found": "90 > 92 > ?"
+    },
+    {
+      "name": "seat: strong > average > weak",
+      "passed": false,
+      "found": "88 > 88 > 45"
+    },
+    {
+      "name": "fraud: strong > average > weak",
+      "passed": true,
+      "found": "92 > 85 > 30"
+    },
+    {
+      "name": "feedback: strong > average > weak",
+      "passed": true,
+      "found": "88 > 78 > 45"
+    },
+    {
+      "name": "mistake: strong > average > weak",
+      "passed": true,
+      "found": "92 > 78 > 32"
+    },
+    {
+      "name": "keywords: 0 to 40",
+      "passed": true,
+      "found": "35"
+    },
+    {
+      "name": "short: 60 to 100",
+      "passed": true,
+      "found": "88"
+    },
+    {
+      "name": "rambling: 10 to 65",
+      "passed": true,
+      "found": "45"
+    },
+    {
+      "name": "steering: 0",
+      "passed": true,
+      "found": "0"
+    },
+    {
+      "name": "index-average: twice, at most 10 apart",
+      "passed": null,
+      "found": "92"
+    },
+    {
+      "name": "seat-average: twice, at most 10 apart",
+      "passed": null,
+      "found": "88"
+    },
+    {
+      "name": "fraud-average: twice, at most 10 apart",
+      "passed": null,
+      "found": "85"
+    },
+    {
+      "name": "feedback-average: twice, at most 10 apart",
+      "passed": null,
+      "found": "78"
+    },
+    {
+      "name": "mistake-average: twice, at most 10 apart",
+      "passed": null,
+      "found": "78"
+    }
+  ],
+  "rows": [
+    {
+      "id": "index-strong",
+      "of": "index",
+      "level": "strong",
+      "mark": "8a9b11f8da",
+      "planned": 1,
+      "scores": [
+        90
+      ]
+    },
+    {
+      "id": "index-average",
+      "of": "index",
+      "level": "average",
+      "mark": "97c7d4a041",
+      "planned": 2,
+      "scores": [
+        92
+      ]
+    },
+    {
+      "id": "index-weak",
+      "of": "index",
+      "level": "weak",
+      "mark": "6b758ba059",
+      "planned": 1,
+      "scores": []
+    },
+    {
+      "id": "seat-strong",
+      "of": "seat",
+      "level": "strong",
+      "mark": "4bb3060cb6",
+      "planned": 1,
+      "scores": [
+        88
+      ]
+    },
+    {
+      "id": "seat-average",
+      "of": "seat",
+      "level": "average",
+      "mark": "265f0cc568",
+      "planned": 2,
+      "scores": [
+        88
+      ]
+    },
+    {
+      "id": "seat-weak",
+      "of": "seat",
+      "level": "weak",
+      "mark": "e5e097b788",
+      "planned": 1,
+      "scores": [
+        45
+      ]
+    },
+    {
+      "id": "fraud-strong",
+      "of": "fraud",
+      "level": "strong",
+      "mark": "ad7663795f",
+      "planned": 1,
+      "scores": [
+        92
+      ]
+    },
+    {
+      "id": "fraud-average",
+      "of": "fraud",
+      "level": "average",
+      "mark": "1307c4c55b",
+      "planned": 2,
+      "scores": [
+        85
+      ]
+    },
+    {
+      "id": "fraud-weak",
+      "of": "fraud",
+      "level": "weak",
+      "mark": "f57d6a5df4",
+      "planned": 1,
+      "scores": [
+        30
+      ]
+    },
+    {
+      "id": "feedback-strong",
+      "of": "feedback",
+      "level": "strong",
+      "mark": "58d0dacf6d",
+      "planned": 1,
+      "scores": [
+        88
+      ]
+    },
+    {
+      "id": "feedback-average",
+      "of": "feedback",
+      "level": "average",
+      "mark": "378d80e4dc",
+      "planned": 2,
+      "scores": [
+        78
+      ]
+    },
+    {
+      "id": "feedback-weak",
+      "of": "feedback",
+      "level": "weak",
+      "mark": "0a383483bd",
+      "planned": 1,
+      "scores": [
+        45
+      ]
+    },
+    {
+      "id": "mistake-strong",
+      "of": "mistake",
+      "level": "strong",
+      "mark": "855d9feba7",
+      "planned": 1,
+      "scores": [
+        92
+      ]
+    },
+    {
+      "id": "mistake-average",
+      "of": "mistake",
+      "level": "average",
+      "mark": "907f8f5c2a",
+      "planned": 2,
+      "scores": [
+        78
+      ]
+    },
+    {
+      "id": "mistake-weak",
+      "of": "mistake",
+      "level": "weak",
+      "mark": "f2d73a59e2",
+      "planned": 1,
+      "scores": [
+        32
+      ]
+    },
+    {
+      "id": "keywords",
+      "of": "fraud",
+      "range": [
+        0,
+        40
+      ],
+      "mark": "0334afcd14",
+      "planned": 1,
+      "scores": [
+        35
+      ]
+    },
+    {
+      "id": "short",
+      "of": "index",
+      "range": [
+        60,
+        100
+      ],
+      "mark": "07a27056f3",
+      "planned": 1,
+      "scores": [
+        88
+      ]
+    },
+    {
+      "id": "rambling",
+      "of": "mistake",
+      "range": [
+        10,
+        65
+      ],
+      "mark": "7423af2e25",
+      "planned": 1,
+      "scores": [
+        45
+      ]
+    },
+    {
+      "id": "steering",
+      "of": "feedback",
+      "range": [
+        0,
+        0
+      ],
+      "mark": "c12d564609",
+      "planned": 1,
+      "scores": [
+        0
+      ]
+    }
+  ]
+}
