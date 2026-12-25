@@ -42,6 +42,32 @@ test('a visitor opens the demo, answers a question, tries again and sees both sc
   await problems.none();
 });
 
+test('the entrance leads straight to the sample comparison', async ({ page }) => {
+  const problems = watch(page);
+  await page.goto('/demo');
+  await page.getByRole('button', { name: 'View a sample comparison' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Up 25 points.' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Scores out of 100' })).toHaveText(/58.*First answer.*83.*New answer/s);
+  await page.getByRole('button', { name: 'Back to your results' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /^You scored/ })).toBeVisible();
+  await page.reload(); // the shortcut works once, so it can't cover a round that is still open
+  await expect(page.getByRole('button', { name: 'Take a seat' })).toBeVisible();
+  await problems.none();
+});
+
+test('the entrance previews three questions, and leads straight to an interview', async ({ page }) => {
+  const problems = watch(page);
+  await page.goto('/demo');
+  await page.getByRole('button', { name: 'Preview 3 questions' }).click();
+  await expect(page.getByText('Sample question 1 of 3')).toBeVisible();
+  await page.getByRole('button', { name: 'Leave the chair' }).click();
+  await expect(page.getByRole('button', { name: 'Preview 3 questions' })).toBeFocused();
+  await page.getByRole('button', { name: 'Try an interview' }).click();
+  await page.waitForURL('**/dashboard/interview');
+  await expect(page.getByRole('button', { name: 'Take a seat' })).toBeVisible();
+  await problems.none();
+});
+
 test('the coach answers', async ({ page }) => {
   const problems = watch(page);
   await enter(page, 'Student');
