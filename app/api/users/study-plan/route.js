@@ -5,6 +5,7 @@ import { connectDB } from '@/lib/db';
 import { Session, User } from '@/lib/models';
 import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
 import { takeAIRequest } from '@/lib/ai-allowance';
+import { aiProblem } from '@/lib/ai-reply';
 import { logError } from '@/lib/logger';
 import { practiceRole } from '@/lib/practice-roles';
 import { planAllows, getEffectivePlan } from '@/lib/plans';
@@ -66,7 +67,7 @@ export async function POST(request) {
   try {
     plan = await generateStudyPlan(sessions, role);
   } catch (err) {
-    logError('study_plan.create_failed', { message: err.message, userId: auth.userId });
+    logError('study_plan.create_failed', { message: aiProblem(err), userId: auth.userId });
     return jsonError('The AI isn’t available right now, so your plan and role haven’t changed. Please try again in a few minutes.', 503);
   }
 
