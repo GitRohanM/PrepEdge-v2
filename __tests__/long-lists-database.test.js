@@ -128,7 +128,29 @@ describe('years of sessions', () => {
     ]);
   });
 
-  test('open ones all come first, the others page by page, and the money counts all of them', async () => {
+  test('201 upcoming bookings and an overdue one page independently of closed history', async () => {
+    const next = session(-2, { status: 'confirmed' });
+    await Booking.collection.insertMany([next, ...many(199, i => session(-4 - i, { status: 'confirmed' }))]);
+    for (const owner of [expert, student]) {
+      mockUserId = owner._id;
+      const first = await get(bookings, 'view=open');
+      expect(first.bookings[0]._id).toBe(String(next._id));
+      expect(first.bookings).toHaveLength(20);
+      expect(first.pagination).toMatchObject({ total: 202, hasMore: true });
+      const open = await all(bookings, 'bookings', 'view=open');
+      expect(new Set(open.map(row => row._id)).size).toBe(202);
+      expect(open).toHaveLength(202);
+      const future = open.slice(0, 201).map(row => row.date);
+      expect(future).toEqual([...future].sort());
+      expect(open.at(-1).date < dateKey()).toBe(true);
+      const closed = await get(bookings, 'view=closed&page=2');
+      expect(closed.bookings).toHaveLength(20);
+      expect(closed.bookings.every(row => !['paid', 'confirmed'].includes(row.status))).toBe(true);
+      if (owner === expert) expect(first.totals).toEqual({ paid: 100 * (270 + 201), ratings: 150, average: 4 });
+    }
+  });
+
+  test('the first open page precedes history and the money counts all sessions', async () => {
     mockUserId = expert._id;
     const first = await get(bookings);
     expect(first.bookings.map(row => row.status).slice(0, 2)).toEqual(['paid', 'confirmed']); // also one that was never closed

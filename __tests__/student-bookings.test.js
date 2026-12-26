@@ -156,7 +156,9 @@ describe('my bookings', () => {
 
   async function show(bookings, rate = { success: true }) {
     fetch.mockReset();
-    fetch.mockImplementation(async url => json(url === '/api/bookings/rate' ? rate : { success: true, bookings }));
+    fetch.mockImplementation(async url => json(url === '/api/bookings/rate' ? rate : {
+      success: true, bookings: bookings.filter(b => ['paid', 'confirmed'].includes(b.status) === url.includes('view=open')),
+    }));
     render(<BookingsPage />);
     await screen.findAllByRole('heading', { level: 3 });
   }
@@ -175,6 +177,24 @@ describe('my bookings', () => {
       } finally { now.mockRestore(); }
     }
   );
+
+  test('loading more open bookings leaves the history page in place', async () => {
+    fetch.mockReset();
+    fetch.mockImplementation(async url => {
+      const open = url.includes('view=open');
+      const first = url.includes('page=1');
+      const id = (open ? 'Open' : 'Past') + (first ? '1' : '2');
+      return json({ success: true, bookings: [booking(id, open ? 'paid' : 'completed', open ? {} : past)], pagination: { hasMore: first } });
+    });
+    render(<BookingsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Show more open bookings' }));
+    await screen.findByText(/Session Open2/);
+    expect(fetch.mock.calls.at(-1)[0]).toBe('/api/bookings/mine?view=open&page=2');
+    fireEvent.click(screen.getByRole('button', { name: 'Show older sessions' }));
+    await screen.findByText(/Session Past2/);
+    expect(fetch.mock.calls.at(-1)[0]).toBe('/api/bookings/mine?view=closed&page=2');
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(4);
+  });
 
   test('groups sessions by time and explains every status', async () => {
     await show([
