@@ -4,7 +4,8 @@ import { useSearchParams } from 'next/navigation';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { DRAFT_KEY, initialRound, roundReducer, skillAverages } from '@/components/practice/round';
 
-jest.mock('next/navigation', () => ({ useSearchParams: jest.fn(() => new URLSearchParams()) }));
+const mockPush = jest.fn();
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }), useSearchParams: jest.fn(() => new URLSearchParams()) }));
 jest.mock('@/components/layout/DashboardShell', () => ({ useWorkspaceUser: jest.fn() }));
 
 const evaluation = { score: 72, feedback: 'Clear answer.', strengths: ['Good example'], improvements: ['Name a trade-off'], conceptUnderstanding: 80, communicationClarity: 60, problemSolvingApproach: 70, realWorldApplication: 90, modelUsed: 'groq/test' };
@@ -32,7 +33,7 @@ async function takeSeat() {
 const type = text => fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: text } });
 const press = name => fireEvent.click(screen.getByRole('button', { name }));
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => { localStorage.clear(); mockPush.mockClear(); });
 
 test('a round goes from setup to feedback, the next question and results', async () => {
   const calls = server();
@@ -289,6 +290,20 @@ describe('trying a question again', () => {
     expect(screen.getByLabelText('Your new answer')).toHaveValue('My second answer.');
   });
 
+  test('a saved second try from a finished round reopens without starting or scoring a round', async () => {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ sessionId: 's9', index: 'retry-0', text: 'Typed and spoken.' }));
+    const calls = server({ report: { success: true, session: {
+      _id: 's9', status: 'completed', role: 'Frontend Engineer', summary,
+      answers: [{ questionText: questions[0].text, userAnswer: 'The original answer.', evaluation }],
+    } } });
+    render(<InterviewPage />);
+    expect(await screen.findByLabelText('Your new answer')).toHaveValue('Typed and spoken.');
+    expect(calls('start')).toHaveLength(0);
+    expect(calls('answer')).toHaveLength(0);
+    press('Go back without a new answer');
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
   test('a second try survives a refresh', async () => {
     const open = { _id: 's1', role: 'Backend Engineer', answeredCount: 1, totalQuestions: 2, questions: [{ questionText: 'One', answer: 'Done', evaluation }, { questionText: 'Two' }] };
     localStorage.setItem(DRAFT_KEY, JSON.stringify({ sessionId: 's1', index: 'retry-0', text: 'Half a second try' }));
@@ -350,6 +365,78 @@ describe('voice answers', () => {
     press('Start recording');
     await screen.findByRole('button', { name: 'Stop recording' });
   }
+
+  test.each(['recording', 'transcribing'])('Save and leave waits while %s and resumes the combined draft once', async stage => {
+    let finish;
+    const transcript = new Promise(resolve => { finish = resolve; });
+    const calls = server({ transcribe: () => transcript });
+    const page = render(<InterviewPage />);
+    await takeSeat();
+    type('Typed first.');
+    press('Use my voice');
+    press('Start recording');
+    await screen.findByRole('button', { name: 'Stop recording' });
+    if (stage === 'transcribing') press('Stop recording');
+    const leave = screen.getByRole('button', { name: 'Save and leave' });
+    fireEvent.click(leave);
+    fireEvent.click(leave);
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(track.stop).toHaveBeenCalledTimes(1);
+    expect(calls('transcribe')).toHaveLength(1);
+    const closing = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(closing);
+    expect(closing.defaultPrevented).toBe(true);
+    await act(async () => finish({ success: true, text: 'Spoken second.' }));
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith('/dashboard');
+    expect(calls('answer')).toHaveLength(0);
+    page.unmount();
+    const open = { _id: 's1', questions: [{ questionText: questions[0].text }] };
+    server({ sessions: { success: true, sessions: [open] } });
+    render(<InterviewPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume interview' }));
+    expect(screen.getByLabelText('Your answer')).toHaveValue('Typed first. Spoken second.');
+  });
+
+  test('a failed exit keeps the audio to retry and never submits the draft', async () => {
+    let tries = 0;
+    const calls = server({ transcribe: () => ++tries === 1 ? { success: false, message: 'Offline' } : { success: true, text: 'Recovered.' } });
+    render(<InterviewPage />);
+    await record();
+    type('Existing text.');
+    press('Save and leave');
+    await screen.findByText(/Offline/);
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Your answer')).toHaveValue('Existing text.');
+    press('Try that recording again');
+    await waitFor(() => expect(screen.getByLabelText('Your answer')).toHaveValue('Existing text. Recovered.'));
+    press('Save and leave');
+    expect(mockPush).toHaveBeenCalledWith('/dashboard');
+    expect(calls('answer')).toHaveLength(0);
+  });
+
+  test('a blocked draft write keeps a spoken retry editable until it can be saved', async () => {
+    const calls = server({ transcribe: { success: true, text: 'More detail.' } });
+    render(<InterviewPage />);
+    await takeSeat();
+    type('Original answer.');
+    press('Submit');
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    press('Use my voice');
+    press('Start recording');
+    await screen.findByRole('button', { name: 'Stop recording' });
+    const blocked = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Full'); });
+    try {
+      press('Save and leave');
+      expect(await screen.findByRole('alert')).toHaveTextContent(/save.*draft/i);
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('Your new answer')).toHaveValue('More detail.');
+    } finally { blocked.mockRestore(); }
+    press('Save and leave');
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY))).toEqual({ sessionId: 's1', index: 'retry-0', text: 'More detail.' });
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(calls('answer')).toHaveLength(1);
+  });
 
   test('Safari audio is transcribed into the answer, and submitting waits for it', async () => {
     const calls = server({ transcribe: { success: true, text: 'spoken words' } });

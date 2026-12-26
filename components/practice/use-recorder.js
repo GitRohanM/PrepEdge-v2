@@ -27,6 +27,7 @@ export function useRecorder({ onText, live = false, soon = false }) {
   const ready = useRef(null); // live words for the next recording
   const alive = useRef(true);
   const upload = useRef(null);
+  const exit = useRef(null); // resolves after the transcript has reached the draft
   const latest = useRef(onText);
   useEffect(() => { latest.current = onText; });
 
@@ -40,29 +41,52 @@ export function useRecorder({ onText, live = false, soon = false }) {
 
   const transcribe = useCallback(async audio => {
     setStatus('transcribing');
+    setFailedAudio(null);
     setError('');
-    upload.current = new AbortController();
+    const controller = upload.current = new AbortController();
+    // An offline connection must not leave Save and leave waiting indefinitely.
+    const timeout = setTimeout(() => controller.abort(), 60000);
     try {
       const form = new FormData();
       form.append('audio', audio, audio.type.startsWith('audio/mp4') ? 'recording.mp4' : 'recording.webm');
-      const response = await fetchWithSession('/api/interviews/transcribe', { method: 'POST', credentials: 'include', body: form, signal: upload.current.signal });
+      const response = await fetchWithSession('/api/interviews/transcribe', { method: 'POST', credentials: 'include', body: form, signal: controller.signal });
       const data = await response.json();
       if (!alive.current) return;
       if (!data.success || !data.text) throw new Error(data.message);
-      setFailedAudio(null);
       setWords('');
-      latest.current(data.text);
+      const saved = latest.current(data.text);
+      exit.current?.(saved);
     } catch (problem) {
-      if (!alive.current || problem.name === 'AbortError') return;
+      if (!alive.current) return;
       setFailedAudio(audio);
-      setError(problem.message || 'We couldn’t turn that into text. Try again, or type your answer.');
+      setError(controller.signal.aborted ? 'Transcription timed out. Your recording is still here.'
+        : problem.message || 'We couldn’t turn that into text. Try again, or type your answer.');
+      exit.current?.(false);
+    } finally {
+      clearTimeout(timeout);
+      upload.current = null;
     }
+    exit.current = null;
     setStatus('idle');
   }, []);
 
   const stop = useCallback(() => {
     if (active.current?.recorder.state === 'recording') active.current.recorder.stop();
   }, []);
+
+  // A stop event delivers the final audio chunk asynchronously. Never start a second upload.
+  function finishRecording() {
+    return new Promise(resolve => {
+      exit.current = resolve;
+      stop();
+    });
+  }
+
+  function discardRecording() {
+    setFailedAudio(null);
+    setWords('');
+    setError('');
+  }
 
   async function start() {
     setError('');
@@ -127,9 +151,7 @@ export function useRecorder({ onText, live = false, soon = false }) {
 
   /** Uses the live preview when the recording could not be transcribed. */
   function keepWords() {
-    setError('');
-    setFailedAudio(null);
-    setWords('');
+    discardRecording();
     latest.current(words);
   }
 
@@ -168,11 +190,15 @@ export function useRecorder({ onText, live = false, soon = false }) {
     alive.current = true;
     return () => {
       alive.current = false;
+      exit.current = null;
       upload.current?.abort();
       if (active.current?.recorder.state === 'recording') active.current.recorder.stop();
       release();
     };
   }, [release]);
 
-  return { status, seconds, error, words, wordsProblem, getReady, keepWords: failedAudio && words ? keepWords : null, start, stop, level, retry: failedAudio && (() => transcribe(failedAudio)) };
+  return {
+    status, seconds, error, words, wordsProblem, getReady, start, stop, level, finishRecording, discardRecording,
+    keepWords: failedAudio && words ? keepWords : null, retry: failedAudio && (() => transcribe(failedAudio)),
+  };
 }

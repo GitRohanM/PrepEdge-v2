@@ -94,6 +94,18 @@ export default function InterviewPage() {
       const found = comparing && await latestComparison(signal);
       const result = found ? null : await load('/api/interviews/sessions?status=in_progress', signal);
       if (signal.aborted) return;
+      // A retry started from Results belongs to a completed round, absent from the resume list.
+      const draft = !found && !pending.current && result?.success && result.sessions?.length === 0 && draftedRetry();
+      if (draft) {
+        const { sessionId, index } = draft;
+        const report = await load('/api/report?sessionId=' + encodeURIComponent(sessionId), signal);
+        if (signal.aborted) return;
+        const session = report?.session;
+        if (session?._id === sessionId && session.status === 'completed' && session.summary && session.answers?.[index]?.evaluation) {
+          dispatch({ type: 'opened', session, index });
+          return dispatch({ type: 'retry', index });
+        }
+      }
       if (!found) return finishCheck(result);
       // Otherwise a refresh would show the comparison again, even in the middle of a new round.
       window.history.replaceState(null, '', window.location.pathname);
@@ -101,6 +113,11 @@ export default function InterviewPage() {
     })();
     return () => controller.abort();
   }, [request, comparing]);
+
+  const resume = () => {
+    const draft = draftedRetry();
+    dispatch({ type: 'resume', retry: draft?.sessionId === round.open._id ? draft.index : undefined });
+  };
 
   const discard = () => once(async () => {
     try {
@@ -175,6 +192,6 @@ export default function InterviewPage() {
   );
   return (
     <Setup round={round} left={leftText(user, 'interviews', 'mock_interviews')} none={user?.planSummary?.left?.interviews === 0} onConfigure={config => dispatch({ type: 'configure', config })} onStart={() => start()}
-      onResume={() => dispatch({ type: 'resume', retry: draftedRetry(round.open._id) })} onDiscard={discard} />
+      onResume={resume} onDiscard={discard} />
   );
 }

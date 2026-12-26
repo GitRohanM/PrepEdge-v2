@@ -43,8 +43,8 @@
 .practice-room header { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 28px; padding: 14px 32px; font-weight: 600; --focus-color: var(--voice); }
 .practice-room header span { font-variant-numeric: tabular-nums; }
 .practice-role-name { margin-right: auto; }
-.practice-room header a, .practice-results header a { display: inline-flex; align-items: center; min-height: 44px; }
-.practice-room header a:hover, .practice-results header a:hover { text-decoration: underline; text-underline-offset: 5px; }
+.practice-room header :is(a, button), .practice-results header a { display: inline-flex; align-items: center; min-height: 44px; }
+.practice-room header :is(a, button):hover, .practice-results header a:hover { text-decoration: underline; text-underline-offset: 5px; }
 .practice-room main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(330px, 32%); grid-template-rows: 1fr auto; gap: 24px 5%; padding: 24px 32px 32px; }
 .practice-question p { font-weight: 600; margin-bottom: 10px; }
 .practice-question h1 { max-width: 17em; font-size: clamp(30px, min(3.7vw, 6.4svh), 56px); line-height: 1.04; text-wrap: balance; }

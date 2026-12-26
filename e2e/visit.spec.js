@@ -85,6 +85,40 @@ test('visitors can preview questions and type an answer if the microphone is blo
   await problems.none();
 });
 
+test('Save and leave waits for speech and restores it once without submitting', async ({ page, context }) => {
+  const problems = watch(page);
+  await context.grantPermissions(['microphone']);
+  let release;
+  const transcript = new Promise(resolve => { release = resolve; });
+  let uploads = 0, submissions = 0;
+  page.on('request', request => { if (request.url().endsWith('/api/interviews/answer')) submissions++; });
+  await page.route('**/api/interviews/transcribe', async route => {
+    uploads++;
+    await transcript;
+    await route.fulfill({ json: { success: true, text: 'Then I measured again.' } });
+  });
+  await page.goto('/demo');
+  await page.getByRole('button', { name: 'Try an interview' }).click();
+  await page.waitForURL('**/dashboard/interview');
+  await page.evaluate(() => localStorage.setItem('prepedge:live-words', 'off'));
+  await page.getByRole('radio', { name: 'Speaking' }).check();
+  await page.getByRole('button', { name: 'Start interview' }).click();
+  await page.getByLabel('Your answer').fill('I checked first.');
+  await page.getByRole('button', { name: 'Start recording' }).click();
+  await expect(page.getByRole('button', { name: 'Stop recording' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save and leave' }).click();
+  await expect(page.getByText('Turning your voice into text…')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Saving answer…' })).toBeDisabled();
+  release();
+  await page.waitForURL('**/dashboard');
+  await page.goto('/dashboard/interview');
+  await page.getByRole('button', { name: 'Resume interview' }).click();
+  await expect(page.getByLabel('Your answer')).toHaveValue('I checked first. Then I measured again.');
+  expect(uploads).toBe(1);
+  expect(submissions).toBe(0);
+  await problems.none();
+});
+
 test('the coach answers', async ({ page }) => {
   const problems = watch(page);
   await enter(page, 'Student');
