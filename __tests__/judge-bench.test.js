@@ -17,6 +17,29 @@ const failed = rows => checkScores(rows).filter(({ passed }) => passed === false
 const resultOf = (rows, more) => makeResult({ rows, date: new Date('2026-12-25T10:00:00Z'), commit: 'abc1234', changed: false, model: 'made-up', requests: 24, tokens: 100, ...more });
 
 describe('the examples', () => {
+  test('contrast repeats the same-question pair and a held-out cache answer without expanding the default run', () => {
+    const queue = chooseExamples(['contrast']);
+    const ids = ['keywords', 'fraud-concise', 'cache-terms'];
+    expect(queue.map(row => row.id)).toEqual([...ids, ...ids]);
+    expect(queue[0]).toMatchObject({ question: queue[1].question, role: queue[1].role, keyConcepts: queue[1].keyConcepts });
+    expect(examples.some(row => row.question === queue[2].question)).toBe(false);
+    expect(new Set(queue).size).toBe(3);
+    expect(() => chooseExamples(['contrast', 'short'])).toThrow(/contrast/);
+  });
+
+  test('a single bad repeat fails even if the average passes, and missing repeats stay incomplete', () => {
+    const samples = [...new Set(chooseExamples(['contrast']))];
+    const rows = samples.map((sample, index) => ({ ...sample, planned: 2, scores: [[39, 41], [75, 85], [35]][index] }));
+    const report = resultOf(rows, { requests: 5 });
+    expect(report.complete).toBe(false);
+    expect(report.checks).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'keywords: 0 to 40', passed: false }),
+      expect.objectContaining({ name: 'cache-terms: twice, at most 10 apart', passed: null }),
+    ]));
+    expect(report.rows[1].scores).toEqual([75, 85]);
+    expect(JSON.stringify(report)).not.toContain(samples[1].answer);
+  });
+
   test('every question has all three levels, and the key words of the app', () => {
     const questions = [...new Set(examples.map(({ of }) => of))];
     expect(questions).toHaveLength(5);

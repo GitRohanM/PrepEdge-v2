@@ -84,17 +84,39 @@ function builtIn({ role, question }) {
 const mark = ({ role, question, keyConcepts, answer }) => createHash('sha256').update(JSON.stringify([role, question, keyConcepts, answer])).digest('hex').slice(0, 10);
 const withMark = example => ({ ...example, mark: mark(example) });
 
-/** All examples: { id, of, level or range and why, role, question, keyConcepts, answer, mark }. */
+/** The standard set stays at 25 examples so existing runs remain comparable. */
 export const loadExamples = () => [
   ...Object.entries(QUESTIONS).flatMap(([of, texts]) => LEVELS.map(level => withMark({ id: `${of}-${level}`, of, level, ...builtIn(texts), answer: texts[level] }))),
   ...SPECIAL.map(example => withMark({ ...example, ...builtIn(QUESTIONS[example.of]) })),
 ];
+
+// Written after the scoring prompt and proof rules were fixed. Keep the cache
+// question outside the standard examples and the prompt development set.
+function contrastExamples() {
+  const keywords = loadExamples().find(row => row.id === 'keywords');
+  const concise = withMark({
+    ...builtIn(QUESTIONS.fraud), id: 'fraud-concise', of: 'fraud', range: [60, 100],
+    why: 'explains the failure of accuracy and what both metrics measure',
+    answer: 'Predicting no fraud can be 99.9% accurate and miss every case. I use recall to track how much fraud we catch and precision to see how many alerts are real.',
+  });
+  const cache = withMark({
+    ...builtIn({ role: 'Backend Engineer', question: 'Where would you add a cache in a web service? How do you stop it from serving old data?' }),
+    id: 'cache-terms', of: 'cache', range: [0, 40], why: 'names cache concepts without choosing a location or an invalidation rule',
+    answer: 'Redis, TTL, invalidation, stale data, eviction policy, cache hits and misses, consistency and performance are all important considerations.',
+  });
+  return [keywords, concise, cache];
+}
 
 /**
  * What one run scores, in order. `words` are names of questions or examples, and none means all of them.
  * With "twice" each of them is scored twice, to see how much a score moves by chance.
  */
 export function chooseExamples(words = [], examples = loadExamples()) {
+  if (words.includes('contrast')) {
+    if (words.length !== 1) throw new Error('Use contrast alone. It already includes two passes.');
+    const cases = contrastExamples();
+    return [...cases, ...cases];
+  }
   const names = words.filter(word => word !== 'twice');
   const unknown = names.filter(name => !examples.some(({ id, of }) => name === id || name === of));
   if (unknown.length) throw new Error(`Unknown: ${unknown.join(', ')}. Use "twice", ${[...new Set(examples.map(({ of }) => of))].join(', ')}, or the name of one example.`);
