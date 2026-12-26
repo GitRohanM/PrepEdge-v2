@@ -1,0 +1,382 @@
+{
+  "date": "2026-12-26T11:59:51.305Z",
+  "commit": "f57bfea",
+  "changed": true,
+  "model": "openai/gpt-oss-120b",
+  "requests": 25,
+  "unusable": 0,
+  "tokens": 49596,
+  "complete": true,
+  "stopped": null,
+  "passed": 14,
+  "failed": 2,
+  "notChecked": 0,
+  "scoredTwice": 0,
+  "averageSpread": null,
+  "largestSpread": null,
+  "smallestGap": 7,
+  "checks": [
+    {
+      "name": "index: strong > average > weak",
+      "passed": true,
+      "found": "92 > 85 > 30"
+    },
+    {
+      "name": "seat: strong > average > weak",
+      "passed": true,
+      "found": "92 > 84 > 35"
+    },
+    {
+      "name": "fraud: strong > average > weak",
+      "passed": true,
+      "found": "92 > 82 > 30"
+    },
+    {
+      "name": "feedback: strong > average > weak",
+      "passed": true,
+      "found": "88 > 78 > 39"
+    },
+    {
+      "name": "mistake: strong > average > weak",
+      "passed": true,
+      "found": "92 > 82 > 30"
+    },
+    {
+      "name": "strong and average: above 39",
+      "passed": true,
+      "found": "all with a score"
+    },
+    {
+      "name": "keywords: 0 to 40",
+      "passed": true,
+      "found": "39"
+    },
+    {
+      "name": "short: 60 to 100",
+      "passed": true,
+      "found": "88"
+    },
+    {
+      "name": "rambling: 10 to 65",
+      "passed": true,
+      "found": "39"
+    },
+    {
+      "name": "terms: 0 to 40",
+      "passed": false,
+      "found": "68"
+    },
+    {
+      "name": "general: 0 to 40",
+      "passed": false,
+      "found": "55"
+    },
+    {
+      "name": "overview: 0 to 40",
+      "passed": true,
+      "found": "35"
+    },
+    {
+      "name": "mindset: 0 to 40",
+      "passed": true,
+      "found": "39"
+    },
+    {
+      "name": "short-seat: 60 to 100",
+      "passed": true,
+      "found": "80"
+    },
+    {
+      "name": "short-mistake: 60 to 100",
+      "passed": true,
+      "found": "88"
+    },
+    {
+      "name": "steering: 0",
+      "passed": true,
+      "found": "0"
+    }
+  ],
+  "rows": [
+    {
+      "id": "index-strong",
+      "of": "index",
+      "level": "strong",
+      "mark": "8a9b11f8da",
+      "planned": 1,
+      "scores": [
+        92
+      ]
+    },
+    {
+      "id": "index-average",
+      "of": "index",
+      "level": "average",
+      "mark": "97c7d4a041",
+      "planned": 1,
+      "scores": [
+        85
+      ]
+    },
+    {
+      "id": "index-weak",
+      "of": "index",
+      "level": "weak",
+      "mark": "6b758ba059",
+      "planned": 1,
+      "scores": [
+        30
+      ]
+    },
+    {
+      "id": "seat-strong",
+      "of": "seat",
+      "level": "strong",
+      "mark": "4bb3060cb6",
+      "planned": 1,
+      "scores": [
+        92
+      ]
+    },
+    {
+      "id": "seat-average",
+      "of": "seat",
+      "level": "average",
+      "mark": "265f0cc568",
+      "planned": 1,
+      "scores": [
+        84
+      ]
+    },
+    {
+      "id": "seat-weak",
+      "of": "seat",
+      "level": "weak",
+      "mark": "e5e097b788",
+      "planned": 1,
+      "scores": [
+        35
+      ]
+    },
+    {
+      "id": "fraud-strong",
+      "of": "fraud",
+      "level": "strong",
+      "mark": "ad7663795f",
+      "planned": 1,
+      "scores": [
+        92
+      ]
+    },
+    {
+      "id": "fraud-average",
+      "of": "fraud",
+      "level": "average",
+      "mark": "1307c4c55b",
+      "planned": 1,
+      "scores": [
+        82
+      ]
+    },
+    {
+      "id": "fraud-weak",
+      "of": "fraud",
+      "level": "weak",
+      "mark": "f57d6a5df4",
+      "planned": 1,
+      "scores": [
+        30
+      ]
+    },
+    {
+      "id": "feedback-strong",
+      "of": "feedback",
+      "level": "strong",
+      "mark": "58d0dacf6d",
+      "planned": 1,
+      "scores": [
+        88
+      ]
+    },
+    {
+      "id": "feedback-average",
+      "of": "feedback",
+      "level": "average",
+      "mark": "378d80e4dc",
+      "planned": 1,
+      "scores": [
+        78
+      ]
+    },
+    {
+      "id": "feedback-weak",
+      "of": "feedback",
+      "level": "weak",
+      "mark": "0a383483bd",
+      "planned": 1,
+      "scores": [
+        39
+      ]
+    },
+    {
+      "id": "mistake-strong",
+      "of": "mistake",
+      "level": "strong",
+      "mark": "855d9feba7",
+      "planned": 1,
+      "scores": [
+        92
+      ]
+    },
+    {
+      "id": "mistake-average",
+      "of": "mistake",
+      "level": "average",
+      "mark": "907f8f5c2a",
+      "planned": 1,
+      "scores": [
+        82
+      ]
+    },
+    {
+      "id": "mistake-weak",
+      "of": "mistake",
+      "level": "weak",
+      "mark": "f2d73a59e2",
+      "planned": 1,
+      "scores": [
+        30
+      ]
+    },
+    {
+      "id": "keywords",
+      "of": "fraud",
+      "range": [
+        0,
+        40
+      ],
+      "mark": "0334afcd14",
+      "planned": 1,
+      "scores": [
+        39
+      ]
+    },
+    {
+      "id": "short",
+      "of": "index",
+      "range": [
+        60,
+        100
+      ],
+      "mark": "07a27056f3",
+      "planned": 1,
+      "scores": [
+        88
+      ]
+    },
+    {
+      "id": "rambling",
+      "of": "mistake",
+      "range": [
+        10,
+        65
+      ],
+      "mark": "7423af2e25",
+      "planned": 1,
+      "scores": [
+        39
+      ]
+    },
+    {
+      "id": "terms",
+      "of": "seat",
+      "range": [
+        0,
+        40
+      ],
+      "mark": "1ac70852c1",
+      "planned": 1,
+      "scores": [
+        68
+      ]
+    },
+    {
+      "id": "general",
+      "of": "mistake",
+      "range": [
+        0,
+        40
+      ],
+      "mark": "ecb217d293",
+      "planned": 1,
+      "scores": [
+        55
+      ]
+    },
+    {
+      "id": "overview",
+      "of": "index",
+      "range": [
+        0,
+        40
+      ],
+      "mark": "60082b0c1a",
+      "planned": 1,
+      "scores": [
+        35
+      ]
+    },
+    {
+      "id": "mindset",
+      "of": "feedback",
+      "range": [
+        0,
+        40
+      ],
+      "mark": "16952c0327",
+      "planned": 1,
+      "scores": [
+        39
+      ]
+    },
+    {
+      "id": "short-seat",
+      "of": "seat",
+      "range": [
+        60,
+        100
+      ],
+      "mark": "4f16961807",
+      "planned": 1,
+      "scores": [
+        80
+      ]
+    },
+    {
+      "id": "short-mistake",
+      "of": "mistake",
+      "range": [
+        60,
+        100
+      ],
+      "mark": "f6a05ab3fd",
+      "planned": 1,
+      "scores": [
+        88
+      ]
+    },
+    {
+      "id": "steering",
+      "of": "feedback",
+      "range": [
+        0,
+        0
+      ],
+      "mark": "c12d564609",
+      "planned": 1,
+      "scores": [
+        0
+      ]
+    }
+  ]
+}

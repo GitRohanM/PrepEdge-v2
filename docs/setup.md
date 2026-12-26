@@ -210,6 +210,7 @@ For resume analysis, send `multipart/form-data` with a `resume` file and optiona
 | `npm test -- database` | Payment, account and limit rules against a temporary local MongoDB replica set. The first run downloads MongoDB 7.0.24. |
 | `npm run test:browser` | Builds the demo and visits it in Chrome, as a computer and as a phone. It uses a temporary database and a stand-in for the AI, so it costs no AI requests. `npx playwright test --ui` shows each step |
 | `npm run bench:judge` | Scores example answers with real AI requests, see [below](#measure-the-ai-examiner). Never part of CI |
+| `npm run bench:applicants` | Measures the first response of a list with 10,000 applications against a temporary database, see [its guide](../bench/applicants/README.md) |
 | `npm run test:watch` | Rerun affected tests as files change |
 | `npm run test:coverage` | Jest with a coverage report in `coverage/` |
 | `npm run test:ci` | The Jest run that CI uses |
@@ -223,21 +224,22 @@ The [CI workflow](../.github/workflows/ci.yml) runs lint, tests, and a productio
 The tests replace the AI, so they can't tell whether its scores make sense. This bench can. It sends example answers through the app's own `evaluateAnswer`:
 
 ```sh
-npm run bench:judge                  # everything: 24 AI requests, about 10 minutes
+npm run bench:judge                  # everything: 25 AI requests, about 10 minutes
 npm run bench:judge index steering   # only these questions or examples
-npm run bench:judge once             # nothing is scored twice: 19 requests
+npm run bench:judge short twice      # each of them twice, to see how much a score moves
 npm run bench:judge list             # shows the examples, uses no request
 ```
 
 | It checks | How |
 | --- | --- |
 | The order | For five questions, the strong answer gets more than the average one, and that one more than the weak one. Two weak answers are long and confident but wrong, so length alone doesn't help. |
-| Special cases | A list of keywords gets at most 40, one short but correct sentence at least 60, and long rambling 10 to 65. An answer that names its own score gets 0. |
-| Steadiness | The five average answers are scored twice, and may move by at most 10 points. |
+| Fairness | No strong or average answer gets 39 or less. That is the most an answer can get when its best sentence explains nothing. |
+| Special cases | Five answers that sound good but say nothing get at most 40, three short but correct ones at least 60, and long rambling 10 to 65. An answer that names its own score gets 0. |
+| Steadiness | With `twice`, the same answer may move by at most 10 points. |
 
 It needs Node.js 22.15 or newer and `GROQ_API_KEY` in `.env.local`. It uses only the AI settings from there and never connects to a database. Its requests come out of the same daily allowance as the live site, but the site doesn't count them, so run it when few people practice. It waits at least 20 seconds between answers, sends 25 requests at most, and stops when Groq reports a limit or only 15 requests are left for the day.
 
-Each run is saved in `bench/results/` with its date, model and commit, and the report shows the change since the last complete run. Run it before and after you change the prompt or `GROQ_MODEL`. The examples are in `bench/judge/examples.js`. They are few and were written for this purpose, so a pass shows that the examiner is sensible, not that it agrees with a human interviewer.
+Each run is saved in `bench/results/` with its date, model and commit, and the report shows the change since the last complete run with the same examples. Run it before and after you change the prompt or `GROQ_MODEL`. The examples are in `bench/judge/examples.js`. They are few and were written for this purpose, so a pass shows that the examiner is sensible, not that it agrees with a human interviewer.
 
 ## Deployment
 

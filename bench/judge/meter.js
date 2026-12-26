@@ -2,7 +2,7 @@
  * Sits between the examiner and Groq. It passes requests on unchanged, counts them, and lets none through once it has
  * stopped. The free plan is shared with the live site and the demo, so the bench must not use up what they need.
  */
-export const MOST_REQUESTS = 25; // one full run needs 24
+export const MOST_REQUESTS = 25; // one full run needs all of them
 const LEAVE = 15;                // requests that stay for visitors today
 const SHORTEST = 20_000, LONGEST = 65_000; // milliseconds between two answers
 
