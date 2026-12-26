@@ -9,6 +9,7 @@ import * as mode from '@/lib/demo/mode';
 import { enterDemo, maintainDemo, TURN_MS } from '@/lib/demo/server';
 import { OWNER } from '@/lib/demo/visits';
 import { SHARED_ACCOUNTS } from '@/lib/demo/world';
+import { focusSkill, roundNumbers, skills } from '@/lib/student-progress';
 import { logNotice } from '@/lib/logger';
 import { GET as adminStats } from '@/app/api/admin/stats/route';
 import { GET as adminUsers } from '@/app/api/admin/users/route';
@@ -220,6 +221,23 @@ describe('a visit that has ended', () => {
       expect(await rowsOf(_id)).toEqual(nothing);
       expect(await models.CoachMemory.countDocuments()).toBe(0);
     });
+
+  test('the sample retry rewards evidence and leaves the round and recommendation based on first attempts', async () => {
+    const { _id } = await enterDemo('student');
+    const rounds = await models.Session.find({ user: _id }).sort({ completedAt: -1 }).lean();
+    const [latest] = rounds;
+    const { evaluation, retry } = latest.answers[0];
+    expect([evaluation.score, retry.evaluation.score, latest.summary.avgScore]).toEqual([58, 83, 76]);
+    expect(retry.evaluation.keywordsMatched).toContain('measuring load time before and after the fix');
+    expect(retry.evaluation.problemSolvingApproach - evaluation.problemSolvingApproach)
+      .toBeGreaterThan(retry.evaluation.conceptUnderstanding - evaluation.conceptUnderstanding);
+    const totals = rounds.map(roundNumbers);
+    const dimensions = Object.fromEntries(skills.map(({ key }) => {
+      const sum = field => totals.reduce((n, round) => n + round.skills[key][field], 0);
+      return [key, Math.round(sum('sum') / sum('count'))];
+    }));
+    expect(focusSkill(dimensions)).toMatchObject({ name: 'Communication', score: 48, questionType: 'Behavioural' });
+  });
 
   test('gets no new rows, and what is made during a visit ends with it', async () => {
     const now = new Date();

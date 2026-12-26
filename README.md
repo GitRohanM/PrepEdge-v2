@@ -18,13 +18,16 @@ I built PrepEdge to help people practice job interviews. Students get AI feedbac
 <summary>Read the captioned walkthrough as text</summary>
 
 **0:00 · The question**
-In the sample comparison, a page takes six seconds to load on a phone. The student suggests smaller images and caching. The feedback asks how they would identify the cause and check the fix.
+In the sample comparison, a page takes six seconds to load on a phone. The student suggests smaller images and caching. The feedback asks how they would find the bottleneck and measure the improvement.
 
 **0:15 · The retry**
-The student describes recording a trace on a simulated slow phone. In their example, resizing a banner and delaying charts cut load time from 5.8 to 2.1 seconds. The score rises from 58 to 83. Only the original 58 counts toward the round average.
+A trace on a simulated slow phone reveals a large banner and charts blocking the first paint. After resizing the banner and deferring the charts, the student repeats the test on the same profile. In this example, load time drops from 5.8 to 2.1 seconds. Problem solving gains 44 points because the retry shows both the diagnosis and the result. The sample score rises from 58 to 83. Only the original 58 counts toward the round average.
 
 **0:30 · Next practice**
 The dashboard compares four skills. Communication is lowest at 48%, so PrepEdge suggests a behavioral mock to practice telling a short story.
+
+**0:42 · Hiring**
+Applicants can choose to share their practice average. Partially answered rounds can contribute to it.
 
 **0:45 · The company API**
 With 10,000 synthetic applications, sending 20 rows and a summary reduced the first response from 5,112,279 to 10,748 bytes. MongoDB counts all applications. The first 20 records and all six stage counts matched the full list.
