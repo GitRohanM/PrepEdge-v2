@@ -215,7 +215,7 @@ For resume analysis, send `multipart/form-data` with a `resume` file and optiona
 | `npm run test:coverage` | Jest with a coverage report in `coverage/` |
 | `npm run test:ci` | The Jest run that CI uses |
 | `npm run build` | Production build |
-| `npm run check` | Lint, build, then test |
+| `npm run check` | Lint, production build and Jest. Run `npm run test:browser` separately for Playwright. |
 
 The [CI workflow](../.github/workflows/ci.yml) runs lint, tests, and a production build on Node.js 20 and 22 for pushes to `main` and `develop` and pull requests targeting `main`. The browser job runs `npm run test:browser`; when it fails, the run keeps a `browser-test` file for a week that shows every step ([how to open it](https://trace.playwright.dev)). The separate security job runs `npm audit --audit-level moderate` and also checks the total number of findings. Even a low-severity finding can fail that second check. Run `npm audit` locally to inspect the full report.
 
