@@ -53,9 +53,11 @@ test('the sample comparison works without microphone access or a scoring request
   await page.getByRole('button', { name: 'View a sample comparison' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Up 25 points.' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Scores out of 100' })).toHaveText(/58.*First answer.*83.*New answer/s);
+  await expect(page.getByText('Sample comparison', { exact: true })).toBeVisible();
+  await expect(page.getByText(/measuring load time before and after the fix/)).toBeVisible();
   expect(requests).toEqual([]);
   await page.getByRole('button', { name: 'Back to your results' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /^You scored/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'You scored 76 out of 100.' })).toBeVisible();
   await page.reload(); // the shortcut works once, so it can't cover a round that is still open
   await expect(page.getByRole('button', { name: 'Start interview' })).toBeVisible();
   await problems.none();

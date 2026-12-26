@@ -36,7 +36,7 @@ export function Compare({ round, onRetry, onNext, onFinish, onBack }) {
   const [label, onward] = summary ? ['Back to your results', onBack] : last ? ['See your results', onFinish] : ['Next question', onNext];
   return (
     <div className="room-theme practice-results practice-compare">
-      <header><b>Question {index + 1} of {questions.length}</b><span>{config.role}</span><Link href="/dashboard">{summary ? 'Leave the room' : 'Save and leave'}</Link></header>
+      <header><b>{question.evaluation.modelUsed === 'groq/example' ? 'Sample comparison' : `Question ${index + 1} of ${questions.length}`}</b><span>{config.role}</span><Link href="/dashboard">{summary ? 'Leave the room' : 'Save and leave'}</Link></header>
       <main>
         <section className="practice-outcome">
           <div>
