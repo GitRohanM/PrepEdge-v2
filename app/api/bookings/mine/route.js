@@ -3,7 +3,7 @@ import { connectDB } from '@/lib/db';
 import { Booking, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { bookingFields, bookingPeople } from '@/lib/booking-fields';
-import { releaseBookedSlot, withCalendar } from '@/lib/booking-payments';
+import { confirmationOpen, releaseBookedSlot, withCalendar } from '@/lib/booking-payments';
 import { formatBooking, startOfSession } from '@/lib/booking-time';
 import { meetingUrl } from '@/lib/interviewer-agenda';
 import { logError } from '@/lib/logger';
@@ -118,7 +118,8 @@ export async function PUT(request) {
     if (session && startOfSession(session) > Date.now()) return jsonError('This session hasn’t started yet, so it can’t be completed.', 409);
   }
   const save = session => Booking.findOneAndUpdate(
-    { _id: id, interviewer: auth.userId, status: transition?.from || { $in: ['paid', 'confirmed'] } },
+    { _id: id, interviewer: auth.userId, status: transition?.from || { $in: ['paid', 'confirmed'] },
+      ...(status === 'confirmed' && confirmationOpen()) },
     { $set: updates }, { runValidators: true, session }
   ).select('slot').lean();
   // Declining also opens the time again, in the same step.
@@ -129,8 +130,10 @@ export async function PUT(request) {
   });
 
   if (!saved) {
-    if (!await Booking.exists({ _id: id, interviewer: auth.userId })) {
-      return NextResponse.json({ success: false, message: 'Booking not found' }, { status: 404 });
+    const current = await Booking.findOne({ _id: id, interviewer: auth.userId }).select('status').lean();
+    if (!current) return jsonError('Booking not found', 404);
+    if (status === 'confirmed' && current.status === 'paid') {
+      return jsonError('The confirmation deadline has passed. A refund is due.', 409, { code: 'CONFIRMATION_CLOSED' });
     }
     return NextResponse.json({ success: false, message: 'Booking unavailable or already updated. Refresh to see the latest status.' }, { status: 409 });
   }

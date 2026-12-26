@@ -1,8 +1,8 @@
 import { StrictMode } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import InterviewPage from '@/app/dashboard/interview/page';
 import { InterviewRequest } from '@/components/student/interview-request';
-import { FocusNext } from '@/components/student/practice-agenda';
+import { FocusNext, PracticeAgenda } from '@/components/student/practice-agenda';
 import { ScoreChart } from '@/components/student/progress-panels';
 import { RecentInterviews } from '@/components/student/recent-interviews';
 import { focusSkill } from '@/lib/student-progress';
@@ -15,6 +15,17 @@ const response = data => ({ json: async () => data });
 
 beforeEach(() => {
   fetch.mockReset();
+});
+
+test('an open student dashboard stops showing a missed request at the minute it starts', async () => {
+  jest.useFakeTimers({ now: Date.parse('2035-05-01T09:59:59+05:30') });
+  try {
+    fetch.mockResolvedValueOnce(response({ success: true, bookings: [{ status: 'paid', date: '2035-05-01', startTime: '10:00' }] }));
+    render(<PracticeAgenda />);
+    expect(await screen.findByText('Awaiting confirmation')).toBeVisible();
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(screen.queryByText('Awaiting confirmation')).toBeNull();
+  } finally { jest.useRealTimers(); }
 });
 
 test('the focused round uses the lowest skill and a retake uses the selected session settings', () => {

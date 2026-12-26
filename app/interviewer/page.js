@@ -10,14 +10,13 @@ import { useBookings } from '@/components/interviewer/use-bookings';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
-import { useNow } from '@/components/ui/use-now';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
 import { bookingGroups, interviewerAgenda, setupSteps } from '@/lib/interviewer-agenda';
 
 export default function InterviewerDashboard() {
   const user = useWorkspaceUser();
-  const now = useNow();
   const bookings = useBookings({ openOnly: true });
+  const { now } = bookings;
   const services = useWorkspaceList('/api/services?interviewer=' + encodeURIComponent(user._id), 'services');
   const slots = useWorkspaceList('/api/slots', 'slots');
   const [notice, setNotice] = useState('');

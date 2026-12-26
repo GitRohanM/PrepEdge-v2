@@ -7,7 +7,6 @@ import { useBookings } from '@/components/interviewer/use-bookings';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
-import { useNow } from '@/components/ui/use-now';
 import { LoadMore } from '@/components/ui/use-paged-list';
 import { bookingGroups } from '@/lib/interviewer-agenda';
 
@@ -15,8 +14,7 @@ const titles = { requests: 'Requests', upcoming: 'Coming up', toFinish: 'Needs c
 
 export default function InterviewerBookingsPage() {
   const list = useBookings();
-  const { items, update, loading, failed, retry } = list;
-  const now = useNow();
+  const { items, update, loading, failed, retry, now } = list;
   const [notice, setNotice] = useState('');
 
   // The dashboard links straight to one booking's meeting link.

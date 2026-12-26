@@ -2,6 +2,8 @@
 // What an expert can do with a booking, against a temporary database.
 import { PUT } from '@/app/api/bookings/mine/route';
 import { createBookingCalendarEvent } from '@/lib/calendar';
+import { refundsDue } from '@/lib/refunds';
+import { confirmationOpen } from '@/lib/booking-payments';
 import { Booking, InterviewerService, Notification, TimeSlot, User } from '@/lib/models';
 import { withTemporaryDatabase } from '../test-utils/database';
 
@@ -53,6 +55,29 @@ test('accepting needs a paid booking of their own, and creates one calendar invi
   expect(await Notification.find().lean()).toEqual([expect.objectContaining({
     user: asha._id, type: 'booking_confirmed', message: expect.stringContaining('Tue, 1 May · 10:00 AM IST'), data: { bookingId: booking._id }, actionUrl: '/dashboard/bookings',
   })]);
+});
+
+test('acceptance closes at the same instant that refund handling begins in IST', async () => {
+  await paidBooking();
+  for (const [clock, open] of [['09:59:59', 1], ['10:00:00', 0], ['10:15:00', 0]]) {
+    const now = new Date('2035-05-01T' + clock + '+05:30');
+    expect(await Booking.countDocuments(confirmationOpen(now))).toBe(open);
+    expect(await Booking.countDocuments(refundsDue(now))).toBe(1 - open);
+  }
+});
+
+test('a delayed acceptance cannot remove a missed request from the refund queue', async () => {
+  const booking = await paidBooking();
+  await Booking.updateOne({ _id: booking._id }, { date: '2025-05-01' });
+  expect(await Booking.countDocuments(refundsDue())).toBe(1);
+  expect(await put(booking, { status: 'confirmed' })).toMatchObject({ status: 409, code: 'CONFIRMATION_CLOSED' });
+  expect(await Booking.countDocuments(refundsDue())).toBe(1);
+  expect((await Booking.findById(booking._id)).status).toBe('paid');
+  expect(createBookingCalendarEvent).not.toHaveBeenCalled();
+  expect(await Notification.countDocuments()).toBe(0);
+  await Booking.updateOne({ _id: booking._id }, { status: 'refunded' });
+  expect((await put(booking, { status: 'confirmed' })).status).toBe(409);
+  expect(await Booking.countDocuments(refundsDue())).toBe(0);
 });
 
 test('a session cannot be completed before it has started', async () => {

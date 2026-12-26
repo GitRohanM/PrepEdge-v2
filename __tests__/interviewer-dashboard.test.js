@@ -69,6 +69,18 @@ test('groups bookings by what the expert must do, with missed requests and unfin
   expect(ids('earlier')).toEqual(['done']);
 });
 
+test.each([Bookings, InterviewerDashboard])('a late confirmation reloads the request and explains the refund in %p', async Page => {
+  render(<Page />);
+  const accept = await screen.findByRole('button', { name: 'Accept' });
+  Date.now.mockReturnValue(startOfSession(booking));
+  fetch.mockResolvedValueOnce(response({ success: false, code: 'CONFIRMATION_CLOSED', message: 'Too late to accept. A refund is due.' }));
+  fireEvent.click(accept);
+  expect(await screen.findByText('Not answered in time')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+  expect(screen.getByText(/refund is due/i)).toBeVisible();
+  expect(fetch.mock.calls.filter(([url]) => url.startsWith('/api/bookings/mine?'))).toHaveLength(2);
+});
+
 test('accepting moves a request into the schedule', async () => {
   render(<InterviewerDashboard />);
   expect(await screen.findByText('You’re set up, and students can book you.')).toBeVisible();

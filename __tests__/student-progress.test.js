@@ -36,6 +36,14 @@ test('numbered day ranges and named days use the weekly plan without filling gap
   expect(todaysTasks(null)).toEqual([]);
 });
 
+test('an unconfirmed booking leaves the student agenda at the start time', () => {
+  const paid = { status: 'paid', date: '2035-05-01', startTime: '10:00' };
+  const start = new Date('2035-05-01T10:00:00+05:30');
+  expect(nextBooking([paid], new Date(+start - 1))).toMatchObject(paid);
+  expect(nextBooking([paid], start)).toBeUndefined();
+  expect(nextBooking([{ ...paid, status: 'confirmed' }], start)).toBeDefined();
+});
+
 test('the next paid or confirmed expert slot is chosen by IST start time regardless of creation order', () => {
   const booking = { status: 'confirmed', date: '2026-12-14', startTime: '10:30' };
   const bookings = [
