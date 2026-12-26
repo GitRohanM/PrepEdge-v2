@@ -26,6 +26,7 @@ test('a visitor opens the demo, answers a question, tries again and sees both sc
   await page.getByLabel('Your new answer').fill('For example, in my last project we disagreed about the design, so I built both and we measured them.');
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByRole('heading', { level: 1, name: `Up ${STRONG - WEAK} points.` })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Save and leave' })).toHaveAttribute('href', '/dashboard');
   await expect(page.getByRole('list', { name: 'Scores out of 100' })).toHaveText(new RegExp(`${WEAK}.*First answer.*${STRONG}.*New answer`, 's'));
 
   await page.getByRole('button', { name: 'Next question' }).click();
@@ -101,6 +102,17 @@ test('a double click starts one session and a failed attempt can be retried by k
   await comparison.press('Enter');
   await expect(page.getByRole('heading', { name: 'Up 25 points.' })).toBeVisible();
   expect(attempts).toBe(2);
+});
+
+test('leaving the sample comparison opens the main PrepEdge homepage', async ({ page }) => {
+  await page.goto('/demo');
+  const home = new URL('/', await page.getByRole('link', { name: 'Back to PrepEdge' }).getAttribute('href'));
+  expect(home.origin).not.toBe(new URL(page.url()).origin);
+  // Intercept the external navigation so the test never needs the live site.
+  await page.route(home.href, route => route.fulfill({ contentType: 'text/html', body: '<h1>PrepEdge</h1>' }));
+  await page.getByRole('button', { name: 'View a sample comparison' }).click();
+  await page.getByRole('link', { name: 'Leave the room' }).click();
+  await expect(page).toHaveURL(home.href);
 });
 
 test('the sample comparison works without microphone access or a scoring request', async ({ page, context }) => {
