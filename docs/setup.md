@@ -224,10 +224,11 @@ The [CI workflow](../.github/workflows/ci.yml) runs lint, tests, and a productio
 The tests replace the AI, so they can't tell whether its scores make sense. This bench can. It sends example answers through the app's own `evaluateAnswer`:
 
 ```sh
-npm run bench:judge                  # everything: 25 AI requests, about 10 minutes
+npm run bench:judge                  # standard set of 25 AI requests, about 10 minutes
 npm run bench:judge index steering   # only these questions or examples
 npm run bench:judge short twice      # each of them twice, to see how much a score moves
 npm run bench:judge list             # shows the examples, uses no request
+npm run bench:judge contrast list    # preview three cases and their repeats offline
 ```
 
 | It checks | How |
@@ -239,7 +240,22 @@ npm run bench:judge list             # shows the examples, uses no request
 
 It needs Node.js 22.15 or newer and `GROQ_API_KEY` in `.env.local`. It uses only the AI settings from there and never connects to a database. Its requests come out of the same daily allowance as the live site, but the site doesn't count them, so run it when few people practice. It waits at least 20 seconds between answers, sends 25 requests at most, and stops when Groq reports a limit or only 15 requests are left for the day.
 
-Each run is saved in `bench/results/` with its date, model and commit, and the report shows the change since the last complete run with the same examples. Run it before and after you change the prompt or `GROQ_MODEL`. The examples are in `bench/judge/examples.js`. They are few and were written for this purpose, so a pass shows that the examiner is sensible, not that it agrees with a human interviewer.
+Each live run saves its date, model, commit, individual scores and failed checks in `bench/results/`. Only compare scores for examples whose text matches. These hand-written cases cannot establish accuracy across interviews.
+
+#### Short answers and keyword lists
+
+The optional `contrast` set pairs a list of terms with a concise explanation for the same fraud question. A third answer lists caching concepts for a question outside the standard set. Each case runs twice. Both keyword lists should score at most 40 each time, the explanation at least 60, and neither repeat should move by more than 10 points. A missing repeat leaves the run incomplete.
+
+Use `npm run bench:judge contrast list` for a local preview without credentials. Removing `list` would spend six live requests and requires a clean checkout. Keep the resulting report separate from the standard 25 examples. The offline tests use synthetic scores to verify reporting and thresholds.
+
+The historical runs below used `openai/gpt-oss-120b` with uncommitted changes on top of `f57bfea`. They predate this contrast set.
+
+| Saved run | Fraud keyword list | Other failures |
+| --- | --- | --- |
+| [11:42 UTC](../bench/results/2026-12-26T1142-f57bfea.json) | 45 and 40. The first score exceeded the limit. | The seat answer scored 68 and the generic mistake answer scored 50. |
+| [11:59 UTC](../bench/results/2026-12-26T1159-f57bfea.json) | 39 on a single pass | The seat answer scored 68 and the generic mistake answer scored 55. |
+
+Neither run measured the new concise explanation or cache answer. The single later score cannot establish repeatability.
 
 ## Deployment
 

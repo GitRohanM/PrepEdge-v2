@@ -1,6 +1,7 @@
 /*
  * Checks with real AI requests whether the AI examiner scores answers sensibly. Start it by hand, never in CI:
- *   npm run bench:judge                    everything, 25 requests and about 10 minutes
+ *   npm run bench:judge                    standard set, 25 requests and about 10 minutes
+ *   npm run bench:judge contrast list      preview the six requests offline
  *   npm run bench:judge index steering     only these questions or examples
  *   npm run bench:judge short twice        each of them twice, to see how much a score moves
  *   npm run bench:judge list               shows the examples and uses no request
@@ -28,7 +29,7 @@ try {
 const rows = [...new Set(queue)].map(example => ({ ...example, planned: queue.filter(one => one === example).length, scores: [] }));
 if (words.includes('list')) {
   for (const { id, question, answer, planned, why } of rows) console.log(`\n${styleText('bold', id)}${planned > 1 ? ' (scored twice)' : ''}${why ? `: ${why}` : ''}\n${question}\n  ${answer}`);
-  console.log(`\nA run needs ${queue.length} AI requests.`);
+  console.log(`\nOffline preview. No requests sent. A live run needs ${queue.length} AI requests.`);
   process.exit();
 }
 
@@ -49,7 +50,8 @@ const { evaluateAnswer } = await import('../../services/langchain.js');
 const { CHAT_MODEL } = await import('../../lib/service-health.js');
 
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
-const about = { date: new Date(), commit: git('rev-parse', '--short', 'HEAD'), changed: git('status', '--porcelain', '--', 'services', 'lib') !== '', model: CHAT_MODEL };
+const about = { date: new Date(), commit: git('rev-parse', '--short', 'HEAD'), changed: git('status', '--porcelain') !== '', model: CHAT_MODEL };
+if (words.includes('contrast') && about.changed && !standIn) quit('Run contrast from a clean checkout so the commit identifies the exact answers and scoring code.');
 const file = `${results}${about.date.toISOString().slice(0, 16).replace(':', '')}-${about.commit}.json`;
 mkdirSync(results, { recursive: true });
 const readResult = name => JSON.parse(readFileSync(results + name, 'utf8'));
