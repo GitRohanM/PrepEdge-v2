@@ -4,6 +4,9 @@ import { Notification } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { safeJson } from '@/lib/api';
 import { objectId } from '@/lib/admin/server';
+import { pageFrom } from '@/lib/paging';
+
+const countUnread = user => Notification.countDocuments({ user, isRead: false });
 
 // GET — fetch user's notifications
 export async function GET(request) {
@@ -13,7 +16,7 @@ export async function GET(request) {
 
   const url = new URL(request.url);
   const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get('limit'), 10) || 20));
-  const page = Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1);
+  const { page, skip } = pageFrom(url.searchParams, limit);
   const unreadOnly = url.searchParams.get('unread') === 'true';
 
   const query = { user: auth.userId };
@@ -24,10 +27,10 @@ export async function GET(request) {
   const [rows, unreadCount] = await Promise.all([
     Notification.find(query)
       .sort({ createdAt: -1, _id: -1 })
-      .skip((page - 1) * limit)
+      .skip(skip)
       .limit(limit + 1)
       .lean(),
-    Notification.countDocuments({ user: auth.userId, isRead: false }),
+    countUnread(auth.userId),
   ]);
 
   return NextResponse.json({ success: true, notifications: rows.slice(0, limit), unreadCount, pagination: { page, hasMore: rows.length > limit } });
@@ -56,7 +59,7 @@ export async function PUT(request) {
     return NextResponse.json({ success: false, message: 'Specify notificationIds or markAllRead=true' }, { status: 400 });
   }
 
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true, unreadCount: await countUnread(auth.userId) });
 }
 
 // DELETE — delete a notification
@@ -73,5 +76,5 @@ export async function DELETE(request) {
   }
 
   await Notification.findOneAndDelete({ _id: notificationId, user: auth.userId });
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true, unreadCount: await countUnread(auth.userId) });
 }

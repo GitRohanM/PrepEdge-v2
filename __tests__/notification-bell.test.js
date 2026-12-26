@@ -22,7 +22,21 @@ describe('NotificationBell', () => {
     await act(async () => { render(<NotificationBell />); });
     expect(global.fetch).toHaveBeenCalledWith('/api/notifications?limit=10', {
       credentials: 'include',
+      signal: expect.any(AbortSignal),
     });
+  });
+
+  it('does not restore a stale count when a poll returns after a read', async () => {
+    let finish;
+    global.fetch.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    render(<NotificationBell />);
+    const pending = global.fetch.mock.calls[0][1].signal;
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent('prepedge:notifications-changed', { detail: { unreadCount: 0 } }));
+    });
+    expect(pending.aborted).toBe(true);
+    await act(async () => finish({ json: async () => ({ success: true, notifications: [], unreadCount: 3 }) }));
+    expect(screen.getByRole('button')).toHaveAccessibleName('Notifications');
   });
 
   it('shows unread count badge when there are unread notifications', async () => {

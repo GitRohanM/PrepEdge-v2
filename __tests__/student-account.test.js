@@ -167,6 +167,42 @@ describe('profile', () => {
 });
 
 describe('notifications', () => {
+  test.each(['page', 'bell'])('the %s can mark an unread item on an unloaded page as read', async source => {
+    let notes = Array.from({ length: 21 }, (_, id) => ({ _id: String(id), title: 'Notice ' + id, message: 'News', isRead: id !== 20 }));
+    fetch.mockReset();
+    fetch.mockImplementation(async (url, options = {}) => {
+      if (options.method === 'PUT') {
+        expect(JSON.parse(options.body)).toEqual({ markAllRead: true });
+        notes = notes.map(note => ({ ...note, isRead: true }));
+      }
+      if (options.method === 'DELETE') notes = notes.filter(note => note._id !== JSON.parse(options.body).notificationId);
+      const unreadCount = notes.filter(note => !note.isRead).length;
+      if (options.method) return json({ success: true, unreadCount });
+      const params = new URL(url, 'http://test').searchParams;
+      const size = Number(params.get('limit')) || 20;
+      const start = (Number(params.get('page') || 1) - 1) * size + Number(params.get('shift'));
+      return json({ success: true, unreadCount, notifications: notes.slice(start, start + size), pagination: { hasMore: start + size < notes.length } });
+    });
+    render(<><NotificationBell /><NotificationsPage /></>);
+    const bell = await screen.findByRole('button', { name: 'Notifications, 1 unread' });
+    const mark = await screen.findByRole('button', { name: 'Mark all as read' });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete: Notice 0' }));
+    await waitFor(() => expect(screen.queryByText('Notice 0')).toBeNull());
+    expect(mark).toBeVisible();
+    if (source === 'bell') {
+      fireEvent.click(bell);
+      fireEvent.click(screen.getByRole('button', { name: 'Mark all read' }));
+    } else fireEvent.click(mark);
+    await waitFor(() => expect(bell).toHaveAccessibleName('Notifications'));
+    expect(screen.queryByRole('button', { name: 'Mark all as read' })).toBeNull();
+    if (source === 'bell') fireEvent.click(bell);
+    fireEvent.click(screen.getByRole('button', { name: 'Show older' }));
+    expect(await screen.findByText('Notice 20')).toBeVisible();
+    expect(screen.getAllByRole('button', { name: /^Delete: Notice/ })).toHaveLength(20);
+    expect(screen.queryByRole('button', { name: /^Mark as read/ })).toBeNull();
+    expect(fetch.mock.calls.some(([url]) => url.includes('page=2&shift=-1'))).toBe(true);
+  });
+
   test('a change shows only after the server agrees, and tells the bell', async () => {
     const changed = jest.fn();
     window.addEventListener('prepedge:notifications-changed', changed);
