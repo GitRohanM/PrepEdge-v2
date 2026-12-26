@@ -60,7 +60,7 @@ function Apply({ job, average, rounds, applied, onApplied, onAverage }) {
       </label>
       {average != null && (
         <label className="check-field"><input type="checkbox" checked={shareScore} onChange={event => setShareScore(event.target.checked)} />
-          <span><b>Share my practice average, {average}%</b> {rounds > 0 && `From ${rounds} ${rounds === 1 ? 'interview' : 'interviews'} scored by AI. `}Only this number is shared, and you can hide it later.</span>
+          <span><b>Share my practice average, {average}%</b> {rounds > 0 && `From ${rounds} ${rounds === 1 ? 'interview' : 'interviews'} scored by AI. `}This can include partially answered rounds. Sharing is optional. The company sees only the average, and you can hide it later.</span>
         </label>
       )}
     </FormDialog>
@@ -86,6 +86,7 @@ function SharedScore({ application, average, onChange, onAverage }) {
   return (
     <>
       <p className="shared-score">{shared ? `This company can see your practice average of ${application.mockScore}%.` : 'Your practice average is hidden from this company.'}{' '}
+        {(shared || average != null) && 'This average can include partially answered rounds. '}
         {(shared || average != null) && <button type="button" disabled={busy} onClick={toggle}>{busy ? 'Updating…' : shared ? 'Stop sharing' : `Share ${average}%`}</button>}
       </p>
       {error && <p className="form-error" role="alert">{error}</p>}

@@ -25,7 +25,25 @@ const jobId = async () => String((await JobListing.create({ company: mockUserId,
 
 beforeEach(async () => { mockUserId = (await User.create({ name: 'Asha', email: 'asha@example.com' }))._id; });
 
-test('only rounds the AI scored completely are averaged', async () => {
+test('one scored first answer in five questions can contribute 94 even after a retry', async () => {
+  const full = new Session({
+    user: mockUserId, role: 'Frontend Engineer', status: 'completed', completedAt: new Date(),
+    answers: [
+      answer('groq/test', { evaluation: { score: 94, modelUsed: 'groq/test' },
+        retry: { userAnswer: 'Another attempt.', evaluation: { score: 99, modelUsed: 'groq/test' } } }),
+      answer('skipped', { userAnswer: SKIPPED, skipped: true }),
+      ...Array.from({ length: 3 }, () => ({ questionText: 'Another question?', userAnswer: '' })),
+    ],
+  });
+  full.computeSummary();
+  await full.save();
+  expect(full.summary).toMatchObject({ avgScore: 94, answeredQuestions: 1, totalQuestions: 5 });
+  expect(await applicationScore(mockUserId)).toEqual({ score: 94, rounds: 1 });
+  await round(10, answer('unscored'));
+  expect(await applicationScore(mockUserId)).toEqual({ score: 94, rounds: 1 });
+});
+
+test('only rounds with AI scores on every submitted answer are averaged', async () => {
   await round(90, answer('groq/openai/gpt-oss-120b'), answer('skipped', { userAnswer: SKIPPED, skipped: true }));
   await round(40, answer('groq/llama-3.3-70b'));
   await round(10, answer('groq/openai/gpt-oss-120b'), answer('rule-based-fallback'));
