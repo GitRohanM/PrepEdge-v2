@@ -62,7 +62,7 @@
 .room-theme .form-error .text-link { color: inherit; text-decoration: underline; }
 .room-theme .role-options { gap: 0; border-bottom: 1px solid var(--rule); }
 .room-theme .role-options button { grid-template-columns: 1fr auto; padding: 22px 8px; border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: none; }
-.room-theme .role-options button:hover { background: var(--lavender); box-shadow: none; transform: none; }
+.room-theme .role-options button:enabled:hover { background: var(--lavender); box-shadow: none; transform: none; }
 .room-theme .role-options b { font-size: 22px; font-weight: 700; }
 .room-theme .role-options small { font-size: 16px; }
 

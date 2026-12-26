@@ -42,6 +42,67 @@ test('a visitor opens the demo, answers a question, tries again and sees both sc
   await problems.none();
 });
 
+test('a slow first load enables the demo only when the first click will work', async ({ page, context }) => {
+  const problems = watch(page);
+  await context.grantPermissions([]);
+  let release;
+  const scripts = new Promise(resolve => { release = resolve; });
+  await page.route('**/_next/static/**/*.js*', async route => {
+    await scripts;
+    await route.continue();
+  });
+  let sessions = 0, answers = 0;
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/auth/demo') sessions++;
+    if (path === '/api/interviews/answer') answers++;
+  });
+
+  const comparison = page.getByRole('button', { name: 'View a sample comparison' });
+  try {
+    await page.goto('/demo', { waitUntil: 'commit' });
+    await expect(comparison).toBeVisible();
+    // Inspect the server HTML before the browser can run React.
+    await expect(page.locator('.account-form button:disabled')).toHaveCount(7);
+    await expect(page.getByRole('status')).toHaveText('Loading demo…');
+    await expect(page.getByRole('status')).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(comparison).toHaveAccessibleDescription('One question, answered twice: 58 points, then 83.');
+  await comparison.click();
+  await expect(page.getByRole('heading', { name: 'Up 25 points.' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Scores out of 100' })).toHaveText(/58.*First answer.*83.*New answer/s);
+  expect(sessions).toBe(1);
+  expect(answers).toBe(0);
+  await problems.none();
+});
+
+test('a double click starts one session and a failed attempt can be retried by keyboard', async ({ page }) => {
+  let attempts = 0, failFirst;
+  const pending = new Promise(resolve => { failFirst = resolve; });
+  await page.route('**/api/auth/demo', async route => {
+    if (++attempts > 1) return route.continue();
+    await pending;
+    await route.fulfill({ status: 503, json: { success: false } });
+  });
+
+  await page.goto('/demo');
+  const comparison = page.getByRole('button', { name: 'View a sample comparison' });
+  try {
+    await comparison.dblclick();
+    await expect(page.locator('.account-form button:disabled')).toHaveCount(7);
+  } finally {
+    failFirst();
+  }
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Please try again');
+  expect(attempts).toBe(1);
+  await expect(page.locator('.account-form button:enabled')).toHaveCount(7);
+  await comparison.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Up 25 points.' })).toBeVisible();
+  expect(attempts).toBe(2);
+});
+
 test('the sample comparison works without microphone access or a scoring request', async ({ page, context }) => {
   const problems = watch(page);
   await context.grantPermissions([]);
