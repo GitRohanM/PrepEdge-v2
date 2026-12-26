@@ -2,7 +2,7 @@
 
 **An app for practicing job interviews: answer out loud, see what was weak, try again and watch your score change.**
 
-[**Try the demo, no sign-up**](https://prepedge-demo.vercel.app/demo) · [Live site](https://prepedge-v2.vercel.app) · [Results](#measured-results) · [Hard problems](#hard-problems) · [How it works](#how-it-works)
+[**Try the demo, no sign-up**](https://prepedge-demo.vercel.app/demo) · [Watch the 60-second walkthrough](docs/assets/readme/walkthrough.mp4?raw=1) · [Live site](https://prepedge-v2.vercel.app) · [Results](#measured-results) · [Hard problems](#hard-problems) · [How it works](#how-it-works)
 
 ![A weak answer scores 41. The student answers again by voice, the words appear live, and the new answer scores 86.](docs/assets/readme/demo.gif)
 
@@ -13,6 +13,23 @@ I built PrepEdge to help people practice job interviews. Students get AI feedbac
 **Why the first answer counts.** I chose to [store retries alongside the original answer](app/api/interviews/answer/route.js). In the demo, a student improves from 58 to 83 on one question. The comparison shows both scores, but only 58 goes into the round average. This lets students practice with feedback while tracking how they perform on their first try. [See the scoring tests](__tests__/practice-retry-database.test.js).
 
 ## See it in one minute
+
+<details>
+<summary>Read the captioned walkthrough as text</summary>
+
+**0:00 · The question**
+In the sample comparison, a page takes six seconds to load on a phone. The student suggests smaller images and caching. The feedback asks how they would identify the cause and check the fix.
+
+**0:15 · The retry**
+The student describes recording a trace on a simulated slow phone. In their example, resizing a banner and delaying charts cut load time from 5.8 to 2.1 seconds. The score rises from 58 to 83. Only the original 58 counts toward the round average.
+
+**0:30 · Next practice**
+The dashboard compares four skills. Communication is lowest at 48%, so PrepEdge suggests a behavioral mock to practice telling a short story.
+
+**0:45 · The company API**
+With 10,000 synthetic applications, sending 20 rows and a summary reduced the first response from 5,112,279 to 10,748 bytes. MongoDB counts all applications. The first 20 records and all six stage counts matched the full list.
+
+</details>
 
 1. Open the [demo](https://prepedge-demo.vercel.app/demo) and press **View a sample comparison**: one question answered twice, with 58 and then 83 points.
 2. To do it yourself, go back, press **Try an interview** and give the first question a vague answer. Then press **Try again** and use a real example. The two scores appear side by side.
@@ -39,12 +56,14 @@ There is also a resume review, an AI coach, study plans, a community, paid exper
 | **Data loaded for a student with 500 interviews,** after letting the database add up the numbers | 4.3 MB | 10 KB |
 | **First words from the AI coach,** after showing the reply while it is written | about 2 s | 0.3 to 0.8 s |
 | **First live words while a student speaks,** after connecting early and through a nearer address | about 2.7 s | about 1 s |
-| **Opening a list of 10,000 applicants,** after loading it page by page and letting MongoDB do the counting | 8.7 MB | 18 KB |
+| **[Initial response size for 10,000 applications](bench/applicants/README.md)** after returning the newest 20 and a summary for all 10,000 | 5.11 MB | 10.75 KB |
 | **AI requests for a study plan,** after joining two steps into one | 2 | 1 |
 | **Server requests when the dashboard opens,** after removing a login check that nothing used | 6 | 4 |
 | **JavaScript the student dashboard starts with,** after loading the chart library only when there are scores to draw | 359 KB | 265 KB |
 
-The 500 interviews and 10,000 applicants were test data. The coach and live word times are from a few tries on a local copy in India, so treat them as a guide.
+Run `npm run bench:applicants` to reproduce the **99.79% reduction** in uncompressed JSON bytes. The benchmark checks that the first 20 records, total and six stage counts match the full list. [See the fixture, method and output](bench/applicants/README.md).
+
+The 500 interviews and 10,000 applications were synthetic. The coach and live word times are from a few tries on a local copy in India, so treat them as a guide.
 
 ## Hard problems
 
