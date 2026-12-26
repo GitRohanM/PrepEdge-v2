@@ -68,7 +68,7 @@ export function AnswerFeedback({ id, onScored }) {
         <li key={_id || i}>
           <div className="panel-title">
             <h3>{questionText}</h3>
-            {Number.isFinite(evaluation.score) && <strong>{evaluation.score}%</strong>}
+            {!isUnscored(evaluation) && Number.isFinite(evaluation.score) && <strong>{evaluation.score}%</strong>}
           </div>
           <details><summary>Your answer</summary><p>{userAnswer}</p></details>
           {isEstimate(evaluation) && <p>This score is a basic estimate. AI scoring was unavailable.</p>}

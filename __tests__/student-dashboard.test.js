@@ -63,6 +63,27 @@ test('feedback loads only on demand and retries the same report', async () => {
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
+test('feedback shows a pending score until scoring returns a real zero', async () => {
+  const onScored = jest.fn();
+  fetch.mockResolvedValueOnce(response({
+    success: true, session: { answers: [{
+      userAnswer: 'I would cache it.', questionText: 'How would you reduce latency?',
+      evaluation: { score: 0, modelUsed: 'unscored' },
+    }] },
+  })).mockResolvedValueOnce(response({
+    success: true, evaluation: { score: 0, modelUsed: 'groq/test' }, summary: { avgScore: 0 },
+  }));
+  render(<RecentInterviews sessions={[{ ...session, avgScore: null, unscored: true }]} onScored={onScored} />);
+  fireEvent.click(screen.getByRole('button', { name: /View feedback for Backend Engineer/ }));
+  const score = await screen.findByRole('button', { name: 'Score it now' });
+  expect(screen.getByText(/Not scored yet/)).toBeVisible();
+  expect(screen.queryByText('0%')).not.toBeInTheDocument();
+  fireEvent.click(score);
+  expect(await screen.findByText('0%')).toBeVisible();
+  expect(screen.queryByText(/Not scored yet/)).not.toBeInTheDocument();
+  expect(onScored).toHaveBeenCalledWith({ summary: { avgScore: 0 }, unscored: false });
+});
+
 const settings = { role: 'Frontend Engineer', count: 3, difficulty: 'Medium', questionType: 'Technical', answerMode: 'text' };
 function visitInterview(result) {
   const request = { current: { settings, skill } };
