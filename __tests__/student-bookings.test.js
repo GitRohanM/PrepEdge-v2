@@ -161,6 +161,21 @@ describe('my bookings', () => {
     await screen.findAllByRole('heading', { level: 3 });
   }
 
+  test.each([['09:59:59', 'Waiting for confirmation'], ['10:00:00', 'Never confirmed'], ['10:15:00', 'Never confirmed']])(
+    'at %s IST only an accepted session stays joinable after its start', async (clock, label) => {
+      const now = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2035-05-01T' + clock + '+05:30'));
+      try {
+        await show([booking('A', 'paid'), booking('B', 'confirmed', { meetingLink: 'https://meet.example/room' })]);
+        expect(row('A').getByText(label)).toBeVisible();
+        if (label === 'Never confirmed') {
+          expect(row('A').getByText(/money back/)).toBeVisible();
+          expect(within(screen.getByText('Earlier').closest('section')).getByText(label)).toBeVisible();
+        }
+        expect(row('B').getByRole('link', { name: 'Join session' })).toBeVisible();
+      } finally { now.mockRestore(); }
+    }
+  );
+
   test('groups sessions by time and explains every status', async () => {
     await show([
       booking('A', 'paid'), booking('B', 'confirmed', { meetingLink: 'https://meet.google.com/abc' }), booking('C', 'confirmed', { ...past, meetingLink: 'https://meet.google.com/old' }),

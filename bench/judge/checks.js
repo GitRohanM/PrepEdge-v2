@@ -1,3 +1,4 @@
+import { MOST_WITHOUT_PROOF } from '../../lib/answer-proof.js';
 import { LEVELS } from './examples.js';
 
 // One band of the scoring rules is 10 to 20 points wide. The same answer should not move by a whole band.
@@ -28,7 +29,14 @@ export function checkScores(rows) {
     const both = row.scores.length > 1;
     return { name: `${row.id}: twice, at most ${STEADY} apart`, passed: both ? spreadOf(row) <= STEADY : null, found: row.scores.join(' and ') || '?' };
   });
-  return [...ordered, ...special, ...steady];
+  // A strong or average answer without proof would be the examiner's mistake, even if the order is still right.
+  const good = rows.filter(({ level }) => ['strong', 'average'].includes(level));
+  const low = good.filter(({ scores }) => scores.some(score => score <= MOST_WITHOUT_PROOF));
+  const fair = good.length ? [{
+    name: `strong and average: above ${MOST_WITHOUT_PROOF}`, passed: low.length ? false : good.every(({ scores }) => scores.length) ? true : null,
+    found: low.map(({ id }) => id).join(', ') || 'all with a score',
+  }] : [];
+  return [...ordered, ...fair, ...special, ...steady];
 }
 
 /** How far apart the levels are, and how much one answer moves by chance. A gap smaller than the spread proves little. */
@@ -58,6 +66,12 @@ export function makeResult({ rows, date, commit, changed, model, requests, unusa
     ...measure(rows), checks,
     rows: rows.map(({ id, of, level, range, mark, planned, scores }) => ({ id, of, level, range, mark, planned, scores })),
   };
+}
+
+/** The earlier run to compare with: a complete one with the most of these examples, and the newest of those. `results` go from old to new. */
+export function runToCompare(results, rows) {
+  const shared = result => result.rows.filter(({ id }) => rows.some(row => row.id === id)).length;
+  return results.filter(({ complete }) => complete).reduce((best, one) => shared(one) > 0 && shared(one) >= (best ? shared(best) : 0) ? one : best, null);
 }
 
 const table = lines => {

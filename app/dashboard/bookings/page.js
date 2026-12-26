@@ -20,6 +20,8 @@ const MINUTE = 60000;
 // Unknown times stay in the upcoming list, so a paid session is never hidden among old ones.
 function hasEnded(booking, now) {
   const start = startOfSession(booking);
+  // A paid request expires at the start. Only a confirmed session runs for its duration.
+  if (booking.status === 'paid') return start <= now;
   return Number.isFinite(start) && start + (Number(booking.service?.duration) || 60) * MINUTE <= now;
 }
 

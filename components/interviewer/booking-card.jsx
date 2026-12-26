@@ -69,7 +69,8 @@ export function BookingCard({ row, update, onChanged, details = false }) {
       await update(booking._id, { status });
       onChanged?.({ confirmed: `Session with ${name} confirmed.`, cancelled: `Session with ${name} declined.`, completed: `Session with ${name} marked as completed.` }[status]);
     } catch (problem) {
-      setError(problem.message);
+      if (problem.data?.code === 'CONFIRMATION_CLOSED') onChanged?.(problem.message);
+      else setError(problem.message);
     }
     setBusy('');
   }
@@ -82,7 +83,7 @@ export function BookingCard({ row, update, onChanged, details = false }) {
         <p>{booking.service?.type || 'Session'}{booking.service?.duration && `, ${booking.service.duration} minutes`}
           {booking.amount != null && `. Student paid ${rupees(booking.amount)}${booking.discount > 0 ? `, after a ${rupees(booking.discount)} Elite discount` : ''}`}</p>
         <p><b className="booking-status" data-status={missed ? 'help' : booking.status}>{missed ? 'Not answered in time' : statuses[booking.status] || 'Status unavailable'}</b>
-          {missed && ' Decline it so the student can be refunded.'}
+          {missed && ' This request is already in the refund queue.'}
           {booking.status === 'confirmed' && !row.ended && !meetingUrl(booking.meetingLink) && ' Add a meeting link so the student can join.'}</p>
         {booking.studentNotes && <blockquote><b>What {name} wants to work on</b>{booking.studentNotes}</blockquote>}
         {details && booking.student?.email && <p className="booking-email">{booking.student.email}</p>}

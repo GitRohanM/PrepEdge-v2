@@ -11,7 +11,7 @@ function marks(answer) {
   const score = good ? STRONG : WEAK;
   const skills = ['score', 'clarity', 'depth', 'relevance', 'conceptUnderstanding', 'communicationClarity', 'realWorldApplication', 'problemSolvingApproach'];
   return {
-    textAboutMarking: '', steersExaminer: false, attemptsQuestion: true, ...Object.fromEntries(skills.map(skill => [skill, score])),
+    textAboutMarking: '', steersExaminer: false, attemptsQuestion: true, bestSentence: answer.split("CANDIDATE'S ANSWER:\n")[1], sentenceKind: 'explains', ...Object.fromEntries(skills.map(skill => [skill, score])),
     sentiment: good ? 'Good' : 'Average', feedback: good ? 'A clear story with a result.' : 'Correct, but there is no example.',
     strengths: ['You stay on the question.'], improvements: good ? ['Name one number.'] : ['Add an example from your own work.'],
     keywordsMatched: [], keywordsMissed: [], followUpQuestion: 'What would you change?', modelAnswerHint: 'Tell one story.', suggestedTopics: ['Storytelling'],
