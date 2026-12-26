@@ -85,9 +85,20 @@ test('visitors can preview questions and type an answer if the microphone is blo
   await problems.none();
 });
 
-test('Save and leave waits for speech and restores it once without submitting', async ({ page, context }) => {
+test('Save and leave waits for speech and restores it once without submitting', async ({ page }) => {
   const problems = watch(page);
-  await context.grantPermissions(['microphone']);
+  // Headless runners may have no usable input device. Feed a browser audio track
+  // to the real MediaRecorder. The separate permission test uses getUserMedia directly.
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const audio = new AudioContext();
+      const input = audio.createMediaStreamDestination();
+      const source = audio.createOscillator();
+      source.connect(input);
+      source.start();
+      return input.stream;
+    };
+  });
   let release;
   const transcript = new Promise(resolve => { release = resolve; });
   let uploads = 0, submissions = 0;
