@@ -35,14 +35,14 @@ export function AILeft({ left }) {
 }
 
 /** One question, from the candidate's chair. Mount it with a new key for each question. */
-export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, onKeep, onScore }) {
+export function Question({ owner, round, onMode, onSubmit, onNext, onFinish, onRetry, onKeep, onScore }) {
   const router = useRouter();
   const { phase, sessionId, questions, index, config, skill, error, retrying, scoring, aiLeft } = round;
   const question = questions[index];
   const draft = retrying ? retryDraft(index) : index;
   const previous = retrying && (question.retry || question);
   const advice = previous && previous.evaluation.improvements;
-  const [text, setText] = useState(() => readDraft(sessionId, draft)
+  const [text, setText] = useState(() => readDraft(owner, sessionId, draft)
     // When the AI was unavailable, the same answer can be sent again without retyping it.
     || (previous && isEstimate(previous.evaluation) ? previous.answer : ''));
   const [hint, setHint] = useState(false);
@@ -65,7 +65,7 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, o
 
   function write(value) {
     setText(value);
-    const saved = saveDraft(sessionId, draft, value);
+    const saved = saveDraft(owner, sessionId, draft, value);
     setUnsaved(!saved);
     return saved;
   }

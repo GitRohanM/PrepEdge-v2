@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { PasswordField } from '@/components/ui/password-field';
-import { DRAFT_KEY } from '@/components/practice/round';
+import { clearDrafts } from '@/components/practice/round';
 import { FormDialog } from '@/components/ui/form-dialog';
 import { DEMO } from '@/lib/demo/mode';
 import { fetchWithSession } from '@/lib/fetch-with-session';
@@ -42,12 +42,12 @@ function ChangePassword() {
 }
 
 function DeleteAccount({ hasPassword }) {
-  const { accountType, email } = useWorkspaceUser();
+  const { _id, accountType, email } = useWorkspaceUser();
   const router = useRouter();
   const [proof, setProof] = useState('');
   async function remove() {
     await sendJson('/api/users/account', 'DELETE', hasPassword ? { password: proof } : { email: proof });
-    localStorage.removeItem(DRAFT_KEY);
+    clearDrafts(_id);
     router.replace('/login?deleted=1');
   }
   return (

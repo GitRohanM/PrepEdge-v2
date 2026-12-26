@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ArrowLeft, ArrowRight, LoaderCircle } from 'lucide-react';
 import { InterviewRoom } from '@/components/landing/InterviewRoom';
 import { AuthLayout } from '@/components/layout/AuthLayout';
-import { DRAFT_KEY } from '@/components/practice/round';
+import { clearDrafts } from '@/components/practice/round';
 import { dashboardPath } from '@/lib/dashboard-path';
 import { DEMO_ROLES, MAIN_SITE, SAMPLE_SCORES } from '@/lib/demo/mode';
 import { sendJson } from '@/lib/send-json';
@@ -24,7 +24,7 @@ export function DemoEntry() {
     setError('');
     try {
       const { user } = await sendJson('/api/auth/demo', 'POST', { role });
-      localStorage.removeItem(DRAFT_KEY); // an unfinished answer belongs to the previous visit
+      clearDrafts(); // an unfinished answer belongs to the previous visit
       // A full page load, so nothing from the previous role stays on screen.
       window.location.assign(page || dashboardPath(user));
     } catch (problem) {

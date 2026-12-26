@@ -125,6 +125,12 @@ test('Save and leave waits for speech and restores it once without submitting', 
   await page.goto('/dashboard/interview');
   await page.getByRole('button', { name: 'Resume interview' }).click();
   await expect(page.getByLabel('Your answer')).toHaveValue('I checked first. Then I measured again.');
+  const drafts = () => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('prepedge-practice-draft:')));
+  expect(await drafts()).toHaveLength(1);
+  await page.goto('/demo');
+  await page.getByRole('button', { name: 'Try an interview' }).click();
+  await page.waitForURL('**/dashboard/interview');
+  expect(await drafts()).toEqual([]);
   expect(uploads).toBe(1);
   expect(submissions).toBe(0);
   await problems.none();

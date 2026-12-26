@@ -13,7 +13,7 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { MainSiteLink } from '@/components/ui/main-site-link';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { dashboardPath } from '@/lib/dashboard-path';
-import { DRAFT_KEY } from '@/components/practice/round';
+import { clearDrafts } from '@/components/practice/round';
 import Loading from '@/app/loading';
 import { DemoBar } from '@/components/demo/DemoBar';
 import { DEMO } from '@/lib/demo/mode';
@@ -153,7 +153,7 @@ export default function DashboardShell({ children, navItems, roleName, accountTy
   async function logout() {
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
     localStorage.removeItem('user'); // earlier versions left the name and email here
-    localStorage.removeItem(DRAFT_KEY);
+    clearDrafts(user._id);
     router.replace(entrance());
   }
 
