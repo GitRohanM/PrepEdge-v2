@@ -6,9 +6,8 @@ import { Bell } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
-import { NOTIFICATIONS_CHANGED } from '@/components/ui/notification-bell';
+import { changeNotifications, NOTIFICATIONS_CHANGED } from '@/components/ui/notification-bell';
 import { LoadMore, usePagedList } from '@/components/ui/use-paged-list';
-import { sendJson } from '@/lib/send-json';
 import '@/app/dashboard/connect.css';
 import '@/app/dashboard/account.css';
 
@@ -18,22 +17,27 @@ export default function NotificationsPage() {
   const list = usePagedList('/api/notifications', 'notifications');
   const [error, setError] = useState('');
   const heading = useRef(null);
-  const unread = list.items.some(item => !item.isRead);
+  const unread = list.data?.unreadCount > 0;
 
   // A change made here or in the bell arrives as the same event, so both always match.
-  const { setItems } = list;
+  const { setItems, setData, status, retry } = list;
   useEffect(() => {
-    const apply = event => { if (event.detail?.update) setItems(event.detail.update); };
+    const apply = ({ detail }) => {
+      if (!detail?.update) return;
+      // The pending page may have been read before a deletion or a bulk read.
+      if (status === 'loading' || status === 'adding') return retry();
+      setItems(detail.update);
+      if (Number.isFinite(detail.unreadCount)) setData(data => ({ ...data, unreadCount: detail.unreadCount }));
+    };
     window.addEventListener(NOTIFICATIONS_CHANGED, apply);
     return () => window.removeEventListener(NOTIFICATIONS_CHANGED, apply);
-  }, [setItems]);
+  }, [setItems, setData, status, retry]);
 
   // The list changes only after the server agrees.
   async function change(method, body, update) {
     setError('');
     try {
-      await sendJson('/api/notifications', method, body);
-      window.dispatchEvent(new CustomEvent(NOTIFICATIONS_CHANGED, { detail: { update } }));
+      await changeNotifications(method, body, update);
       return true;
     } catch (problem) {
       setError(problem.message);

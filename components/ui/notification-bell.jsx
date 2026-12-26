@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Bell, X } from 'lucide-react';
 import { EmptyState } from './empty-state';
@@ -12,6 +12,11 @@ import { sendJson } from '@/lib/send-json';
 /** Sent after a change. `detail.update` applies the same change to a list of notifications. */
 export const NOTIFICATIONS_CHANGED = 'prepedge:notifications-changed';
 
+export async function changeNotifications(method, body, update) {
+  const { unreadCount } = await sendJson('/api/notifications', method, body);
+  window.dispatchEvent(new CustomEvent(NOTIFICATIONS_CHANGED, { detail: { update, unreadCount } }));
+}
+
 export function NotificationBell({ className, basePath = '/dashboard' }) {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -19,17 +24,22 @@ export function NotificationBell({ className, basePath = '/dashboard' }) {
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [error, setError] = useState('');
+  const active = useRef(null);
 
   const loadNotifications = async () => {
+    active.current?.abort();
+    const { signal } = active.current = new AbortController();
     setLoading(true);
     try {
-      const res = await fetchWithSession('/api/notifications?limit=10', { credentials: 'include' });
+      const res = await fetchWithSession('/api/notifications?limit=10', { credentials: 'include', signal });
       const data = await res.json();
+      if (signal.aborted) return;
       if (!data.success || !Array.isArray(data.notifications)) throw new Error();
       setFailed(false);
       setNotifications(data.notifications);
       setUnreadCount(data.unreadCount);
     } catch {
+      if (signal.aborted) return;
       setFailed(true);
     }
     setLoading(false);
@@ -41,11 +51,17 @@ export function NotificationBell({ className, basePath = '/dashboard' }) {
     loadNotifications();
     const interval = setInterval(check, 30000);
     document.addEventListener('visibilitychange', check);
-    window.addEventListener(NOTIFICATIONS_CHANGED, loadNotifications);
+    const changed = ({ detail }) => {
+      if (detail?.update) setNotifications(detail.update);
+      if (Number.isFinite(detail?.unreadCount)) setUnreadCount(detail.unreadCount);
+      loadNotifications();
+    };
+    window.addEventListener(NOTIFICATIONS_CHANGED, changed);
     return () => {
+      active.current?.abort();
       clearInterval(interval);
       document.removeEventListener('visibilitychange', check);
-      window.removeEventListener(NOTIFICATIONS_CHANGED, loadNotifications);
+      window.removeEventListener(NOTIFICATIONS_CHANGED, changed);
     };
   }, []);
 
@@ -53,8 +69,7 @@ export function NotificationBell({ className, basePath = '/dashboard' }) {
   async function change(method, body, update) {
     setError('');
     try {
-      await sendJson('/api/notifications', method, body);
-      window.dispatchEvent(new CustomEvent(NOTIFICATIONS_CHANGED, { detail: { update } }));
+      await changeNotifications(method, body, update);
     } catch (problem) {
       setError(problem.message);
     }

@@ -26,6 +26,40 @@ test('older notifications can be reached, and only the owner’s are read', asyn
   expect(Notification.find).toHaveBeenCalledWith({ user: 'me' });
 });
 
+test('deleting a first-page row keeps the oldest unread notification reachable', async () => {
+  const rows = Array.from({ length: 21 }, (_, _id) => ({ _id, isRead: _id !== 20 }));
+  Notification.find.mockImplementation(({ isRead }) => {
+    let result = isRead === false ? rows.filter(row => !row.isRead) : rows;
+    return {
+      sort() { return this; },
+      skip(n) { result = result.slice(n); return this; },
+      limit(n) { result = result.slice(0, n); return this; },
+      lean: async () => result,
+    };
+  });
+  Notification.countDocuments.mockResolvedValueOnce(1);
+  const page = async query => (await GET(new Request('http://test/api/notifications?' + query))).json();
+  const first = await page('page=1');
+  expect(first).toMatchObject({ unreadCount: 1, pagination: { hasMore: true } });
+  rows.shift();
+  const next = await page('page=2&shift=-1');
+  expect(next.pagination.hasMore).toBe(false);
+  expect([...first.notifications.slice(1), ...next.notifications]).toEqual(rows);
+  expect((await page('unread=true&limit=1&page=2&shift=-1')).notifications).toEqual([rows.at(-1)]);
+});
+
+test('read and delete return the remaining unread count for this account', async () => {
+  const id = '0123456789abcdef01234567';
+  Notification.countDocuments.mockResolvedValueOnce(2).mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+  const read = await PUT(send('PUT', JSON.stringify({ notificationIds: [id] })));
+  const deleted = await DELETE(send('DELETE', JSON.stringify({ notificationId: id })));
+  const all = await PUT(send('PUT', JSON.stringify({ markAllRead: true })));
+  expect((await read.json()).unreadCount).toBe(2);
+  expect((await deleted.json()).unreadCount).toBe(1);
+  expect((await all.json()).unreadCount).toBe(0);
+  expect(Notification.countDocuments.mock.calls).toEqual(Array(3).fill([{ user: 'me', isRead: false }]));
+});
+
 test('invalid changes are refused instead of crashing', async () => {
   expect((await PUT(send('PUT', 'not json'))).status).toBe(400);
   expect((await PUT(send('PUT', JSON.stringify({ notificationIds: ['x'] })))).status).toBe(400);
