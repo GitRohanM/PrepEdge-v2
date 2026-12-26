@@ -8,7 +8,7 @@ const questions = [
   ['Can I practice for free?', 'Yes. The free plan includes ' + free.interviewsPerMonth + ' mock interviews and ' + free.resumeAnalysesPerMonth + ' resume analyses per month, plus ' + free.coachMessagesPerDay + ' messages with the AI coach each day. No credit card is required.'],
   ['What kinds of interviews can I practice?', 'You can practice technical, behavioral and system design questions. Choose a role and difficulty when you set up a mock interview.'],
   ['Do I need a microphone?', 'No. You can type your answers or use your microphone for spoken practice. You can also switch to text if you prefer.'],
-  ['How does the feedback work?', 'PrepEdge evaluates each response and suggests ways to improve it. Review your scorecard at the end of a round or revisit past sessions from your history.'],
+  ['How does the feedback work?', 'Review your score and tips, then try the question again. If an answer is still waiting for a score, open the interview in History and choose “Score it now”.'],
   ['Can I practice with a human interviewer?', 'Yes. Any student can browse experts and book a time that suits them. Each session is paid for separately, and Elite members get ' + elite.expertSessionDiscountPct + '% off.'],
 ];
 

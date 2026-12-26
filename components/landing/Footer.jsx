@@ -26,7 +26,8 @@ export function Footer() {
       <div className="wrap footer-grid">
         <div>
           <Logo size={36} />
-          <p>Practice for the job you want.</p>
+          <p>Built by Rohan Manav</p>
+          <a className="text-link" href="https://github.com/GitRohanM/PrepEdge-v2" target="_blank" rel="noopener noreferrer">View source on GitHub<span className="sr-only"> (opens in a new tab)</span></a>
           <a href="mailto:prepedge.app@gmail.com">prepedge.app@gmail.com</a>
           <ul className="footer-profiles">
             {profiles.map(([name, href, Icon]) => <li key={name}><a href={href} target="_blank" rel="noopener noreferrer" aria-label={name + ' (opens in a new tab)'}><Icon width={20} height={20} aria-hidden="true" /></a></li>)}

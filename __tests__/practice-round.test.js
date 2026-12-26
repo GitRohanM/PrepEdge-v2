@@ -26,7 +26,7 @@ function server(replies = {}) {
 }
 
 async function takeSeat() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Take a seat' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Start interview' }));
   await screen.findByRole('heading', { name: questions[0].text });
 }
 const type = text => fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: text } });
@@ -58,7 +58,7 @@ test.each([['Data Scientist', 'Data Scientist'], ['Frontend Developer', 'Fronten
     const calls = server({ start: { success: false, message: 'Only 3 questions like that are ready right now.' } });
     render(<InterviewPage />);
     expect(await screen.findByLabelText('Role')).toHaveValue(chosen);
-    press('Take a seat');
+    press('Start interview');
     expect(await screen.findByRole('alert')).toHaveTextContent('Only 3 questions like that are ready right now.');
     expect(calls('start')[0][1].role).toBe(chosen);
   });
@@ -94,7 +94,7 @@ describe('on the Free plan', () => {
     fetch.mockImplementation(async url => url.includes('/start')
       ? json({ success: false, code: 'UPGRADE_REQUIRED', feature: 'mock_interviews', usage: { used: 5, limit: 5, period: 'month' } }, 402) : json({ success: true, sessions: [] }));
     render(<InterviewPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Take a seat' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start interview' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('You’ve used your 5 free interviews');
     expect(alert).toHaveTextContent('See the plans');
@@ -104,7 +104,7 @@ describe('on the Free plan', () => {
 test('fast double clicks start one round and submit one answer', async () => {
   const calls = server();
   render(<InterviewPage />);
-  const seat = await screen.findByRole('button', { name: 'Take a seat' });
+  const seat = await screen.findByRole('button', { name: 'Start interview' });
   act(() => { seat.click(); seat.click(); });
   await screen.findByRole('heading', { name: questions[0].text });
   type('An answer.');
@@ -326,7 +326,7 @@ describe('a link to the comparison', () => {
   test('leads to the normal start when nothing was answered twice', async () => {
     server({ sessions: calls => calls.at(-1)[0].includes('in_progress') ? { success: true, sessions: [] } : latest, report: saved() });
     render(<InterviewPage />);
-    expect(await screen.findByRole('button', { name: 'Take a seat' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Start interview' })).toBeEnabled();
   });
 });
 

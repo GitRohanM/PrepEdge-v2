@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { DEMO_LINK } from '@/lib/demo/mode';
+import { RoomActions } from './CTA';
 import { rounds } from './sampleRounds';
 
 // Keep in step with the "tall room" media query in app/landing.css.
@@ -20,11 +20,8 @@ function RoomPicture({ name, className, alt = '', priority }) {
   );
 }
 
-/**
- * The homepage hero. Visitors first see the whole room. "Take a seat" swaps to the view from the
- * candidate's chair, where three sample questions appear on the wall.
- */
-export function InterviewRoom({ user, ctaHref, seated, onSeat, onLeave }) {
+/** The homepage and the demo share the same three-question preview. */
+export function InterviewRoom({ dashboardHref, signupHref = '/signup', seated, onSeat, onLeave }) {
   const [index, setIndex] = useState(0);
   const [choice, setChoice] = useState(null);
   const room = useRef(null);
@@ -87,18 +84,15 @@ export function InterviewRoom({ user, ctaHref, seated, onSeat, onLeave }) {
               <button type="button" className="ink-button light-button" onClick={() => show(index + 1)}>Next question <ArrowRight size={18} aria-hidden="true" /></button>
             )}
             {selected && last && (
-              <Link className="ink-button light-button" href={ctaHref}>{user ? 'Go to dashboard' : 'Create a free account'} <ArrowRight size={18} aria-hidden="true" /></Link>
+              <Link className="ink-button light-button" href={dashboardHref || signupHref}>{dashboardHref ? 'Go to dashboard' : 'Create a free account'} <ArrowRight size={18} aria-hidden="true" /></Link>
             )}
             <button type="button" className="room-leave" onClick={leave}>Leave the chair</button>
           </div>
         </div>
       ) : (
         <div className="room-floor">
-          <p>Practice real interview questions out loud, get a score, then answer again.</p>
-          <div className="room-start">
-            <button ref={seatButton} type="button" className="ink-button light-button" onClick={onSeat}>Take a seat</button>
-            {DEMO_LINK && <a className="room-demo" href={DEMO_LINK}>Try the full demo <ArrowRight size={18} aria-hidden="true" /></a>}
-          </div>
+          <p>Practice interviews by voice or text. Compare your answers side by side.</p>
+          <RoomActions dashboardHref={dashboardHref} onSeat={onSeat} seatRef={seatButton} />
         </div>
       )}
     </section>

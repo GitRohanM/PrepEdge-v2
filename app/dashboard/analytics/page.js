@@ -100,7 +100,7 @@ export default function AnalyticsPage() {
         : !data ? <SkeletonCard label="Loading your analytics" />
         : !data.stats.totalSessions ? (
           <EmptyState icon={ChartLine} title="Your progress starts with one interview" description="Finish a mock interview to see your scores, skills and weekly practice here.">
-            <Link href="/dashboard/interview" className="ink-button small">Take a seat</Link>
+            <Link href="/dashboard/interview" className="ink-button small">Set up an interview</Link>
           </EmptyState>
         ) : <>
           <ScoreChart scores={(data.scoreTrend || []).slice(-period)} height={260}><Periods value={period} onChange={setPeriod} /></ScoreChart>

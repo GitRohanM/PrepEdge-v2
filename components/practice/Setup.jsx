@@ -67,7 +67,7 @@ export function Setup({ round, left, none, onConfigure, onStart, onResume, onDis
                 <input type="range" min={3} max={10} value={config.count} onChange={event => onConfigure({ count: Number(event.target.value) })} />
               </label>
               {left && !(none && limited) && <p className={none ? 'form-error' : 'practice-left'}>{left}{none && <> <PlansLink /></>}</p>}
-              <button type="submit" disabled={none} className={'ink-button' + (open ? ' outline-button' : '')}>{open ? 'Start a new round' : 'Take a seat'}</button>
+              <button type="submit" disabled={none} className={'ink-button' + (open ? ' outline-button' : '')}>{open ? 'Start a new round' : 'Start interview'}</button>
               <p>About {config.count * 2} minutes. You can leave and come back.</p>
             </form>
           </>}

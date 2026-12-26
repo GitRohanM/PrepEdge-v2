@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { PLANS, PLAN_FEATURES } from '@/lib/plans';
+import { AI_LIMITS_NOTE, PLANS, PLAN_FEATURES } from '@/lib/plans';
 import { dashboardPath } from '@/lib/dashboard-path';
 
 const includes = { free: 'No credit card needed', pro: 'Everything in Free, plus', elite: 'Everything in Pro, plus' };
@@ -23,6 +23,7 @@ export function Pricing({ user }) {
           </article>
         ))}
       </div>
+      <p className="payment-note">{AI_LIMITS_NOTE}</p>
     </section>
   );
 }

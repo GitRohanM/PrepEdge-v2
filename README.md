@@ -8,7 +8,9 @@
 
 <sub>Recorded in the real app with example answers and scores.</sub>
 
-PrepEdge is a full-stack web app for people preparing for job interviews. Students practice with AI feedback, book sessions with experts and apply for jobs. Experts, companies and admins each have their own workspace.
+I built PrepEdge to help people practice job interviews. Students get AI feedback, book sessions with experts and apply for jobs. Experts, companies and admins each have their own workspace.
+
+**Why the first answer counts.** I chose to [store retries alongside the original answer](app/api/interviews/answer/route.js). In the demo, a student improves from 58 to 83 on one question. The comparison shows both scores, but only 58 goes into the round average. This lets students practice with feedback while tracking how they perform on their first try. [See the scoring tests](__tests__/practice-retry-database.test.js).
 
 ## See it in one minute
 

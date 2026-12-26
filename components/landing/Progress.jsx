@@ -19,13 +19,14 @@ export function Progress() {
     <section id="how-it-works" className="room-split" aria-labelledby="progress-title">
       <div className="room-copy">
         <h2 id="progress-title">Find what was missing. Then fix it.</h2>
-        <p>Every answer gets a score and one specific tip. Here, each stack is a skill, and the block on top is what a second answer added.</p>
+        <p>Use the feedback to try the same question again. Each stack shows how your score changed for one skill.</p>
         <div className="attempts" role="group" aria-label="Attempt">
           {attempts.map((name, i) => (
             <button type="button" key={name} aria-pressed={attempt === i} onClick={() => setAttempt(i)}>{name}</button>
           ))}
         </div>
-        <small>Example scores for one question.</small>
+        <small>Example scores for one question. Only the first answer counts toward your average.</small>
+        <small>AI feedback has daily limits. If scoring is unavailable, we save your answer so you can request a score later from History.</small>
       </div>
       <div className="blocks">
         <div className="blocks-frame">

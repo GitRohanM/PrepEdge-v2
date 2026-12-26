@@ -33,7 +33,7 @@ export function DemoEntry() {
     }
   }
 
-  if (preview) return <main className="room-theme demo-preview"><InterviewRoom seated ctaHref={MAIN_SITE + '/signup'} onLeave={() => setPreview(false)} /></main>;
+  if (preview) return <main className="room-theme demo-preview"><InterviewRoom seated signupHref={MAIN_SITE + '/signup'} onLeave={() => setPreview(false)} /></main>;
 
   const comparison = PRACTICE + '?show=comparison';
   return (

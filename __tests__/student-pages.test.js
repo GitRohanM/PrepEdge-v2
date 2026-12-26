@@ -22,7 +22,7 @@ test('a new student is welcomed and led to a first interview', async () => {
   expect(screen.getByText('Choose a role and practice your first interview.')).toBeVisible();
   expect(await screen.findByRole('heading', { name: 'Skill breakdown' })).toBeVisible();
   expect(screen.queryByText(/NaN|undefined|null/)).toBeNull();
-  for (const link of screen.getAllByRole('link', { name: 'Take a seat' })) expect(link).toHaveAttribute('href', '/dashboard/interview');
+  for (const link of screen.getAllByRole('link', { name: 'Set up an interview' })) expect(link).toHaveAttribute('href', '/dashboard/interview');
 });
 
 test('analytics without interviews says how to start', async () => {
