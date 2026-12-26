@@ -116,15 +116,19 @@ function Booking({ booking, ended, onRated }) {
 }
 
 export default function BookingsPage() {
-  const list = usePagedList('/api/bookings/mine', 'bookings');
-  const { items, setItems, status, retry } = list;
+  const open = usePagedList('/api/bookings/mine?view=open', 'bookings');
+  const history = usePagedList('/api/bookings/mine?view=closed', 'bookings');
+  const items = [...open.items, ...history.items];
+  const loading = open.status === 'loading' || history.status === 'loading';
+  const failed = open.status === 'failed' || history.status === 'failed';
+  const retry = () => { open.retry(); history.retry(); };
   const now = useNow();
 
   const rows = items.map(booking => ({ booking, ended: hasEnded(booking, now) }));
   const isNext = ({ booking, ended }) => !ended && ['paid', 'confirmed'].includes(booking.status);
   const next = rows.filter(isNext).sort((a, b) => (startOfSession(a.booking) || 0) - (startOfSession(b.booking) || 0));
   const earlier = rows.filter(row => !isNext(row)).sort((a, b) => (startOfSession(b.booking) || 0) - (startOfSession(a.booking) || 0));
-  const rate = (id, rating) => setItems(all => all.map(booking => booking._id === id ? { ...booking, rating } : booking));
+  const rate = (id, rating) => history.setItems(all => all.map(booking => booking._id === id ? { ...booking, rating } : booking));
 
   return (
     <div className="booking-page">
@@ -132,15 +136,15 @@ export default function BookingsPage() {
         <h1>My bookings</h1>
         {items.length > 0 && <Link className="ink-button" href="/dashboard/book">Book an expert</Link>}
       </header>
-      {status === 'loading' ? <SkeletonCard label="Loading your bookings" />
-        : status === 'failed' ? <ErrorCard message="We couldn’t load your bookings." onRetry={retry} />
+      {loading ? <SkeletonCard label="Loading your bookings" />
+        : failed ? <ErrorCard message="We couldn’t load your bookings." onRetry={retry} />
         : !items.length ? <EmptyState icon={Calendar} title="No bookings yet" description="Pick an expert and a time for your first one-on-one session."><Link className="ink-button small" href="/dashboard/book">Book an expert</Link></EmptyState>
         : <>{[['Coming up', next], ['Earlier', earlier]].map(([title, group]) => group.length > 0 && (
           <section key={title}>
             <h2>{title}</h2>
             <ul className="bookings">{group.map(({ booking, ended }) => <Booking key={booking._id} booking={booking} ended={ended} onRated={rate} />)}</ul>
           </section>
-        ))}<LoadMore list={list} label="Show older sessions" /></>}
+        ))}<LoadMore list={open} label="Show more open bookings" /><LoadMore list={history} label="Show older sessions" /></>}
     </div>
   );
 }

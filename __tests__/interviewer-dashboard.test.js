@@ -20,7 +20,10 @@ const response = data => ({ json: async () => data });
 function load(data) {
   fetch.mockImplementation(url => {
     if (url === '/api/users/profile') return Promise.resolve(response({ success: true, user }));
-    if (url.startsWith('/api/bookings/mine')) return Promise.resolve(response({ success: true, bookings: data.bookings || [], totals: { paid: 0, ratings: 0, average: null, ...data.totals } }));
+    if (url.startsWith('/api/bookings/mine')) {
+      const bookings = (data.bookings || []).filter(b => ['paid', 'confirmed'].includes(b.status) === url.includes('view=open'));
+      return Promise.resolve(response({ success: true, bookings, totals: { paid: 0, ratings: 0, average: null, ...data.totals } }));
+    }
     const values = { '/api/services?interviewer=coach': 'services', '/api/slots': 'slots' };
     const key = values[url];
     return Promise.resolve(response({ success: !!key, [key]: data[key] || [] }));
@@ -78,7 +81,7 @@ test.each([Bookings, InterviewerDashboard])('a late confirmation reloads the req
   expect(await screen.findByText('Not answered in time')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
   expect(screen.getByText(/refund is due/i)).toBeVisible();
-  expect(fetch.mock.calls.filter(([url]) => url.startsWith('/api/bookings/mine?'))).toHaveLength(2);
+  expect(fetch.mock.calls.filter(([url]) => url.startsWith('/api/bookings/mine?view=open'))).toHaveLength(2);
 });
 
 test('accepting moves a request into the schedule', async () => {
@@ -144,7 +147,7 @@ test('booking management saves the link and note, and completion waits until the
   fireEvent.change(link, { target: { value: 'meet.example' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save link and note' }));
   expect(screen.getByRole('alert')).toHaveTextContent('https://');
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch.mock.calls.map(([url]) => url).sort()).toEqual(['/api/bookings/mine?view=closed&page=1', '/api/bookings/mine?view=open&page=1']);
   fireEvent.change(link, { target: { value: 'https://meet.example/new' } });
   fireEvent.change(screen.getByLabelText('Note for the student'), { target: { value: 'Bring a CV' } });
   const saved = { ...confirmed, meetingLink: 'https://meet.example/new', interviewerNotes: 'Bring a CV' };

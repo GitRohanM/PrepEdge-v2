@@ -4,7 +4,7 @@ import { Booking, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { bookingFields, bookingPeople } from '@/lib/booking-fields';
 import { confirmationOpen, releaseBookedSlot, withCalendar } from '@/lib/booking-payments';
-import { formatBooking, startOfSession } from '@/lib/booking-time';
+import { dateKey, formatBooking, startOfSession, timeKey } from '@/lib/booking-time';
 import { meetingUrl } from '@/lib/interviewer-agenda';
 import { logError } from '@/lib/logger';
 import { pageFrom } from '@/lib/paging';
@@ -26,10 +26,24 @@ async function expertTotals(interviewer) {
   return { paid, ratings, average: ratings ? stars / ratings : null };
 }
 
-/**
- * Sessions that are still open all come with the first page, because somebody has to do something about them. The ones
- * that are over come in pages, latest first. `view=open` leaves those out.
- */
+// Upcoming bookings run forward from now. Once they run out, continue with
+// missed requests and sessions awaiting closure, most recent first.
+async function openPage(list, filter, page) {
+  const now = Date.now();
+  const today = dateKey(now);
+  const upcoming = [{ date: { $gt: today } }, { date: today, startTime: { $gt: timeKey(now) } }];
+  const future = { ...filter, $or: upcoming };
+  const past = { ...filter, $nor: upcoming };
+  const [count, total] = await Promise.all([Booking.countDocuments(future), Booking.countDocuments(filter)]);
+  const take = Math.max(0, Math.min(page.size, count - page.skip));
+  const [next, overdue] = await Promise.all([
+    take ? list(future, 1).skip(page.skip).limit(take) : [],
+    take < page.size && total > count ? list(past).skip(Math.max(0, page.skip - count)).limit(page.size - take) : [],
+  ]);
+  const bookings = [...next, ...overdue];
+  return { bookings, pagination: page.pagination(bookings, total) };
+}
+
 export async function GET(request) {
   const auth = await requireAuth(request);
   if (auth.error) return auth.error;
@@ -40,19 +54,26 @@ export async function GET(request) {
   const other = side === 'student' ? 'interviewer' : 'student';
   const { searchParams } = new URL(request.url);
   const page = pageFrom(searchParams, 20);
-  const openOnly = searchParams.get('view') === 'open';
+  const view = searchParams.get('view');
+  const openOnly = view === 'open';
+  const includeOpen = openOnly || (view !== 'closed' && page.page === 1);
   const closed = { [side]: user._id, status: { $in: CLOSED[side] } };
-  const list = filter => Booking.find(filter).select(bookingFields[side])
+  const list = (filter, direction = -1) => Booking.find(filter).select(bookingFields[side])
     .populate(other, bookingPeople[other]).populate('service', 'type duration price').populate('slot', 'date startTime endTime isBooked')
-    .sort({ date: -1, startTime: -1, _id: -1 }).lean();
+    .sort({ date: direction, startTime: direction, _id: direction }).lean();
 
   const [open, over, total, totals] = await Promise.all([
-    page.page === 1 ? list({ [side]: user._id, status: { $in: OPEN } }).limit(200) : [],
+    includeOpen ? openPage(list, { [side]: user._id, status: { $in: OPEN } }, page) : null,
     openOnly ? [] : list(closed).skip(page.skip).limit(page.size),
     openOnly ? 0 : Booking.countDocuments(closed),
-    side === 'interviewer' && page.page === 1 ? expertTotals(user._id) : undefined,
+    side === 'interviewer' && includeOpen && page.page === 1 ? expertTotals(user._id) : undefined,
   ]);
-  return NextResponse.json({ success: true, bookings: [...open, ...over], pagination: page.pagination(over, total), totals });
+  if (openOnly) return NextResponse.json({ success: true, ...open, totals });
+  // Keep the combined first page for existing clients. Each list has its own next page.
+  return NextResponse.json({
+    success: true, bookings: [...(open?.bookings || []), ...over],
+    pagination: page.pagination(over, total), openPagination: open?.pagination, totals,
+  });
 }
 
 // Only the successful paid -> confirmed transition can create an invitation.

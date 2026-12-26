@@ -11,11 +11,12 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
+import { LoadMore } from '@/components/ui/use-paged-list';
 import { bookingGroups, interviewerAgenda, setupSteps } from '@/lib/interviewer-agenda';
 
 export default function InterviewerDashboard() {
   const user = useWorkspaceUser();
-  const bookings = useBookings({ openOnly: true });
+  const bookings = useBookings();
   const { now } = bookings;
   const services = useWorkspaceList('/api/services?interviewer=' + encodeURIComponent(user._id), 'services');
   const slots = useWorkspaceList('/api/slots', 'slots');
@@ -54,7 +55,9 @@ export default function InterviewerDashboard() {
           <section aria-labelledby="requests-title">
             <h2 id="requests-title">Requests</h2>
             {requests.length ? <ul className="bookings">{requests.map(row => <BookingCard key={row.booking._id} row={row} update={update} onChanged={setNotice} />)}</ul>
-              : <EmptyState compact icon={CalendarCheck2} title="No requests waiting" description="New bookings appear here for you to accept or decline." />}
+              : !bookings.hasMore && <EmptyState compact icon={CalendarCheck2} title="No requests waiting" description="New bookings appear here for you to accept or decline." />}
+            {bookings.hasMore && <p>Load more open bookings to see the rest of your schedule and any missed requests.</p>}
+            <LoadMore list={bookings} label="Show more open bookings" />
           </section>
           {toFinish.length > 0 && (
             <section aria-labelledby="finish-title">
