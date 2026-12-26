@@ -21,7 +21,7 @@ venv/bin/python room.py archivo.ttf out wide,seat,mic,results,phone         # fu
 
 | Shot | Used for |
 | --- | --- |
-| `wide` | Homepage, before "Take a seat" |
+| `wide` | Homepage, before "Preview 3 questions" |
 | `seat` | The candidate's view, where the first question starts |
 | `mic` | Close-up for recording |
 | `results` | One column per skill, in proportion to the sample scores. The upper block is what a retry added |

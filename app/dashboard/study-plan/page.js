@@ -140,7 +140,7 @@ export default function StudyPlanPage() {
       {view === 'creating' && <><p role="status" className="tool-wait">Reviewing your interviews and planning your week…</p><SkeletonCard label="Creating your study plan" /></>}
       {view === 'failed' && <ErrorCard message={error || 'We couldn’t load your study plan.'} onRetry={() => { setError(''); setView('checking'); setAttempt(n => n + 1); }} />}
       {view === 'locked' && <EmptyState title="Study plans are part of Pro" description="Upgrade to get a weekly plan based on your own interview results."><Link className="ink-button small" href="/dashboard/billing">See plans</Link></EmptyState>}
-      {view === 'no-sessions' && <EmptyState title="Finish one interview first" description="Your plan is based on how you answer, so it needs at least one completed round."><Link className="ink-button small" href="/dashboard/interview">Take a seat</Link></EmptyState>}
+      {view === 'no-sessions' && <EmptyState title="Finish one interview first" description="Your plan is based on how you answer, so it needs at least one completed round."><Link className="ink-button small" href="/dashboard/interview">Set up an interview</Link></EmptyState>}
       {view === 'choosing' && <RolePicker current={role} hasPlan={Boolean(plan)} error={error} onCreate={create} onCancel={() => { setError(''); setView('plan'); }} />}
     </div>
   );

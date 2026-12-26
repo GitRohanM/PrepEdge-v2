@@ -87,20 +87,23 @@
 @media (max-width: 700px), (max-width: 960px) and (orientation: portrait) {
   .room { min-height: max(640px, 100svh); }
   .room-view { object-position: 50% 50%; }
-  .room-wide { transform-origin: 28% 56%; }
+  .room-wide { object-position: 50% 63%; transform-origin: 28% 56%; }
   .room-floor { flex-direction: column; align-items: stretch; gap: 18px; padding: 0 20px 28px; }
-  .room-floor p { width: auto; max-width: 34ch; }
+  .room-floor p { width: auto; max-width: 38ch; text-wrap: balance; }
   .room-round { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; padding: 86px 20px 14px; }
   .room-question h2 { font-size: clamp(30px, 5.4vw, 46px); }
   .room-answers { align-self: end; gap: 8px; font-size: 15px; line-height: 1.35; }
   .room-answer { padding: 12px 14px; }
   .room-feedback b { font-size: 46px; }
 }
+@media (max-width: 700px) and (max-height: 740px) {
+  .room-floor { gap: 12px; padding-bottom: 16px; }
+  .room-floor p { font-size: 16px; }
+}
 
 .room-start { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 14px 24px; }
-.room-demo { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; text-decoration: underline; text-underline-offset: 5px; }
-.room-demo:focus-visible { outline: 3px solid currentColor; outline-offset: 5px; border-radius: 4px; }
+.room-preview { min-height: 44px; font-weight: 650; text-decoration: underline; text-underline-offset: 5px; }
+.room-preview:focus-visible { outline: 3px solid currentColor; outline-offset: 5px; border-radius: 4px; }
 @media (max-width: 700px), (max-width: 960px) and (orientation: portrait) {
-  .room-start { flex-direction: column; align-items: stretch; }
-  .room-demo { justify-content: center; }
+  .room-start { flex-direction: column; align-items: stretch; width: 100%; gap: 6px; }
 }

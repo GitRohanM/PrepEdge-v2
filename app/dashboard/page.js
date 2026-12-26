@@ -53,7 +53,7 @@ export default function DashboardPage() {
           <Image src="/landing/room/seat.webp" alt="" width={1920} height={1080} unoptimized loading="eager" />
           <h1>Welcome{!!stats?.totalSessions && ' back'}{firstName && ', ' + firstName}.</h1>
           <p>{role ? 'Practicing for ' + role + ' roles.' : 'Choose a role and practice your first interview.'}</p>
-          <Link className="ink-button light-button" href="/dashboard/interview">Take a seat</Link>
+          <Link className="ink-button light-button" href="/dashboard/interview">Set up an interview</Link>
         </section>
         {progress ? <FocusNext skill={focus} role={role} /> : !failed && <SkeletonCard label="Loading practice suggestion" />}
       </div>

@@ -10,6 +10,7 @@ import { SpeedInsights } from '@vercel/speed-insights/next';
 import { DEMO } from '@/lib/demo/mode';
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+const description = 'Practice job interviews by voice or text, review feedback and compare your first answer with your next try.';
 
 export const metadata = {
   metadataBase: new URL(baseUrl),
@@ -17,17 +18,17 @@ export const metadata = {
     default: 'PrepEdge — AI-Powered Interview Preparation',
     template: '%s | PrepEdge',
   },
-  description: 'Practice role-specific interviews, review feedback on each answer and get resume suggestions with PrepEdge.',
+  description,
   keywords: ['interview preparation', 'mock interview', 'AI interview coach', 'resume analyzer', 'ATS score', 'job preparation'],
-  authors: [{ name: 'PrepEdge' }],
+  authors: [{ name: 'Rohan Manav', url: 'https://github.com/GitRohanM' }],
   openGraph: {
     type: 'website', locale: 'en_IN',
     siteName: 'PrepEdge',
     title: 'PrepEdge — AI-Powered Interview Preparation',
-    description: 'Practice mock interviews and get feedback on each answer.',
+    description,
     images: [{ url: '/landing/share.jpg', width: 1200, height: 630, alt: 'Rehearse the room, in 3D letters above a blue interview desk' }],
   },
-  twitter: { card: 'summary_large_image', title: 'PrepEdge', description: 'Practice mock interviews and get feedback on each answer.' },
+  twitter: { card: 'summary_large_image', title: 'PrepEdge', description },
   robots: { index: !DEMO, follow: !DEMO }, // search results should lead to the real site
 };
 

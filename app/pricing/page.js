@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { PLANS, PLAN_LIMITS, PLAN_FEATURES, UNLIMITED_NOTE } from '@/lib/plans';
+import { AI_LIMITS_NOTE, PLANS, PLAN_LIMITS, PLAN_FEATURES } from '@/lib/plans';
 import { Navbar, useVisitor } from '@/components/landing/Navbar';
 import { Footer } from '@/components/landing/Footer';
 import { QuestionList } from '@/components/landing/FAQ';
@@ -44,12 +44,12 @@ const faqs = [
     a: "No. Plans never renew by themselves. You keep your paid features until the end date, then your account moves back to Free.",
   },
   {
-    q: "Is the resume analysis really unlimited on Pro?",
-    a: "Yes. The Free plan includes " + PLAN_LIMITS.free.resumeAnalysesPerMonth + " resume analyses per month. Pro and Elite have no monthly cap, only an hourly limit that keeps the AI available for everyone.",
+    q: "How many resumes can I analyze?",
+    a: "Free includes " + PLAN_LIMITS.free.resumeAnalysesPerMonth + " resume analyses per month. Pro and Elite remove the monthly cap. Each analysis uses your daily AI allowance.",
   },
   {
     q: "What's the difference between Pro and Elite?",
-    a: "Pro unlocks unlimited interviews, resume analyses, study plans and AI Coach memory. Elite adds priority support and " + PLAN_LIMITS.elite.expertSessionDiscountPct + "% off all expert mock-interview sessions.",
+    a: "Pro removes monthly caps on interviews and resume analyses and adds study plans and AI coach memory. Elite adds priority support and " + PLAN_LIMITS.elite.expertSessionDiscountPct + "% off all expert mock-interview sessions.",
   },
 ];
 
@@ -103,7 +103,7 @@ export default function PricingPage() {
               </article>
             ))}
           </div>
-          <p className="payment-note">{UNLIMITED_NOTE}</p>
+          <p className="payment-note">{AI_LIMITS_NOTE}</p>
           <p className="payment-note"><ShieldCheck size={19} aria-hidden="true" /> Payments via Razorpay. No automatic renewals.</p>
         </section>
         <section className="wrap home-block faq-layout">

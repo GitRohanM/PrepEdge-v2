@@ -115,7 +115,7 @@ test('one click creates only one interview even if effects run twice', async () 
 
 test.each([
   [{ success: true, sessions: [session] }, 'Resume interview'],
-  [{ success: false }, 'Take a seat'],
+  [{ success: false }, 'Start interview'],
 ])('a pending or unverified session prevents an automatic start', async (result, label) => {
   const request = visitInterview(result);
   expect(await screen.findByText(label)).toBeInTheDocument();

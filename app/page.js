@@ -17,7 +17,7 @@ import './landing.css';
 export default function HomePage() {
   const user = useVisitor();
   const [seated, setSeated] = useState(false);
-  const ctaHref = user ? dashboardPath(user) : '/signup';
+  const dashboardHref = user && dashboardPath(user);
 
   function returnToChair() {
     setSeated(true);
@@ -28,14 +28,14 @@ export default function HomePage() {
     <div className="room-theme room-home">
       <Navbar user={user} />
       <main>
-        <InterviewRoom user={user} ctaHref={ctaHref} seated={seated} onSeat={() => setSeated(true)} onLeave={() => setSeated(false)} />
+        <InterviewRoom dashboardHref={dashboardHref} seated={seated} onSeat={() => setSeated(true)} onLeave={() => setSeated(false)} />
         <Progress />
         <Voice />
         <Features />
         <Pricing user={user} />
         <ForTeams user={user} />
         <FAQ />
-        <CTA onSeat={returnToChair} />
+        <CTA dashboardHref={dashboardHref} onSeat={returnToChair} />
       </main>
       <Footer />
     </div>

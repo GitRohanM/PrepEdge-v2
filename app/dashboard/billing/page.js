@@ -10,7 +10,7 @@ import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { Confirm } from '@/components/practice/Confirm';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
-import { cycleDurationDays, PLAN_FEATURES, PLANS, priceFor, UNLIMITED_NOTE } from '@/lib/plans';
+import { AI_LIMITS_NOTE, cycleDurationDays, PLAN_FEATURES, PLANS, priceFor } from '@/lib/plans';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 import '../connect.css';
 import '../account.css';
@@ -28,7 +28,7 @@ function Usage({ name, usage }) {
   return (
     <li>
       <span>{name}</span>
-      <b>{limit === null ? 'Unlimited' : `${used} of ${limit} used ${period === 'day' ? 'today' : 'this month'}`}</b>
+      <b>{limit === null ? 'No plan cap' : `${used} of ${limit} used ${period === 'day' ? 'today' : 'this month'}`}</b>
       {limit !== null && <i aria-hidden="true"><i style={{ width: Math.min(100, used / limit * 100) + '%' }} /></i>}
     </li>
   );
@@ -162,7 +162,7 @@ export default function BillingPage() {
             );
           })}
         </div>
-        <p className="billing-help">{UNLIMITED_NOTE}</p>
+        <p className="billing-help">{AI_LIMITS_NOTE}</p>
         {notice && <p className="form-error" role="alert">{notice}</p>}
       </section>
 

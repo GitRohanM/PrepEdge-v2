@@ -100,7 +100,7 @@ export default function HistoryPage() {
         : !result ? <SkeletonCard label="Loading your history" />
         : !result.sessions.length ? (search
           ? <EmptyState icon={Search} title="No matching interviews" description={'Nothing matches “' + search + '”. Try another role or difficulty.'} />
-          : <EmptyState icon={History} title="No interviews yet" description="Your finished interviews will appear here."><Link href="/dashboard/interview" className="ink-button small">Take a seat</Link></EmptyState>)
+          : <EmptyState icon={History} title="No interviews yet" description="Your finished interviews will appear here."><Link href="/dashboard/interview" className="ink-button small">Set up an interview</Link></EmptyState>)
         : <>
           <ul className="history-list">
             {result.sessions.map(session => <Session key={session._id} session={session} open={open === session._id} onToggle={() => setOpen(open === session._id ? null : session._id)}

@@ -7,11 +7,11 @@ test('a visitor opens the demo, answers a question, tries again and sees both sc
   await enter(page, 'Student');
   await expect(page.getByRole('heading', { level: 1, name: /^Welcome back/ })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Take a seat' }).first().click();
+  await page.getByRole('link', { name: 'Set up an interview' }).click();
   await page.getByRole('radio', { name: 'Behavioral' }).check();
   await page.getByRole('radio', { name: 'Typing' }).check();
   await page.getByRole('slider').fill('3');
-  await page.getByRole('button', { name: /Take a seat|Start a new round/ }).click();
+  await page.getByRole('button', { name: /Start interview|Start a new round/ }).click();
   await expect(page.getByText('Question 1 of 3')).toBeVisible();
   const question = await page.getByRole('heading', { level: 1 }).innerText();
 
@@ -42,21 +42,28 @@ test('a visitor opens the demo, answers a question, tries again and sees both sc
   await problems.none();
 });
 
-test('the entrance leads straight to the sample comparison', async ({ page }) => {
+test('the sample comparison works without microphone access or a scoring request', async ({ page, context }) => {
   const problems = watch(page);
+  await context.grantPermissions([]);
+  const requests = [];
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/interviews/answer') requests.push(request.method());
+  });
   await page.goto('/demo');
   await page.getByRole('button', { name: 'View a sample comparison' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Up 25 points.' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Scores out of 100' })).toHaveText(/58.*First answer.*83.*New answer/s);
+  expect(requests).toEqual([]);
   await page.getByRole('button', { name: 'Back to your results' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /^You scored/ })).toBeVisible();
   await page.reload(); // the shortcut works once, so it can't cover a round that is still open
-  await expect(page.getByRole('button', { name: 'Take a seat' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start interview' })).toBeVisible();
   await problems.none();
 });
 
-test('the entrance previews three questions, and leads straight to an interview', async ({ page }) => {
+test('visitors can preview questions and type an answer if the microphone is blocked', async ({ page, context }) => {
   const problems = watch(page);
+  await context.grantPermissions([]);
   await page.goto('/demo');
   await page.getByRole('button', { name: 'Preview 3 questions' }).click();
   await expect(page.getByText('Sample question 1 of 3')).toBeVisible();
@@ -64,7 +71,17 @@ test('the entrance previews three questions, and leads straight to an interview'
   await expect(page.getByRole('button', { name: 'Preview 3 questions' })).toBeFocused();
   await page.getByRole('button', { name: 'Try an interview' }).click();
   await page.waitForURL('**/dashboard/interview');
-  await expect(page.getByRole('button', { name: 'Take a seat' })).toBeVisible();
+  // The local demo has no transcription service. Exercise the browser permission check on its own.
+  await page.evaluate(() => localStorage.setItem('prepedge:live-words', 'off'));
+  await page.getByRole('radio', { name: 'Speaking' }).check();
+  await page.getByRole('button', { name: 'Start interview' }).click();
+  await page.getByRole('button', { name: 'Start recording' }).click();
+  const sheet = page.getByRole('region', { name: 'Answer sheet' });
+  await expect(sheet.getByRole('alert')).toContainText('microphone is blocked');
+  await page.getByRole('button', { name: 'Just type' }).click();
+  await page.getByLabel('Your answer').fill('I measured the response time before and after the change.');
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByRole('heading', { name: 'Your feedback' })).toBeVisible();
   await problems.none();
 });
 
