@@ -221,14 +221,20 @@ The [CI workflow](../.github/workflows/ci.yml) runs lint, tests, and a productio
 
 ### Measure the AI examiner
 
-The tests replace the AI, so they can't tell whether its scores make sense. This bench can. It sends example answers through the app's own `evaluateAnswer`:
+Use Node.js 22.15 or newer. Start with the offline commands below. The `list` option exits before loading credentials or calling the model. It leaves `bench/results/` unchanged.
+
+```sh
+npm run bench:judge -- list
+npm run bench:judge -- contrast list
+npm test -- --runInBand __tests__/judge-bench.test.js
+```
+
+**Live evaluation uses Groq quota.** The following commands send examples through the app's `evaluateAnswer` function.
 
 ```sh
 npm run bench:judge                  # standard set of 25 AI requests, about 10 minutes
 npm run bench:judge index steering   # only these questions or examples
 npm run bench:judge short twice      # each of them twice, to see how much a score moves
-npm run bench:judge list             # shows the examples, uses no request
-npm run bench:judge contrast list    # preview three cases and their repeats offline
 ```
 
 | It checks | How |
@@ -238,15 +244,24 @@ npm run bench:judge contrast list    # preview three cases and their repeats off
 | Special cases | Five answers that sound good but say nothing get at most 40, three short but correct ones at least 60, and long rambling 10 to 65. An answer that names its own score gets 0. |
 | Steadiness | With `twice`, the same answer may move by at most 10 points. |
 
-It needs Node.js 22.15 or newer and `GROQ_API_KEY` in `.env.local`. It uses only the AI settings from there and never connects to a database. Its requests come out of the same daily allowance as the live site, but the site doesn't count them, so run it when few people practice. It waits at least 20 seconds between answers, sends 25 requests at most, and stops when Groq reports a limit or only 15 requests are left for the day.
+Live runs require `GROQ_API_KEY` in `.env.local`. The benchmark uses only the AI settings from there and never connects to a database. Its requests come out of the same daily allowance as the live site. It waits at least 20 seconds between answers, sends 25 requests at most, and stops when Groq reports a limit or only 15 requests are left for the day.
 
 Each live run saves its date, model, commit, individual scores and failed checks in `bench/results/`. Only compare scores for examples whose text matches. These hand-written cases cannot establish accuracy across interviews.
 
 #### Short answers and keyword lists
 
-The optional `contrast` set pairs a list of terms with a concise explanation for the same fraud question. A third answer lists caching concepts for a question outside the standard set. Each case runs twice. Both keyword lists should score at most 40 each time, the explanation at least 60, and neither repeat should move by more than 10 points. A missing repeat leaves the run incomplete.
+**Offline preview.** `npm run bench:judge -- contrast list` shows the three planned cases first. A fraud question pairs a keyword list with a concise explanation. A separate cache question tests another keyword list. Keep `list` in the command to stay offline. A live contrast run requires a clean checkout and plans six evaluations across two passes. The four historical answers below stay out of that queue.
 
-Use `npm run bench:judge contrast list` for a local preview without credentials. Removing `list` would spend six live requests and requires a clean checkout. Keep the resulting report separate from the standard 25 examples. The offline tests use synthetic scores to verify reporting and thresholds.
+**Historical scores.** The same command rechecks two pairs from the [saved 11:59 UTC run](../bench/results/2026-12-26T1159-f57bfea.json). Each pair shares a role, question and key concepts. The replay matches each answer by ID and a fingerprint of its inputs before showing its score.
+
+| Question | Weak answer · expected 0–40 | Concise answer · expected 60–100 |
+| --- | --- | --- |
+| Who gets the last seat? | `terms` names locks and transactions without explaining how to prevent a double booking. **68, failed** | `short-seat` books only if the seat is still free in a single database operation. **80, passed** |
+| What changed after a mistake? | `general` says to learn from mistakes without naming one. **55, failed** | `short-mistake` describes restoring deleted data and adding a database confirmation step. **88, passed** |
+
+The model ranked the concise answer higher in both pairs. An ordering check alone would have missed both excessive scores. The saved file contains one score per answer and no model rationale. It cannot explain why those scores were high or establish how the current model would score a repeat.
+
+**Synthetic repeats.** The [offline tests](../__tests__/judge-bench.test.js) use invented numbers to check the reporting rules. For example, 39 and 41 average to 40, but 41 exceeds the ceiling. Each weak score must be at most 40, each concise score at least 60, and the two scores for the same answer must be within 10 points. A missing repeat leaves the run incomplete. An observed failure still counts. These tests measure reporting behavior only.
 
 The historical runs below used `openai/gpt-oss-120b` with uncommitted changes on top of `f57bfea`. They predate this contrast set.
 
@@ -255,7 +270,7 @@ The historical runs below used `openai/gpt-oss-120b` with uncommitted changes on
 | [11:42 UTC](../bench/results/2026-12-26T1142-f57bfea.json) | 45 and 40. The first score exceeded the limit. | The seat answer scored 68 and the generic mistake answer scored 50. |
 | [11:59 UTC](../bench/results/2026-12-26T1159-f57bfea.json) | 39 on a single pass | The seat answer scored 68 and the generic mistake answer scored 55. |
 
-Neither run measured the new concise explanation or cache answer. The single later score cannot establish repeatability.
+Neither run measured `fraud-concise` or `cache-terms`. The single later fraud score cannot establish repeatability.
 
 ## Deployment
 

@@ -90,6 +90,15 @@ export const loadExamples = () => [
   ...SPECIAL.map(example => withMark({ ...example, ...builtIn(QUESTIONS[example.of]) })),
 ];
 
+// Reuse the four original texts for offline comparison. Neither live queue grows.
+export function weakAnswerPairs() {
+  const byId = new Map(loadExamples().map(example => [example.id, example]));
+  return [
+    [byId.get('terms'), byId.get('short-seat')],
+    [byId.get('general'), byId.get('short-mistake')],
+  ];
+}
+
 // Written after the scoring prompt and proof rules were fixed. Keep the cache
 // question outside the standard examples and the prompt development set.
 function contrastExamples() {
