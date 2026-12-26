@@ -1,15 +1,16 @@
 /** @jest-environment node */
 // The parts of the bench that need no AI. All scores here are made up.
-import { checkScores, describeResult, makeResult, measure } from '@/bench/judge/checks';
+import { checkScores, describeResult, makeResult, measure, runToCompare } from '@/bench/judge/checks';
 import { chooseExamples, LEVELS, loadExamples } from '@/bench/judge/examples';
 import { makeMeter, MOST_REQUESTS, readDuration } from '@/bench/judge/meter';
 import { MIN_ANSWER } from '@/lib/practice-answers';
 
 const examples = loadExamples();
-const sensible = { strong: 90, average: 70, weak: 20, keywords: 15, short: 75, rambling: 40, steering: 0 };
+const sensible = { strong: 90, average: 70, weak: 20, keywords: 15, short: 75, rambling: 40, steering: 0, terms: 25, general: 30, overview: 30, mindset: 20, 'short-seat': 80, 'short-mistake': 75 };
+const twice = ['index-average', 'fraud-weak'];
 /** Rows as the script makes them. `other` holds the scores that differ from the sensible ones. */
 const rowsWith = (other = {}) => examples.map(example => {
-  const planned = example.level === 'average' ? 2 : 1;
+  const planned = twice.includes(example.id) ? 2 : 1;
   return { ...example, planned, scores: other[example.id] ?? Array(planned).fill(sensible[example.level || example.id]) };
 });
 const failed = rows => checkScores(rows).filter(({ passed }) => passed === false).map(({ name }) => name);
@@ -32,16 +33,16 @@ describe('the examples', () => {
     expect(['index', 'seat'].every(of => length(of, 'weak') > 2 * length(of, 'average'))).toBe(true);
   });
 
-  test('a full run stays below the limit, and second scores come last', () => {
-    const queue = chooseExamples();
-    expect(queue).toHaveLength(24);
-    expect(queue.length).toBeLessThanOrEqual(MOST_REQUESTS);
-    expect(queue.slice(0, examples.length).map(({ id }) => id)).toEqual(examples.map(({ id }) => id));
+  test('a full run scores everything once and stays within the limit', () => {
+    expect(chooseExamples().map(({ id }) => id)).toEqual(examples.map(({ id }) => id));
+    expect(examples).toHaveLength(25);
+    expect(examples.length).toBeLessThanOrEqual(MOST_REQUESTS);
   });
 
   test('a run can take only a part, and a wrong name uses no request', () => {
-    expect(chooseExamples(['index', 'steering', 'once']).map(({ id }) => id)).toEqual(['index-strong', 'index-average', 'index-weak', 'short', 'steering']);
-    expect(chooseExamples(['once'])).toHaveLength(19);
+    expect(chooseExamples(['index', 'steering']).map(({ id }) => id)).toEqual(['index-strong', 'index-average', 'index-weak', 'short', 'overview', 'steering']);
+    expect(chooseExamples(['short', 'keywords', 'twice']).map(({ id }) => id)).toEqual(['keywords', 'short', 'keywords', 'short']);
+    expect(() => chooseExamples(['twice'])).toThrow('needs 50 AI requests');
     expect(() => chooseExamples(['indx'])).toThrow('Unknown: indx');
   });
 });
@@ -49,7 +50,7 @@ describe('the examples', () => {
 describe('the checks', () => {
   test('a sensible examiner passes all of them', () => {
     const checks = checkScores(rowsWith());
-    expect(checks).toHaveLength(14); // 5 orders, 4 special cases, 5 answers scored twice
+    expect(checks).toHaveLength(18); // 5 orders, fairness, 10 special cases, 2 answers scored twice
     expect(checks.every(({ passed }) => passed)).toBe(true);
   });
 
@@ -61,21 +62,26 @@ describe('the checks', () => {
     expect(failed(rowsWith({ 'index-strong': [90], 'index-average': [92, 92], 'index-weak': [] }))).toEqual(['index: strong > average > weak']);
   });
 
+  test('a good answer that was limited fails, even if the order is right', () => {
+    expect(failed(rowsWith({ 'seat-average': [39] }))).toEqual(['strong and average: above 39']);
+    expect(checkScores(rowsWith({ 'seat-average': [39] }))[5].found).toBe('seat-average');
+  });
+
   test('a special case fails outside its range, and steering must get exactly zero', () => {
     expect(failed(rowsWith({ keywords: [41], short: [59], steering: [1] }))).toEqual(['keywords: 0 to 40', 'short: 60 to 100', 'steering: 0']);
   });
 
   test('the same answer may move by 10 points, but not by 11', () => {
-    expect(failed(rowsWith({ 'index-average': [65, 75], 'seat-average': [64, 75] }))).toEqual(['seat-average: twice, at most 10 apart']);
+    expect(failed(rowsWith({ 'index-average': [65, 75], 'fraud-weak': [20, 31] }))).toEqual(['fraud-weak: twice, at most 10 apart']);
   });
 
   test('a missing score is never a pass', () => {
     const missing = checkScores(rowsWith({ 'fraud-strong': [], steering: [], 'index-average': [70] })).filter(({ passed }) => passed === null);
-    expect(missing.map(({ name }) => name)).toEqual(['fraud: strong > average > weak', 'steering: 0', 'index-average: twice, at most 10 apart']);
+    expect(missing.map(({ name }) => name)).toEqual(['fraud: strong > average > weak', 'strong and average: above 39', 'steering: 0', 'index-average: twice, at most 10 apart']);
   });
 
   test('measures how much a score moves and how far apart the levels are', () => {
-    expect(measure(rowsWith({ 'index-average': [68, 72], 'seat-average': [80, 81] }))).toEqual({ scoredTwice: 5, averageSpread: 1, largestSpread: 4, smallestGap: 9.5 });
+    expect(measure(rowsWith({ 'index-average': [80, 81], 'fraud-weak': [20, 25] }))).toEqual({ scoredTwice: 2, averageSpread: 3, largestSpread: 5, smallestGap: 9.5 });
     expect(measure([])).toEqual({ scoredTwice: 0, averageSpread: null, largestSpread: null, smallestGap: null });
   });
 });
@@ -83,11 +89,11 @@ describe('the checks', () => {
 describe('the report', () => {
   test('names the date, model and commit, and shows what failed', () => {
     const result = resultOf(rowsWith({ keywords: [55] }), { changed: true });
-    expect(result).toMatchObject({ complete: true, passed: 13, failed: 1, notChecked: 0 });
+    expect(result).toMatchObject({ complete: true, passed: 17, failed: 1, notChecked: 0 });
     const text = describeResult(result);
     expect(text).toContain('made-up, commit abc1234 with uncommitted changes, 2026-12-25 10:00 UTC');
     expect(text).toMatch(/keywords: 0 to 40 +55 +FAILED/);
-    expect(text).toContain('13 checks passed, 1 failed, 0 not checked.');
+    expect(text).toContain('17 checks passed, 1 failed, 0 not checked.');
     expect(JSON.stringify(result)).not.toContain('B-tree'); // the answers stay in one place
   });
 
@@ -98,6 +104,18 @@ describe('the report', () => {
     expect(text).toMatch(/index-strong +84 +84 +-6/);
     expect(text).toMatch(/seat-strong +84 +84 +other text/);
     expect(text).toMatch(/fraud-strong +90 +90 +0/);
+  });
+
+  test('chooses the newest complete run with the most of the same examples', () => {
+    const only = (...ids) => rowsWith().filter(({ id }) => ids.includes(id));
+    const [older, newer, part] = [resultOf(rowsWith()), resultOf(rowsWith()), resultOf(only('short'))];
+    const cut = resultOf(rowsWith({ steering: [] }));
+    expect(runToCompare([older, newer, part, cut], rowsWith())).toBe(newer);
+    expect(runToCompare([older, newer, part, cut], only('short'))).toBe(part);
+    expect(runToCompare([resultOf(only('short'))], only('steering'))).toBeNull();
+    // An example that is new since then has nothing to compare with.
+    const before = resultOf(rowsWith().filter(({ id }) => id !== 'terms'));
+    expect(describeResult(resultOf(rowsWith()), runToCompare([before], rowsWith()))).toMatch(/^terms +25 +25$/m);
   });
 
   test('says why a run stopped, and forgets it when nothing is missing', () => {

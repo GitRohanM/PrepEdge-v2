@@ -1,8 +1,8 @@
 /*
  * Checks with real AI requests whether the AI examiner scores answers sensibly. Start it by hand, never in CI:
- *   npm run bench:judge                    everything, 24 requests and about 10 minutes
+ *   npm run bench:judge                    everything, 25 requests and about 10 minutes
  *   npm run bench:judge index steering     only these questions or examples
- *   npm run bench:judge once               nothing is scored twice, 19 requests
+ *   npm run bench:judge short twice        each of them twice, to see how much a score moves
  *   npm run bench:judge list               shows the examples and uses no request
  */
 import './app-imports.mjs';
@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseEnv, styleText } from 'node:util';
-import { describeResult, makeResult } from './checks.js';
+import { describeResult, makeResult, runToCompare } from './checks.js';
 import { chooseExamples } from './examples.js';
 import { makeMeter } from './meter.js';
 
@@ -53,8 +53,8 @@ const about = { date: new Date(), commit: git('rev-parse', '--short', 'HEAD'), c
 const file = `${results}${about.date.toISOString().slice(0, 16).replace(':', '')}-${about.commit}.json`;
 mkdirSync(results, { recursive: true });
 const readResult = name => JSON.parse(readFileSync(results + name, 'utf8'));
-// The names start with the date, so the newest comes last. A run that lacks some of these examples can't be compared.
-const before = readdirSync(results).filter(name => name.endsWith('.json')).sort().map(readResult).findLast(old => old.complete && rows.every(({ id }) => old.rows.some(row => row.id === id))) ?? null;
+// The names start with the date, so the newest comes last.
+const before = runToCompare(readdirSync(results).filter(name => name.endsWith('.json')).sort().map(readResult), rows);
 const result = () => makeResult({ rows, ...about, requests: meter.requests, unusable: meter.unusable, tokens: meter.tokens, stopped: meter.stopped });
 
 console.log(`${queue.length} AI requests to ${standIn ? 'a stand-in' : CHAT_MODEL}, with a pause after each. Ctrl+C stops, and keeps the scores so far.\n`);
