@@ -16,9 +16,11 @@ import { fetchWithSession } from '@/lib/fetch-with-session';
 const dateLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: PRACTICE_ZONE });
 
 /** Sends a saved answer to the AI again. */
-function ScoreNow({ id, index, onScored }) {
+function ScoreNow({ id, index, scoring, setScoring, onScored }) {
   const [state, setState] = useState(''); // '', 'busy' or why it failed
   async function score() {
+    if (scoring) return;
+    setScoring(true);
     setState('busy');
     try {
       const response = await fetchWithSession('/api/interviews/answer', {
@@ -30,16 +32,20 @@ function ScoreNow({ id, index, onScored }) {
       onScored(data);
     } catch (error) {
       setState((error.message || 'Something went wrong.') + ' Your answer is still saved.');
+    } finally {
+      setScoring(false);
     }
   }
   return <>
-    <button type="button" className="retake" disabled={state === 'busy'} onClick={score}>{state === 'busy' ? 'Reading your answer…' : 'Score it now'}</button>
+    <button type="button" className="retake" disabled={scoring} onClick={score}>{state === 'busy' ? 'Reading your answer…' : 'Score it now'}</button>
     {state && state !== 'busy' && <p className="form-error" role="alert">{state}</p>}
   </>;
 }
 
 /** `onScored` gets what changed in the round when an answer is scored here: { summary, unscored }. */
 export function AnswerFeedback({ id, onScored }) {
+  // Each response replaces the round summary. Let it settle before scoring another answer.
+  const [scoring, setScoring] = useState(false);
   const [answers, setAnswers] = useState(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -74,7 +80,7 @@ export function AnswerFeedback({ id, onScored }) {
           {isEstimate(evaluation) && <p>This score is a basic estimate. AI scoring was unavailable.</p>}
           {isUnscored(evaluation) ? <>
             <p>Not scored yet, because the AI wasn’t available.</p>
-            <ScoreNow id={id} index={index} onScored={data => {
+            <ScoreNow id={id} index={index} scoring={scoring} setScoring={setScoring} onScored={data => {
               setAnswers(now => now.map((answer, at) => at === index ? { ...answer, evaluation: data.evaluation } : answer));
               onScored?.({ summary: data.summary, unscored: feedback.some(other => other.index !== index && isUnscored(other.evaluation)) });
             }} />

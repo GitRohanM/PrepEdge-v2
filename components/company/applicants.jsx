@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Confirm } from '@/components/practice/Confirm';
 import { usePagedList } from '@/components/ui/use-paged-list';
 import { BOOKING_ZONE } from '@/lib/booking-time';
@@ -15,17 +15,26 @@ const FEW = 5;
 /** The applicants that match the filters, and `summary` with the numbers that are about all of them. */
 export function useApplicants({ stage = '', ...filters } = {}) {
   const params = new URLSearchParams(Object.entries({ stage, ...filters }).filter(([, value]) => value));
-  const list = usePagedList('/api/company/applicants?' + params, 'applications');
-  const [notice, setNotice] = useState('');
+  const url = '/api/company/applicants?' + params;
+  const list = usePagedList(url, 'applications');
+  const [notice, setNotice] = useState(null);
+  const view = useRef(0);
+  useEffect(() => { view.current++; }, [url]);
 
   async function change(app, status) {
-    setNotice('');
+    const startedIn = view.current;
+    setNotice(null);
     await sendJson('/api/company/applicants', 'PUT', { appId: app._id, status, previousStatus: app.status });
+    // Even returning to the same filters can load a snapshot taken before this save.
+    if (startedIn !== view.current) {
+      list.retry();
+      return;
+    }
     const moved = { ...app, status, stagesReached: [...new Set([...(app.stagesReached || []), app.status, status])] };
     list.setData(data => ({ ...data, summary: afterMove(data.summary, app, status) }));
     // Somebody who left the chosen stage leaves the list too.
     list.setItems(items => stage && stage !== status ? items.filter(row => row._id !== app._id) : items.map(row => row._id === app._id ? moved : row));
-    setNotice(`${app.name || 'Applicant'} is now marked ${status}.`);
+    setNotice({ url, text: `${app.name || 'Applicant'} is now marked ${status}.` });
   }
 
   // Working through a stage empties the list, so the next ones move up by themselves.
@@ -35,7 +44,7 @@ export function useApplicants({ stage = '', ...filters } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `more` is new each time, and it reads the same list
   }, [status, hasMore, items.length]);
 
-  return { ...list, summary: list.data?.summary, notice, change };
+  return { ...list, summary: list.data?.summary, notice: notice?.url === url ? notice.text : '', change };
 }
 
 /** One application. The candidate hears about every stage change, so final ones ask first. */

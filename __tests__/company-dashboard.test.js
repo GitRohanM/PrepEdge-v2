@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import Dashboard from '@/app/company/page';
 import Candidates from '@/app/company/candidates/page';
 import Jobs from '@/app/company/jobs/page';
@@ -91,6 +91,34 @@ test('a milestone counts once, even after a rejection, and a skipped one is not 
   expect(rejected).toMatchObject({ funnel: [3, 0, 0, 1], stages: { hired: 0, rejected: 1 } });
   expect(afterMove(rejected, { status: 'rejected', stagesReached: ['applied', 'hired', 'rejected'] }, 'hired').funnel).toEqual([3, 0, 0, 1]);
   expect(start.stages.applied).toBe(3); // the old numbers stay as they were
+});
+
+test('a delayed stage change cannot subtract from the newly selected job', async () => {
+  const first = answer([applications[0]]);
+  first.summary.jobs.push({ _id: 'b', title: 'Designer' });
+  const other = answer([{ ...applications[1], status: 'reviewed' }]);
+  other.summary.jobs = first.summary.jobs;
+  other.summary.stages = { ...other.summary.stages, applied: 0, reviewed: 1 };
+  respond(first);
+  render(<Candidates />);
+  const choose = async job => fireEvent.change(await screen.findByLabelText('Job'), { target: { value: job } });
+  respond(first);
+  await choose('job');
+  let finish;
+  fetch.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve({ json: async () => ({ success: true }) }); }));
+  fireEvent.click(await screen.findByRole('button', { name: /Shortlist No score/ }));
+  respond(other);
+  await choose('b');
+  await screen.findByLabelText('Stage for Zero score');
+  respond(other);
+  await act(async () => finish());
+  expect(screen.getByRole('option', { name: 'Applied (0)' })).toBeVisible();
+  expect(screen.queryByText(/is now marked/)).toBeNull();
+  respond({ ...first, applications: [{ ...applications[0], status: 'shortlisted' }],
+    summary: afterMove(first.summary, applications[0], 'shortlisted') });
+  await choose('job');
+  expect(await screen.findByLabelText('Stage for No score')).toHaveValue('shortlisted');
+  expect(screen.getByRole('option', { name: 'Shortlisted (1)' })).toBeVisible();
 });
 
 test('the server gets the chosen filters, and they can be cleared', async () => {
