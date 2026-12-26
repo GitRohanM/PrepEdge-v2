@@ -5,6 +5,7 @@ import { ArrowRight, BookOpen, CalendarDays, Mic } from 'lucide-react';
 import { Card } from '@/components/ui/PrepCard';
 import { ErrorCard } from '@/components/ui/error-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
+import { useNow } from '@/components/ui/use-now';
 import { formatBooking } from '@/lib/booking-time';
 import { nextBooking, todaysTasks } from '@/lib/student-progress';
 import { topicName } from '@/lib/wording';
@@ -30,7 +31,8 @@ export function FocusNext({ skill, role }) {
 export function PracticeAgenda({ plan }) {
   const { items, loading, failed, retry } = useWorkspaceList('/api/bookings/mine?view=open', 'bookings');
   const tasks = todaysTasks(plan);
-  const booking = !loading && nextBooking(items);
+  const now = useNow();
+  const booking = !loading && nextBooking(items, now);
   if (!tasks.length && !booking && !failed) return null;
   return (
     <section className="practice-agenda" aria-label="Your schedule">
