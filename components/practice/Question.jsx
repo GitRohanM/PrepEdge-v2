@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Mic, Square } from 'lucide-react';
 import { Confirm } from './Confirm';
@@ -35,6 +36,7 @@ export function AILeft({ left }) {
 
 /** One question, from the candidate's chair. Mount it with a new key for each question. */
 export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, onKeep, onScore }) {
+  const router = useRouter();
   const { phase, sessionId, questions, index, config, skill, error, retrying, scoring, aiLeft } = round;
   const question = questions[index];
   const draft = retrying ? retryDraft(index) : index;
@@ -45,6 +47,9 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, o
     || (previous && isEstimate(previous.evaluation) ? previous.answer : ''));
   const [hint, setHint] = useState(false);
   const [ending, setEnding] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [canShowWords] = useState(canShowLiveWords);
   const [showWords, setShowWords] = useState(liveWordsWanted);
@@ -59,14 +64,37 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, o
   const last = index === questions.length - 1;
 
   function write(value) {
-    const next = value.slice(0, MAX_ANSWER);
-    setText(next);
-    saveDraft(sessionId, draft, next);
+    setText(value);
+    const saved = saveDraft(sessionId, draft, value);
+    setUnsaved(!saved);
+    return saved;
   }
 
   const recorder = useRecorder({ live: canShowWords && showWords, soon: voice && answering, onText: spoken => write(text ? text.trimEnd() + ' ' + spoken : spoken) });
   const listening = recorder.status === 'recording';
   const recording = recorder.status !== 'idle';
+  const pendingSpeech = listening || recorder.status === 'transcribing';
+  const busy = leaving || recording || !!recorder.retry;
+  const atRisk = !scored && (pendingSpeech || !!recorder.retry || unsaved);
+
+  async function leave() {
+    if (leaving || recorder.retry) return;
+    setLeaving(true);
+    // During recording the final draft is written by onText, after the last audio chunk arrives.
+    const saved = pendingSpeech ? await recorder.finishRecording() : write(text);
+    if (saved) router.push('/dashboard');
+    else setLeaving(false);
+  }
+
+  useEffect(() => {
+    if (!atRisk) return;
+    function warn(event) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [atRisk]);
 
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => { if (scored) feedback.current?.focus({ preventScroll: true }); }, [scored]);
@@ -94,7 +122,10 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, o
         <b>Question {index + 1} of {questions.length}</b>
         <span className="practice-role-name">{config.role}</span>
         {!scored && <span role="timer">{left > 0 ? <>{clock(left)}<span> suggested</span></> : 'Time’s up'}</span>}
-        <Link href="/dashboard">Save and leave</Link>
+        {scored ? <Link href="/dashboard">Save and leave</Link> :
+          <button type="button" disabled={leaving || !answering || recorder.status === 'asking' || !!recorder.retry} onClick={leave}>
+            {leaving ? 'Saving answer…' : 'Save and leave'}
+          </button>}
       </header>
       <main>
         <div className="practice-question">
@@ -104,7 +135,7 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, o
 
         {voice && !scored && (
           <div className="practice-voice">
-            <button type="button" aria-label={listening ? 'Stop recording' : 'Start recording'} disabled={!answering || recorder.status === 'asking' || recorder.status === 'transcribing'}
+            <button type="button" aria-label={listening ? 'Stop recording' : 'Start recording'} disabled={!answering || leaving || !!recorder.retry || recorder.status === 'asking' || recorder.status === 'transcribing'}
               onPointerEnter={recorder.getReady} onFocus={recorder.getReady} onClick={listening ? recorder.stop : recorder.start}>
               {listening ? <Square size={26} fill="currentColor" aria-hidden="true" /> : <Mic size={30} aria-hidden="true" />}
             </button>
@@ -133,9 +164,20 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, o
               <button type="button" className="practice-link" disabled={recording || !answering} onClick={() => onMode(voice ? 'text' : 'voice')}>{voice ? 'Just type' : 'Use my voice'}</button>
             </div>
             {advice?.length > 0 && <div className="practice-hint"><b>Advice from last time</b><ul>{advice.slice(0, 2).map(item => <li key={item}>{item}</li>)}</ul></div>}
-            <textarea id="answer" value={text} maxLength={MAX_ANSWER} disabled={!answering} onChange={event => write(event.target.value)}
+            <textarea id="answer" value={text} maxLength={MAX_ANSWER} disabled={!answering || leaving} onChange={event => write(event.target.value)}
               placeholder={voice ? 'Your words appear here when you stop. You can edit them.' : 'Type your answer. Include a real example.'} />
-            {recorder.error && <p className="form-error" role="alert">{recorder.error}{recorder.retry && <> <button type="button" onClick={recorder.retry}>Try that recording again</button></>}{recorder.keepWords && <> <button type="button" onClick={recorder.keepWords}>Use the words on screen</button></>}</p>}
+            {pendingSpeech && <p role="status">Keep this tab open until your words are saved. Closing it can lose the recording.</p>}
+            {text.length > MAX_ANSWER && <p className="form-error" role="alert">Shorten your answer by {text.length - MAX_ANSWER} characters before submitting.</p>}
+            {recorder.error && <p className="form-error" role="alert">
+              {recorder.error}
+              {recorder.retry && <> <button type="button" onClick={recorder.retry}>Try that recording again</button></>}
+              {recorder.keepWords && <> <button type="button" onClick={recorder.keepWords}>Use the words on screen</button></>}
+              {recorder.retry && <> <button type="button" onClick={recorder.discardRecording}>Discard recording</button></>}
+            </p>}
+            {unsaved && <p className="form-error" role="alert">
+              We couldn’t save this draft in your browser. Copy your answer or try Save and leave again.{' '}
+              <button type="button" disabled={recording} onClick={() => setDiscarding(true)}>Leave without saving</button>
+            </p>}
             {hint && <p className="practice-hint">{skill?.tip || 'Describe the situation, your task, what you did and the result.'}</p>}
           </>}
           {error && <p className="form-error" role="alert">{error}</p>}
@@ -147,22 +189,23 @@ export function Question({ round, onMode, onSubmit, onNext, onFinish, onRetry, o
               {unscored ? <button type="button" className="ink-button outline-button" disabled={waiting} onClick={() => onScore(index)}>{scoring === index ? 'Reading your answer…' : 'Score it now'}</button>
                 : !wasSkipped(question) && <button type="button" className="ink-button outline-button" disabled={waiting} onClick={onRetry}>Try again</button>}
             </> : <>
-              <button type="button" className="ink-button" disabled={!answering || recording || !text.trim()} onClick={() => onSubmit(text, elapsed)}>{phase === 'submitting' ? 'Reading your answer…' : 'Submit'}</button>
+              <button type="button" className="ink-button" disabled={!answering || busy || !text.trim() || text.length > MAX_ANSWER} onClick={() => onSubmit(text, elapsed)}>{phase === 'submitting' ? 'Reading your answer…' : 'Submit'}</button>
               <button type="button" className="ink-button outline-button" aria-pressed={hint} onClick={() => setHint(!hint)}>Hint</button>
             </>}
           </div>
           {retrying ? (
             <div className="practice-more">
-              <button type="button" className="practice-link" disabled={!answering || recording} onClick={onKeep}>Go back without a new answer</button>
+              <button type="button" className="practice-link" disabled={!answering || busy} onClick={onKeep}>Go back without a new answer</button>
             </div>
           ) : !(scored && last) && (
             <div className="practice-more">
-              {!scored && <button type="button" className="practice-link" disabled={!answering || recording} onClick={() => onSubmit(SKIPPED, elapsed)}>Skip question</button>}
-              <button type="button" className="practice-link" disabled={recording || waiting || !(answering || phase === 'feedback')} onClick={() => setEnding(true)}>Finish now</button>
+              {!scored && <button type="button" className="practice-link" disabled={!answering || busy} onClick={() => onSubmit(SKIPPED, elapsed)}>Skip question</button>}
+              <button type="button" className="practice-link" disabled={busy || waiting || !(answering || phase === 'feedback')} onClick={() => setEnding(true)}>Finish now</button>
             </div>
           )}
         </section>
       </main>
+      {discarding && <Confirm title="Leave without saving?" text="You’ll lose any changes since the last saved draft." action="Leave without saving" onConfirm={() => router.push('/dashboard')} onClose={() => setDiscarding(false)} />}
       {ending && <Confirm title="Finish this round now?" text="You’ll get results for the questions you’ve answered. The rest will stay unanswered." action="Finish round" onConfirm={onFinish} onClose={() => setEnding(false)} />}
     </div>
   );

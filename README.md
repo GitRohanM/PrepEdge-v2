@@ -2,7 +2,7 @@
 
 **An app for practicing job interviews: answer out loud, see what was weak, try again and watch your score change.**
 
-[**Try the demo, no sign-up**](https://prepedge-demo.vercel.app/demo) · [Watch the 60-second walkthrough](docs/assets/readme/walkthrough.mp4?raw=1) · [Live site](https://prepedge-v2.vercel.app) · [Results](#measured-results) · [Hard problems](#hard-problems) · [How it works](#how-it-works)
+[**Try the demo, no sign-up**](https://prepedge-demo.vercel.app/demo) · [Watch the 60-second walkthrough](https://prepedge-v2.vercel.app/walkthrough.mp4) · [Live site](https://prepedge-v2.vercel.app) · [Results](#measured-results) · [Hard problems](#hard-problems) · [How it works](#how-it-works)
 
 ![A weak answer scores 41. The student answers again by voice, the words appear live, and the new answer scores 86.](docs/assets/readme/demo.gif)
 
@@ -78,6 +78,9 @@ The 500 interviews and 10,000 applications were synthetic. The coach and live wo
 
 **AI scores that can be trusted a little more.** Long answers sometimes got a basic estimate instead of an AI score. The model now has to reply in a strict format with limited reasoning, and an unreadable reply is asked for once more. Nonsense is set to zero by code, because the model was too polite. So is an answer that tells the examiner which score to give. When the AI is unavailable, the answer is saved without a number and scored later, because fixed rules gave a list of keywords more than a good story.
 [`langchain.js`](services/langchain.js) · [`answer-scoring.test.js`](__tests__/answer-scoring.test.js)
+
+**Is the AI examiner any good?** A small test bench sends 25 example answers through the real scoring code. It showed that some AI replies came in the wrong format, and that answers full of technical terms scored too high. The app now repairs those replies. The AI also has to quote a sentence that shows the answer explains something. Without one, the code allows at most 39 points. In the last run, all five questions were in the right order and no good answer was limited. Three of five empty answers stayed below 40, but two still got 55 and 68.
+[`bench/judge`](bench/judge) · [`answer-proof.js`](lib/answer-proof.js) · [saved result](bench/results/2026-12-26T1159-f57bfea.json) · [how to run it](docs/setup.md#measure-the-ai-examiner)
 
 **Live words that don't depend on the browser.** The first version used the browser's own speech service. In Brave it showed nothing, because Brave has no cloud speech service and the code hid the error. The recorder now streams its sound to Deepgram, with the browser's service as a backup and a clear message if both fail. The real key never leaves the server.
 [`live-words.js`](components/practice/live-words.js) · [`live-token/route.js`](app/api/interviews/live-token/route.js)
