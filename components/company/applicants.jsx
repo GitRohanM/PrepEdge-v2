@@ -68,6 +68,7 @@ export function Applicant({ app, change }) {
           <p className="connect-facts"><b>{role}</b>{app.createdAt && <span>Applied {day.format(new Date(app.createdAt))}</span>}
             {app.email && <a href={'mailto:' + app.email}>{app.email}</a>}</p>
           <p className="practice-average">Practice average {app.mockScore == null ? <span>Not shared</span> : <strong>{app.mockScore}%</strong>}</p>
+          {app.mockScore != null && <small>Shared by the applicant. May include partially answered rounds.</small>}
           {app.message && <p className="cover-note">{app.message}</p>}
           {error && <p className="form-error" role="alert">{error}</p>}
         </div>

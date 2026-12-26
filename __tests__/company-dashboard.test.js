@@ -71,6 +71,7 @@ test('the dashboard shows shared scores and shortlisting updates the funnel afte
   expect(fetch.mock.calls[1][0]).toContain('stage=applied');
   expect(screen.getByText('0%')).toBeInTheDocument();
   expect(screen.getByText('Not shared')).toBeVisible();
+  expect(screen.getAllByText(/Shared by the applicant.*partially answered rounds/)).toHaveLength(2);
   expect(screen.queryByText(/to finish your profile/)).toBeNull();
   const reached = stage => within(screen.getByRole('region', { name: 'How far applicants got' })).getByText(stage).parentElement;
   expect(reached('Shortlisted')).toHaveTextContent('0');
@@ -247,6 +248,7 @@ test('students can opt in per application and then revoke the shared score', asy
   render(<StudentJobs />);
   fireEvent.click(await screen.findByRole('button', { name: /^Apply for/ }));
   const share = screen.getByLabelText(/Share my practice average/);
+  expect(share).toHaveAccessibleName(/partial.*rounds/i);
   expect(share).not.toBeChecked();
   fireEvent.click(share);
   respond({ application: applications[2] });
@@ -257,5 +259,6 @@ test('students can opt in per application and then revoke the shared score', asy
   respond({ mockScore: null });
   fireEvent.click(await screen.findByText('Stop sharing'));
   await screen.findByText(/practice average is hidden/);
+  expect(screen.getByText(/practice average is hidden/)).toHaveTextContent(/partially answered rounds/);
   expect(JSON.parse(fetch.mock.calls[3][1].body)).toEqual({ appId: '3', shareScore: false });
 });
