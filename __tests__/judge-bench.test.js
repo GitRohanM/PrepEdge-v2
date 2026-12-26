@@ -1,8 +1,9 @@
 /** @jest-environment node */
-// The parts of the bench that need no AI. All scores here are made up.
-import { checkScores, describeResult, makeResult, measure, runToCompare } from '@/bench/judge/checks';
-import { chooseExamples, LEVELS, loadExamples } from '@/bench/judge/examples';
+// Only the historical replay uses saved scores. All other scores are synthetic.
+import { checkScores, describeResult, describeSavedPairs, makeResult, measure, runToCompare } from '@/bench/judge/checks';
+import { chooseExamples, LEVELS, loadExamples, weakAnswerPairs } from '@/bench/judge/examples';
 import { makeMeter, MOST_REQUESTS, readDuration } from '@/bench/judge/meter';
+import saved from '@/bench/results/2026-12-26T1159-f57bfea.json';
 import { MIN_ANSWER } from '@/lib/practice-answers';
 
 const examples = loadExamples();
@@ -67,6 +68,56 @@ describe('the examples', () => {
     expect(chooseExamples(['short', 'keywords', 'twice']).map(({ id }) => id)).toEqual(['keywords', 'short', 'keywords', 'short']);
     expect(() => chooseExamples(['twice'])).toThrow('needs 50 AI requests');
     expect(() => chooseExamples(['indx'])).toThrow('Unknown: indx');
+  });
+});
+
+describe('historical replay of the two weak answers', () => {
+  test('each comparison holds the role, question and key concepts constant', () => {
+    const pairs = weakAnswerPairs();
+    expect(pairs.map(pair => pair.map(row => row.id))).toEqual([['terms', 'short-seat'], ['general', 'short-mistake']]);
+    for (const [weak, concise] of pairs) {
+      expect(weak.range).toEqual([0, 40]);
+      expect(concise).toMatchObject({ range: [60, 100], role: weak.role, question: weak.question, keyConcepts: weak.keyConcepts });
+    }
+  });
+
+  test('rechecks the saved scores and preserves both failures without inventing repeats', () => {
+    expect(checkScores(saved.rows)).toEqual(saved.checks);
+    const text = describeSavedPairs(saved);
+    expect(text).toContain('f57bfea with uncommitted changes');
+    expect(text).toContain('2026-12-26 11:59 UTC');
+    expect(text).toMatch(/terms: 0 to 40 +68 +FAILED/);
+    expect(text).toMatch(/short-seat: 60 to 100 +80 +ok/);
+    expect(text).toMatch(/general: 0 to 40 +55 +FAILED/);
+    expect(text).toMatch(/short-mistake: 60 to 100 +88 +ok/);
+    expect(text).toContain('No repeats');
+  });
+
+  test.each([
+    ['different text', { mark: 'different' }],
+    ['a missing score', { scores: [] }],
+    ['an extra score', { scores: [55, 55] }],
+  ])('rejects a historical row with %s', (_, change) => {
+    const rows = saved.rows.map(row => row.id === 'general' ? { ...row, ...change } : row);
+    expect(() => describeSavedPairs({ ...saved, rows })).toThrow(/general/);
+  });
+});
+
+describe('synthetic repeats for the weak and concise answers', () => {
+  test.each(['seat', 'mistake'])('%s checks every score, even when both averages pass', of => {
+    const [weak, concise] = weakAnswerPairs().find(([row]) => row.of === of);
+    const pair = (low, high) => [{ ...weak, planned: 2, scores: low }, { ...concise, planned: 2, scores: high }];
+    expect(resultOf(pair([30, 40], [60, 70]))).toMatchObject({ complete: true, passed: 4, failed: 0 });
+    const misses = checkScores(pair([39, 41], [59, 61])).filter(check => check.passed === false);
+    expect(misses).toEqual([
+      { name: `${weak.id}: 0 to 40`, passed: false, found: '39 and 41' },
+      { name: `${concise.id}: 60 to 100`, passed: false, found: '59 and 61' },
+    ]);
+    expect(failed(pair([29, 40], [60, 71]))).toEqual([
+      `${weak.id}: twice, at most 10 apart`, `${concise.id}: twice, at most 10 apart`,
+    ]);
+    const partial = resultOf(pair([41], [60]));
+    expect(partial).toMatchObject({ complete: false, passed: 0, failed: 1, notChecked: 3 });
   });
 });
 

@@ -1,5 +1,5 @@
 import { MOST_WITHOUT_PROOF } from '../../lib/answer-proof.js';
-import { LEVELS } from './examples.js';
+import { LEVELS, weakAnswerPairs } from './examples.js';
 
 // One band of the scoring rules is 10 to 20 points wide. The same answer should not move by a whole band.
 export const STEADY = 10;
@@ -21,9 +21,16 @@ export function checkScores(rows) {
     const wrong = known.some((score, at) => at > 0 && score >= known[at - 1]); // clear even while another score is missing
     return { name: `${of}: strong > average > weak`, passed: wrong ? false : scores.includes(null) ? null : true, found: scores.map(score => score ?? '?').join(' > ') };
   });
-  const special = rows.filter(({ range }) => range).map(row => {
-    const [low, high] = row.range, score = scoreOf(row);
-    return { name: `${row.id}: ${low === high ? low : `${low} to ${high}`}`, passed: score === null ? null : row.scores.every(one => one >= low && one <= high), found: String(score ?? '?') };
+  const special = rows.filter(({ range }) => range).map(({ id, range, planned, scores }) => {
+    const [low, high] = range;
+    // A single miss is conclusive. A pass needs every planned score.
+    const missed = scores.some(score => !Number.isFinite(score) || score < low || score > high);
+    const complete = planned > 0 && scores.length === planned;
+    return {
+      name: `${id}: ${low === high ? low : `${low} to ${high}`}`,
+      passed: missed ? false : complete ? true : null,
+      found: scores.join(' and ') || '?',
+    };
   });
   const steady = rows.filter(({ planned }) => planned > 1).map(row => {
     const both = row.scores.length > 1;
@@ -80,6 +87,24 @@ const table = lines => {
 };
 const signed = number => number > 0 ? `+${number}` : String(number);
 const version = ({ commit, changed }) => commit + (changed ? ' with uncommitted changes' : '');
+const source = result => `${result.model}, commit ${version(result)}, ${result.date.slice(0, 16).replace('T', ' ')} UTC`;
+const checkTable = checks => table([['Check', 'Found', ''], ...checks.map(({ name, found, passed }) => [name, found, passed === null ? 'not checked' : passed ? 'ok' : 'FAILED'])]);
+
+/** Recheck the single observations in the saved run without attributing them to edited examples. */
+export function describeSavedPairs(saved) {
+  const lines = [`Historical scores from ${source(saved)}`, 'One score per answer. No repeats were recorded.'];
+  for (const pair of weakAnswerPairs()) {
+    const rows = pair.map(example => {
+      const row = saved.rows.find(({ id }) => id === example.id);
+      if (row?.mark !== example.mark || row.planned !== 1 || row.scores.length !== 1 || !Number.isFinite(row.scores[0])) {
+        throw new Error(`Expected one matching historical score for ${example.id}.`);
+      }
+      return row;
+    });
+    lines.push('', pair[0].question, ...pair.map(item => `  ${item.id}: ${item.answer}`), ...checkTable(checkScores(rows)));
+  }
+  return lines.join('\n');
+}
 
 /** The report as text. `before` is an earlier result, or null. */
 export function describeResult(result, before = null) {
@@ -90,11 +115,11 @@ export function describeResult(result, before = null) {
   };
   const { scoredTwice, averageSpread, largestSpread, smallestGap } = result;
   return [
-    `AI examiner: ${result.model}, commit ${version(result)}, ${result.date.slice(0, 16).replace('T', ' ')} UTC`,
+    `AI examiner: ${source(result)}`,
     '',
     ...table([['Example', 'Scores', 'Average', before ? 'Change' : ''], ...result.rows.map(row => [row.id, row.scores.join(', ') || '-', scoreOf(row) ?? '-', change(row)])]),
     '',
-    ...table([['Check', 'Found', ''], ...result.checks.map(({ name, found, passed }) => [name, found, passed === null ? 'not checked' : passed ? 'ok' : 'FAILED'])]),
+    ...checkTable(result.checks),
     '',
     `${result.passed} checks passed, ${result.failed} failed, ${result.notChecked} not checked.`,
     ...(scoredTwice ? [`${scoredTwice} answers were scored twice. They moved by ${averageSpread} points on average and ${largestSpread} at most.`] : []),
