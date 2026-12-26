@@ -1,5 +1,5 @@
 import { Session } from '@/lib/models';
-import { hasEstimate, hasUnscored, scoredByAI, wasAnswered } from '@/lib/practice-answers';
+import { hasEstimate, hasUnscored, isUnscored, scoredByAI, wasAnswered } from '@/lib/practice-answers';
 import { retakeType, sessionScore, skills } from '@/lib/student-progress';
 
 /*
@@ -28,7 +28,7 @@ export async function numbersByHand(userId, now = new Date()) {
   const latest = days.includes(today) ? today : today - 1;
   while (days.includes(latest - streak)) streak++;
   const canCompare = !undated && before.length > 0;
-  const answers = rounds.flatMap(round => round.answers || []).filter(wasAnswered);
+  const answers = rounds.flatMap(round => round.answers || []).filter(wasAnswered).filter(answer => !isUnscored(answer.evaluation));
 
   return {
     stats: {

@@ -5,6 +5,7 @@ import { DELETE as remove, GET as rounds } from '@/app/api/interviews/sessions/r
 import mongoose from 'mongoose';
 import { applicationScore } from '@/lib/application-score';
 import { SKIPPED } from '@/lib/practice-answers';
+import { NUMBERS_VERSION } from '@/lib/student-progress';
 import { studentNumbers } from '@/lib/student-rounds';
 import { Session, User } from '@/lib/models';
 import { withTemporaryDatabase } from '../test-utils/database';
@@ -172,7 +173,7 @@ describe('adding up in the database', () => {
       const answers = Array.from({ length: Math.floor(next() * 6) }, () => ({
         category: one(['Technical', 'Behavioural', 'Databases']), questionText: 'Why?', timeSpent: 10,
         userAnswer: one(['A long enough answer.', 'A long enough answer.', 'Another long enough answer.', 'Short', '   ', '', SKIPPED]), skipped: next() < 0.1,
-        evaluation: {
+        evaluation: next() < 0.1 ? { modelUsed: 'unscored', score: 0, conceptUnderstanding: 0 } : {
           score: Math.floor(next() * 101), modelUsed: one(['groq/a', 'groq/a', 'groq/b', 'groq/b', 'rule-based-fallback', 'fallback', 'skipped', undefined]), feedback: 'Good start',
           ...Object.fromEntries(['communicationClarity', 'conceptUnderstanding', 'problemSolvingApproach', 'realWorldApplication'].filter(() => next() > 0.1).map(key => [key, one([0, 35, 60, 82.5, 100, 120])])),
         },
@@ -231,7 +232,30 @@ describe('adding up in the database', () => {
     write.mockRestore();
     const saved = await Session.find().sort({ _id: 1 }).lean();
     expect(saved.map(withoutNumbers)).toEqual(old);
-    expect(saved.every(round => round.summary.version === 1)).toBe(true);
+    expect(saved.every(round => round.summary.version === NUMBERS_VERSION)).toBe(true);
+  });
+
+  test.each([
+    [80, null, 80, 1],
+    [80, 0, 40, 2],
+    [80, 40, 60, 2],
+    [null, null, null, 0],
+  ])('repairs version 1 skill totals on first read and keeps them on refresh (%s and %s)', async (first, second, average, count) => {
+    const answers = [first, second].map(score => score === null ? given(0, { modelUsed: 'unscored' }) : given(score));
+    const sum = (first ?? 0) + (second ?? 0);
+    const { _id } = await round(answers, {
+      status: 'completed', completedAt: now,
+      summary: {
+        version: 1, answeredQuestions: 2, totalQuestions: 2, avgScore: average, scored: average !== null,
+        skills: { conceptUnderstanding: { sum, count: 2 }, communicationClarity: { sum, count: 2 } },
+      },
+    });
+    const progress = async () => (await studentNumbers(mockUserId, now)).studentProgress;
+    expect(await progress()).toMatchObject({ average, dimensions: { conceptUnderstanding: average, communicationClarity: average } });
+    expect((await Session.findById(_id).lean()).summary).toMatchObject({
+      version: NUMBERS_VERSION, skills: { conceptUnderstanding: { sum, count } },
+    });
+    expect((await progress()).dimensions.conceptUnderstanding).toBe(average);
   });
 
   test('never loads an answer, and gives as little for a long history as for a short one', async () => {

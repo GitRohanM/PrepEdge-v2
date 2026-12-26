@@ -6,6 +6,8 @@ import { GET as sessions } from '@/app/api/interviews/sessions/route';
 import { applicationScore } from '@/lib/application-score';
 import { Session, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
+import { focusSkill } from '@/lib/student-progress';
+import { studentNumbers } from '@/lib/student-rounds';
 import { evaluateAnswer } from '@/services/langchain';
 import { withTemporaryDatabase } from '../test-utils/database';
 
@@ -49,6 +51,7 @@ test('a second try is kept beside the first answer, which still decides the scor
   scored(95);
   expect((await send(second, { retry: true })).status).toBe(200); // still possible from the results
   expect(await stored()).toMatchObject({ status: 'completed', summary: { avgScore: 40 }, answers: [{ userAnswer: first, retry: { evaluation: { score: 95 } } }, {}] });
+  expect((await studentNumbers(user._id)).studentProgress.dimensions.conceptUnderstanding).toBe(40);
 });
 
 test('a second try needs a first answer, enough words and the right owner', async () => {
@@ -138,12 +141,59 @@ describe('while the AI is unavailable', () => {
   test('a round is averaged over the scored answers only, and is not shared until all have a score', async () => {
     scored(80); await send(first);
     isDown(); await send(second, { questionIndex: 1 });
-    expect(await finish()).toMatchObject({ answeredQuestions: 2, avgScore: 80, scored: true, scoredByAI: false });
+    expect(await finish()).toMatchObject({ answeredQuestions: 2, avgScore: 80, avgConceptUnderstanding: 80, scored: true, scoredByAI: false });
+    expect(await studentNumbers(user._id)).toMatchObject({
+      studentProgress: { average: 80, dimensions: { conceptUnderstanding: 80 } },
+      recentSessions: [{ avgScore: 80, unscored: true }],
+    });
     expect((await applicationScore(user._id)).rounds).toBe(0);
 
     scored(40);
     expect(await scoreSaved(1)).toMatchObject({ status: 200, evaluation: { score: 40 }, summary: { avgScore: 60, grade: 'C', passed: true, scoredByAI: true } });
+    expect((await scoreSaved(1)).summary.avgScore).toBe(60);
+    expect(evaluateAnswer).toHaveBeenCalledTimes(3);
+    expect(await studentNumbers(user._id)).toMatchObject({
+      studentProgress: { average: 60, dimensions: { conceptUnderstanding: 60 } },
+      recentSessions: [{ avgScore: 60, unscored: false }],
+    });
     expect((await stored()).summary).toMatchObject({ avgScore: 60, skills: { conceptUnderstanding: { sum: 120, count: 2 } } });
+    expect(await applicationScore(user._id)).toEqual({ score: 60, rounds: 1 });
+  });
+
+  test('a real zero still counts towards the skill average', async () => {
+    scored(80); await send(first);
+    scored(0); await send(second, { questionIndex: 1 });
+    expect(await finish()).toMatchObject({ avgScore: 40, avgConceptUnderstanding: 40 });
+    expect((await studentNumbers(user._id)).studentProgress.dimensions.conceptUnderstanding).toBe(40);
+  });
+
+  test('a round awaiting both scores has no weakest skill', async () => {
+    isDown(); await send(first);
+    isDown(); await send(second, { questionIndex: 1 });
+    expect(await finish()).toMatchObject({ answeredQuestions: 2, avgScore: null, avgConceptUnderstanding: null });
+    const { studentProgress, recentSessions } = await studentNumbers(user._id);
+    expect(studentProgress.average).toBeNull();
+    expect(focusSkill(studentProgress.dimensions)).toBeUndefined();
+    expect(recentSessions[0]).toMatchObject({ avgScore: null, unscored: true });
+  });
+
+  test('updating an older summary cannot overwrite a score saved during the update', async () => {
+    scored(80); await send(first);
+    isDown(); await send(second, { questionIndex: 1 });
+    await finish();
+    await Session.updateOne({ _id: session._id }, { $set: { 'summary.version': 1 } });
+
+    const write = Session.bulkWrite.bind(Session);
+    const backfill = jest.spyOn(Session, 'bulkWrite').mockImplementationOnce(async (...args) => {
+      scored(40);
+      expect((await scoreSaved(1)).summary.avgScore).toBe(60);
+      return write(...args);
+    });
+    try {
+      expect((await studentNumbers(user._id)).studentProgress).toMatchObject({ average: 60, dimensions: { conceptUnderstanding: 60 } });
+    } finally {
+      backfill.mockRestore();
+    }
     expect(await applicationScore(user._id)).toEqual({ score: 60, rounds: 1 });
   });
 
