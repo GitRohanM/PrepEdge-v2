@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import InterviewPage from '@/app/dashboard/interview/page';
+import HistoryPage from '@/app/dashboard/history/page';
 import { InterviewRequest } from '@/components/student/interview-request';
 import { FocusNext } from '@/components/student/practice-agenda';
 import { ScoreChart } from '@/components/student/progress-panels';
@@ -61,6 +62,36 @@ test('feedback loads only on demand and retries the same report', async () => {
   expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/report?sessionId=second', '/api/report?sessionId=second']);
   fireEvent.click(screen.getByRole('button', { name: 'Close feedback' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test.each([0, 1])('History scores one answer at a time starting with index %i and recovers from failure', async first => {
+  const answers = ['One', 'Two'].map(questionText => ({
+    questionText, userAnswer: 'Saved answer', evaluation: { score: 0, modelUsed: 'unscored' },
+  }));
+  answers[0].retry = { evaluation: { score: 95 }, userAnswer: 'Second attempt' };
+  let finish;
+  const scored = (score, avgScore) => response({ success: true, evaluation: { score, modelUsed: 'groq/test' }, summary: { avgScore, answeredQuestions: 2 } });
+  fetch.mockResolvedValueOnce(response({ success: true, total: 1, sessions: [{ ...session, unscored: true }] }))
+    .mockResolvedValueOnce(response({ success: true, session: { answers } }))
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+    .mockResolvedValueOnce(response({ success: false, message: 'Try later.' }))
+    .mockResolvedValueOnce(scored(80, 40));
+  render(<HistoryPage />);
+  const row = await screen.findByRole('button', { name: /Backend Engineer/ });
+  fireEvent.click(row);
+  const buttons = await screen.findAllByRole('button', { name: 'Score it now' });
+  fireEvent.click(buttons[first]);
+  expect(buttons[1 - first]).toBeDisabled();
+  finish(scored(0, 0));
+  await waitFor(() => expect(row).toHaveTextContent('0%'));
+  expect(row).toHaveTextContent('includes answers without a score');
+  fireEvent.click(buttons[1 - first]);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Try later.');
+  fireEvent.click(buttons[1 - first]);
+  await waitFor(() => expect(row).toHaveTextContent('40%'));
+  expect(row).not.toHaveTextContent('includes answers without a score');
+  expect(screen.getByText(/Your second try, 95%/)).toBeInTheDocument();
+  expect(fetch.mock.calls.slice(2).map(([, options]) => JSON.parse(options.body).questionIndex)).toEqual([first, 1 - first, 1 - first]);
 });
 
 test('feedback shows a pending score until scoring returns a real zero', async () => {
