@@ -57,7 +57,7 @@ export function roundReducer(state, action) {
         phase: next === -1 && !retrying ? reviewPhase(questions.at(-1)) : 'question',
       };
     }
-    case 'opened': { // a finished round from the server, at a question that was answered twice
+    case 'opened': { // a finished round, for comparison or an unfinished retry
       const { session, index } = action;
       const questions = session.answers.map(({ userAnswer, retry, ...answer }) => asked({ ...answer, answer: userAnswer, retry: retry && { answer: retry.userAnswer, evaluation: retry.evaluation } }));
       return {
@@ -141,10 +141,12 @@ export const DRAFT_KEY = 'prepedge-practice-draft';
 export const retryDraft = index => 'retry-' + index;
 
 /** The question whose second try was cut short, if there is one. */
-export function draftedRetry(sessionId) {
+export function draftedRetry() {
   try {
     const draft = JSON.parse(localStorage.getItem(DRAFT_KEY));
-    return draft?.sessionId === sessionId && /^retry-\d+$/.test(draft.index) ? Number(draft.index.slice(6)) : undefined;
+    if (typeof draft?.sessionId === 'string' && typeof draft.text === 'string' && draft.text && /^retry-\d+$/.test(draft.index)) {
+      return { sessionId: draft.sessionId, index: Number(draft.index.slice(6)) };
+    }
   } catch {
     return undefined;
   }
@@ -161,10 +163,15 @@ export function readDraft(sessionId, index) {
 
 export function saveDraft(sessionId, index, text) {
   try {
-    if (text) localStorage.setItem(DRAFT_KEY, JSON.stringify({ sessionId, index, text }));
-    else localStorage.removeItem(DRAFT_KEY);
+    if (text) {
+      const draft = JSON.stringify({ sessionId, index, text });
+      localStorage.setItem(DRAFT_KEY, draft);
+      return localStorage.getItem(DRAFT_KEY) === draft;
+    }
+    localStorage.removeItem(DRAFT_KEY);
+    return true;
   } catch {
-    // Practice still works when storage is full or switched off.
+    return false;
   }
 }
 
