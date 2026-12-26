@@ -144,8 +144,14 @@ export default function ResumePage() {
       const limit = limitReached(response, data);
       setLimited(Boolean(limit));
       if (limit) return setError(limit);
-      if (data.success) open({ ...data.analysis, targetRole });
-      else setError(data.message || 'We couldn’t analyze that resume. Please try again.');
+      if (!data.success) return setError(data.message || 'We couldn’t analyze that resume. Please try again.');
+      // Only the saved analysis response carries the balance after this upload.
+      if (data.analysis?._id && Number.isFinite(data.remaining) && user?.planSummary) {
+        const left = { ...user.planSummary.left, resumeAnalyses: data.remaining };
+        const planSummary = { ...user.planSummary, left };
+        window.dispatchEvent(new CustomEvent('prepedge:user-updated', { detail: { ...user, planSummary } }));
+      }
+      open({ ...data.analysis, targetRole });
     } catch {
       setError('We couldn’t connect. Check your internet and try again.');
     } finally {

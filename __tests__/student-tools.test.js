@@ -8,7 +8,8 @@ import { RichText } from '@/components/student/rich-text';
 import { coversToday } from '@/lib/student-progress';
 import { resourceUrl } from '@/lib/study-resources';
 
-jest.mock('@/components/layout/DashboardShell', () => ({ useWorkspaceUser: () => ({ name: 'Asha', planSummary: { limits: {} } }) }));
+const mockUser = { name: 'Asha', planSummary: { limits: { resumeAnalysesPerMonth: 3 }, left: { resumeAnalyses: 1, interviews: 2 } } };
+jest.mock('@/components/layout/DashboardShell', () => ({ useWorkspaceUser: () => mockUser }));
 
 // The test browser has no text decoder of its own.
 Object.assign(global, { TextDecoder, TextEncoder });
@@ -22,6 +23,37 @@ describe('resume check', () => {
     recommendations: ['Add numbers to your results'], missingSkills: ['Docker'], matchedSkills: ['React'], sectionFeedback: { skills: 'Group them.' },
   };
   const pick = container => fireEvent.change(container.querySelector('input[type=file]'), { target: { files: [new File(['cv'], 'cv.pdf', { type: 'application/pdf' })] } });
+
+  test('only a newly saved result updates the workspace allowance, including zero', async () => {
+    const saved = { ...analysis, _id: 'a1', originalFilename: 'saved.pdf', createdAt: '2026-01-01' };
+    const results = [{ success: false, message: 'File rejected' }, { success: true, analysis: { _fallback: true } },
+      { success: true, analysis: saved, remaining: 0 }];
+    reply(url => json(url.includes('history') ? { success: true, resumes: [saved] } : results.shift()));
+    const updated = jest.fn(event => { mockUser.planSummary = event.detail.planSummary; });
+    const initial = mockUser.planSummary;
+    window.addEventListener('prepedge:user-updated', updated);
+    try {
+      const { container } = render(<ResumePage />);
+      const back = async () => fireEvent.click(await screen.findByText('Analyze another resume'));
+      const submit = () => { pick(container); fireEvent.click(screen.getByRole('button', { name: 'Analyze resume' })); };
+      fireEvent.click(await screen.findByRole('button', { name: /^saved.pdf/ }));
+      await back();
+      submit();
+      await screen.findByText('File rejected');
+      submit();
+      await back();
+      expect(screen.getByText(/1 of 3 free resume analyses/)).toBeVisible();
+      expect(updated).not.toHaveBeenCalled();
+      submit();
+      await back();
+      expect(screen.getByText(/used your 3 free resume analyses/)).toBeVisible();
+      expect(updated).toHaveBeenCalledTimes(1);
+      expect(mockUser.planSummary.left.interviews).toBe(2);
+    } finally {
+      window.removeEventListener('prepedge:user-updated', updated);
+      mockUser.planSummary = initial;
+    }
+  });
 
   test('shows the score, what to fix first and missing skills', async () => {
     reply(url => json(url.includes('history') ? { success: true, resumes: [] } : { success: true, analysis }));
