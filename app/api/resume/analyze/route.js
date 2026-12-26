@@ -164,7 +164,7 @@ export async function POST(request) {
       criticalGaps: analysis.criticalGaps || [],
     });
 
-    return NextResponse.json({ success:true, analysis: { ...analysis, _id: resume._id, analyzedAt: resume.analyzedAt } });
+    return NextResponse.json({ success: true, remaining: usage.remaining, analysis: { ...analysis, _id: resume._id, analyzedAt: resume.analyzedAt } });
   } catch (err) {
     if (spent) await releaseUsage(auth.userId, 'resumeAnalyses').catch(() => {});
     logError('resume.analyze_failed', { message: err.message });

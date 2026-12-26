@@ -91,7 +91,8 @@ describe('resume check', () => {
       sectionFeedback: { summary: '', experience: '', skills: '', education: '', formatting: '' },
       aiSummary: 'Nothing here fits the role.', hiringRecommendation: 'No', topStrengths: [], criticalGaps: [],
     }));
-    const { analysis } = await check();
+    const { analysis, remaining } = await check();
+    expect(remaining).toBe(0);
     expect(analysis).toMatchObject({ scores: { overall: 0 }, hiringRecommendation: 'No' });
     expect(analysis).not.toHaveProperty('_fallback');
     expect(asked(0).reasoning_effort).toBe('low'); // long reasoning leaves no room for the reply
