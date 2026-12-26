@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { DEMO, MAIN_SITE } from '@/lib/demo/mode';
 import { AILeft } from './Question';
 import { compareAttempts, isEstimate } from './round';
 
@@ -26,6 +27,7 @@ export function Compare({ round, onRetry, onNext, onFinish, onBack }) {
   const { questions, index, config, summary, phase, error, aiLeft } = round;
   const question = questions[index];
   const { retry } = question;
+  const sample = question.evaluation.modelUsed === 'groq/example';
   const { fair, change, skills, added } = compareAttempts(question);
   const heading = useRef(null);
   const last = index === questions.length - 1;
@@ -36,7 +38,13 @@ export function Compare({ round, onRetry, onNext, onFinish, onBack }) {
   const [label, onward] = summary ? ['Back to your results', onBack] : last ? ['See your results', onFinish] : ['Next question', onNext];
   return (
     <div className="room-theme practice-results practice-compare">
-      <header><b>{question.evaluation.modelUsed === 'groq/example' ? 'Sample comparison' : `Question ${index + 1} of ${questions.length}`}</b><span>{config.role}</span><Link href="/dashboard">{summary ? 'Leave the room' : 'Save and leave'}</Link></header>
+      <header>
+        <b>{sample ? 'Sample comparison' : `Question ${index + 1} of ${questions.length}`}</b>
+        <span>{config.role}</span>
+        {DEMO && sample && summary
+          ? <a href={MAIN_SITE}>Leave the room</a>
+          : <Link href="/dashboard">{summary ? 'Leave the room' : 'Save and leave'}</Link>}
+      </header>
       <main>
         <section className="practice-outcome">
           <div>

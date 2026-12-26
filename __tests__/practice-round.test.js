@@ -379,6 +379,7 @@ describe('a link to the comparison', () => {
     expect(await screen.findByRole('heading', { name: 'Up 25 points.' })).toBeVisible();
     for (const text of [questions[1].text, 'A weak answer.', 'A better answer.']) expect(screen.getByText(text)).toBeVisible();
     expect(calls('report')[0][0]).toContain('sessionId=s9');
+    expect(screen.getByRole('link', { name: 'Leave the room' })).toHaveAttribute('href', '/dashboard');
     press('Back to your results');
     expect(screen.getByRole('heading', { name: 'You scored 72 out of 100.' })).toBeVisible();
   });
