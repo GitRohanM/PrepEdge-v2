@@ -10,7 +10,7 @@ import { Compare } from '@/components/practice/Compare';
 import { Results } from '@/components/practice/Results';
 import { MIN_ANSWER, SKIPPED, TOO_SHORT } from '@/lib/practice-answers';
 import { practiceRole } from '@/lib/practice-roles';
-import { draftedRetry, initialRound, roundReducer, saveDraft } from '@/components/practice/round';
+import { clearDrafts, draftedRetry, initialRound, retryDraft, roundReducer, saveDraft } from '@/components/practice/round';
 import { leftText, limitReached } from '@/lib/plan-limit';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 import './practice.css';
@@ -35,6 +35,7 @@ const roundFor = user => ({ ...initialRound, config: { ...initialRound.config, r
 
 export default function InterviewPage() {
   const user = useWorkspaceUser();
+  const owner = user?._id;
   const [round, dispatch] = useReducer(roundReducer, user, roundFor);
   const request = useContext(InterviewRequest);
   const show = useSearchParams().get('show');
@@ -95,7 +96,7 @@ export default function InterviewPage() {
       const result = found ? null : await load('/api/interviews/sessions?status=in_progress', signal);
       if (signal.aborted) return;
       // A retry started from Results belongs to a completed round, absent from the resume list.
-      const draft = !found && !pending.current && result?.success && result.sessions?.length === 0 && draftedRetry();
+      const draft = !found && !pending.current && result?.success && result.sessions?.length === 0 && draftedRetry(owner);
       if (draft) {
         const { sessionId, index } = draft;
         const report = await load('/api/report?sessionId=' + encodeURIComponent(sessionId), signal);
@@ -112,11 +113,11 @@ export default function InterviewPage() {
       dispatch({ type: 'opened', ...found });
     })();
     return () => controller.abort();
-  }, [request, comparing]);
+  }, [request, comparing, owner]);
 
   const resume = () => {
-    const draft = draftedRetry();
-    dispatch({ type: 'resume', retry: draft?.sessionId === round.open._id ? draft.index : undefined });
+    const draft = draftedRetry(owner, round.open._id);
+    dispatch({ type: 'resume', retry: draft?.index });
   };
 
   const discard = () => once(async () => {
@@ -124,7 +125,7 @@ export default function InterviewPage() {
       const response = await fetchWithSession('/api/interviews/sessions?sessionId=' + round.open._id, { method: 'DELETE', credentials: 'include' });
       const data = await response.json();
       if (!data.success) throw new Error(data.message);
-      saveDraft();
+      clearDrafts(owner, round.open._id);
       dispatch({ type: 'discarded' });
     } catch (error) {
       dispatch({ type: 'error', error: error.message || 'We couldn’t delete that round. Please try again.' });
@@ -139,7 +140,7 @@ export default function InterviewPage() {
       const response = await post('/api/interviews/answer', { sessionId, questionIndex: index, answer, timeSpent, ...(retrying && { retry: true }) });
       const data = await response.json();
       if (!data.success) throw new Error(data.message);
-      saveDraft();
+      saveDraft(owner, sessionId, retrying ? retryDraft(index) : index, '');
       // Another tab may have answered this question first.
       const kept = data.answer ?? answer.trim();
       dispatch({
@@ -169,7 +170,7 @@ export default function InterviewPage() {
       const response = await post('/api/interviews/complete', { sessionId: round.sessionId });
       const data = await response.json();
       if (!data.success || !data.summary) throw new Error(data.message);
-      saveDraft();
+      clearDrafts(owner, round.sessionId);
       dispatch({ type: 'finished', summary: data.summary });
     } catch (error) {
       dispatch({ type: 'finish-failed', error: (error.message || 'We couldn’t load your results.') + ' Your answers are saved.' });
@@ -178,7 +179,10 @@ export default function InterviewPage() {
 
   const retry = index => dispatch({ type: 'retry', index });
   const next = () => dispatch({ type: 'next' });
-  const review = () => { saveDraft(); dispatch({ type: 'review' }); };
+  const review = () => {
+    if (round.retrying) saveDraft(owner, round.sessionId, retryDraft(round.index), '');
+    dispatch({ type: 'review' });
+  };
 
   if (round.phase === 'results') return (
     <Results round={round} onAgain={() => dispatch({ type: 'reset' })} onRetry={retry} onCompare={index => dispatch({ type: 'compare', index })} onScore={score} />
@@ -187,7 +191,7 @@ export default function InterviewPage() {
     <Compare round={round} onRetry={() => retry()} onNext={next} onFinish={finish} onBack={review} />
   );
   if (round.questions.length) return (
-    <Question key={round.sessionId + round.index + round.retrying} round={round} onSubmit={submit} onFinish={finish}
+    <Question owner={owner} key={[owner, round.sessionId, round.index, round.retrying].join(':')} round={round} onSubmit={submit} onFinish={finish}
       onMode={answerMode => dispatch({ type: 'configure', config: { answerMode } })} onNext={next} onRetry={() => retry()} onKeep={review} onScore={score} />
   );
   return (

@@ -50,7 +50,10 @@ export function roundReducer(state, action) {
       const retrying = Boolean(questions[action.retry]?.evaluation); // a second try was cut short
       return {
         ...state, open: null, error: '', sessionId: open._id, questions,
-        config: { ...state.config, role: open.role || state.config.role, difficulty: open.difficulty || state.config.difficulty },
+        config: {
+          ...state.config, role: open.role || state.config.role, difficulty: open.difficulty || state.config.difficulty,
+          count: questions.length, questionType: open.questionType || state.config.questionType,
+        },
         // Every question can be answered while the round itself was never finished.
         retrying,
         index: retrying ? action.retry : next === -1 ? questions.length - 1 : next,
@@ -62,7 +65,10 @@ export function roundReducer(state, action) {
       const questions = session.answers.map(({ userAnswer, retry, ...answer }) => asked({ ...answer, answer: userAnswer, retry: retry && { answer: retry.userAnswer, evaluation: retry.evaluation } }));
       return {
         ...state, phase: 'compare', open: null, error: '', sessionId: session._id, questions, index, summary: session.summary,
-        config: { ...state.config, role: session.role, difficulty: session.difficulty },
+        config: {
+          ...state.config, role: session.role, difficulty: session.difficulty,
+          count: questions.length, questionType: session.questionType || state.config.questionType,
+        },
       };
     }
     case 'discarded':
@@ -135,44 +141,66 @@ export function compareAttempts({ evaluation, retry }) {
   };
 }
 
-// One unfinished answer is kept in the browser, so a refresh or a crash cannot lose it.
+// The unscoped key is read only for drafts saved by earlier versions.
 export const DRAFT_KEY = 'prepedge-practice-draft';
-
 export const retryDraft = index => 'retry-' + index;
+const prefix = (owner, sessionId) => [DRAFT_KEY, owner, sessionId].filter(Boolean).join(':') + ':';
+const draftKey = (owner, sessionId, index) => prefix(owner, sessionId) + index;
 
-/** The question whose second try was cut short, if there is one. */
-export function draftedRetry() {
+function stored(key) {
   try {
-    const draft = JSON.parse(localStorage.getItem(DRAFT_KEY));
-    if (typeof draft?.sessionId === 'string' && typeof draft.text === 'string' && draft.text && /^retry-\d+$/.test(draft.index)) {
-      return { sessionId: draft.sessionId, index: Number(draft.index.slice(6)) };
+    const draft = JSON.parse(localStorage.getItem(key));
+    if (typeof draft?.sessionId === 'string' && typeof draft.text === 'string' && draft.text) return draft;
+  } catch { /* Malformed or inaccessible browser data is not an answer. */ }
+}
+
+// A legacy retry is only displayed after the server confirms ownership of its session.
+export function draftedRetry(owner, sessionId) {
+  if (!owner) return;
+  try {
+    const scope = prefix(owner, sessionId);
+    let latest;
+    for (const key of [DRAFT_KEY, ...Object.keys(localStorage).filter(key => key.startsWith(scope) && key.includes(':retry-'))]) {
+      const draft = stored(key);
+      if (!draft || !/^retry-\d+$/.test(draft.index) || (sessionId && draft.sessionId !== sessionId)) continue;
+      if (!latest || (draft.savedAt || 0) >= (latest.savedAt || 0)) latest = draft;
     }
-  } catch {
-    return undefined;
-  }
+    if (latest) return { sessionId: latest.sessionId, index: Number(latest.index.slice(6)) };
+  } catch { /* Storage may be disabled. */ }
 }
 
-export function readDraft(sessionId, index) {
-  try {
-    const draft = JSON.parse(localStorage.getItem(DRAFT_KEY));
-    return draft?.sessionId === sessionId && draft.index === index ? draft.text : '';
-  } catch {
-    return '';
-  }
+export function readDraft(owner, sessionId, index) {
+  if (!owner || !sessionId) return '';
+  const draft = stored(draftKey(owner, sessionId, index)) || stored(DRAFT_KEY);
+  return draft?.sessionId === sessionId && draft.index === index ? draft.text : '';
 }
 
-export function saveDraft(sessionId, index, text) {
+export function saveDraft(owner, sessionId, index, text) {
+  if (!owner || !sessionId) return false;
   try {
+    const key = draftKey(owner, sessionId, index);
     if (text) {
-      const draft = JSON.stringify({ sessionId, index, text });
-      localStorage.setItem(DRAFT_KEY, draft);
-      return localStorage.getItem(DRAFT_KEY) === draft;
-    }
-    localStorage.removeItem(DRAFT_KEY);
+      const draft = JSON.stringify({ sessionId, index, text, savedAt: Date.now() });
+      localStorage.setItem(key, draft);
+      if (localStorage.getItem(key) !== draft) return false;
+    } else localStorage.removeItem(key);
+    const old = stored(DRAFT_KEY);
+    if (old?.sessionId === sessionId && old.index === index) localStorage.removeItem(DRAFT_KEY);
     return true;
   } catch {
     return false;
   }
+}
+
+// Clear a single round, an account on sign-out, or every practice draft on a new demo visit.
+export function clearDrafts(owner, sessionId) {
+  try {
+    const scope = prefix(owner, sessionId);
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(scope)) localStorage.removeItem(key);
+    }
+    if (!sessionId || stored(DRAFT_KEY)?.sessionId === sessionId) localStorage.removeItem(DRAFT_KEY);
+  } catch { /* Blocked storage must not prevent sign-out. */ }
 }
 
 export function downloadReport({ questions, summary, config }) {

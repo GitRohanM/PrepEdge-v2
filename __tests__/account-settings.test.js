@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { AccountSettings } from '@/components/account/account-settings';
 import CommunityPage from '@/app/dashboard/community/page';
 import JobBoardPage from '@/app/dashboard/jobs/page';
-import { DRAFT_KEY } from '@/components/practice/round';
+import { DRAFT_KEY, readDraft, saveDraft } from '@/components/practice/round';
 
 const mockReplace = jest.fn();
 const mockRouter = { replace: mockReplace };
@@ -37,6 +37,9 @@ test('changes the password, and says why when it can’t', async () => {
 });
 
 test('deletes the account after the password, and forgets the unfinished answer', async () => {
+  mockUser._id = 'deleting';
+  saveDraft('deleting', 's1', 0, 'Private draft');
+  saveDraft('other', 's2', 1, 'Unrelated draft');
   localStorage.setItem(DRAFT_KEY, 'draft');
   serve((url, method) => method === 'GET' ? { success: true, hasPassword: true, provider: 'local', blocked: null } : { success: true });
   render(<AccountSettings />);
@@ -47,6 +50,9 @@ test('deletes the account after the password, and forgets the unfinished answer'
   await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/login?deleted=1'));
   expect(sent('DELETE')).toEqual([['/api/users/account', { password: 'First!Pass1' }]]);
   expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+  expect(readDraft('deleting', 's1', 0)).toBe('');
+  expect(readDraft('other', 's2', 1)).toBe('Unrelated draft');
+  localStorage.clear();
 });
 
 test('somebody who logs in with Google types their email', async () => {

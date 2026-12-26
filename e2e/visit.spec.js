@@ -125,9 +125,49 @@ test('Save and leave waits for speech and restores it once without submitting', 
   await page.goto('/dashboard/interview');
   await page.getByRole('button', { name: 'Resume interview' }).click();
   await expect(page.getByLabel('Your answer')).toHaveValue('I checked first. Then I measured again.');
+  const drafts = () => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('prepedge-practice-draft:')));
+  expect(await drafts()).toHaveLength(1);
+  await page.goto('/demo');
+  await page.getByRole('button', { name: 'Try an interview' }).click();
+  await page.waitForURL('**/dashboard/interview');
+  expect(await drafts()).toEqual([]);
   expect(uploads).toBe(1);
   expect(submissions).toBe(0);
   await problems.none();
+});
+
+test('deleting a newer interview in another tab keeps a retry in the first round', async ({ page, context }) => {
+  const first = watch(page);
+  await page.goto('/demo');
+  await page.getByRole('button', { name: 'Try an interview' }).click();
+  await page.getByRole('radio', { name: 'Technical' }).check();
+  await page.getByRole('slider').fill('3');
+  await page.getByRole('button', { name: 'Start interview' }).click();
+  await page.getByLabel('Your answer').fill('I measured the response time before changing the query.');
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.getByLabel('Your new answer').fill('I first measured the slowest query.');
+
+  const other = await context.newPage();
+  const second = watch(other);
+  await other.goto('/dashboard/interview');
+  await other.getByRole('radio', { name: 'Behavioral' }).check();
+  await other.getByRole('button', { name: 'Start a new round' }).click();
+  await other.getByLabel('Your answer').fill('A draft for the other interview.');
+  await other.reload();
+  await other.getByRole('button', { name: 'Resume interview' }).click();
+  await expect(other.getByLabel('Your answer')).toHaveValue('A draft for the other interview.');
+  await other.reload();
+  await other.getByRole('button', { name: 'Delete it' }).click();
+  await other.getByRole('button', { name: 'Delete round' }).click();
+  await expect(other.getByRole('button', { name: 'Start interview' })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Resume interview' }).click();
+  await expect(page.getByLabel('Your new answer')).toHaveValue('I first measured the slowest query.');
+  await expect(page.getByText('Question 1 of 3')).toBeVisible();
+  await first.none();
+  await second.none();
 });
 
 test('the coach answers', async ({ page }) => {

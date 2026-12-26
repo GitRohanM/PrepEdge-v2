@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import InterviewPage from '@/app/dashboard/interview/page';
 import { useSearchParams } from 'next/navigation';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
-import { DRAFT_KEY, initialRound, roundReducer, skillAverages } from '@/components/practice/round';
+import { DRAFT_KEY, initialRound, roundReducer, skillAverages, readDraft, saveDraft, clearDrafts, draftedRetry } from '@/components/practice/round';
 
 const mockPush = jest.fn();
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }), useSearchParams: jest.fn(() => new URLSearchParams()) }));
@@ -33,7 +33,52 @@ async function takeSeat() {
 const type = text => fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: text } });
 const press = name => fireEvent.click(screen.getByRole('button', { name }));
 
-beforeEach(() => { localStorage.clear(); mockPush.mockClear(); });
+beforeEach(() => { localStorage.clear(); mockPush.mockClear(); useWorkspaceUser.mockReturnValue({ _id: 'u1' }); });
+
+test('two tabs keep separate rounds, questions and attempts, including after a submit', async () => {
+  server();
+  render(<InterviewPage />);
+  await takeSeat();
+  type('First answer in tab one.');
+  saveDraft('u1', 's2', 0, 'Second tab.');
+  saveDraft('u1', 's1', 1, 'Next question.');
+  saveDraft('u1', 's1', 'retry-0', 'Second try.');
+  expect(readDraft('u1', 's1', 0)).toBe('First answer in tab one.');
+  expect(readDraft('u2', 's1', 0)).toBe('');
+  expect(draftedRetry('u2')).toBeUndefined();
+  press('Submit');
+  await screen.findByText('Clear answer.');
+  expect(readDraft('u1', 's1', 0)).toBe('');
+  expect(readDraft('u1', 's1', 1)).toBe('Next question.');
+  expect(readDraft('u1', 's1', 'retry-0')).toBe('Second try.');
+  clearDrafts('u1', 's1');
+  expect(draftedRetry('u1')).toBeUndefined();
+  expect(readDraft('u1', 's2', 0)).toBe('Second tab.');
+});
+
+test('only the matching session recovers an old draft, and a new demo clears practice data', () => {
+  localStorage.setItem(DRAFT_KEY, JSON.stringify({ sessionId: 's1', index: 0, text: 'Old answer' }));
+  expect(readDraft('u1', 's2', 0)).toBe('');
+  expect(readDraft('u1', 's1', 0)).toBe('Old answer');
+  saveDraft('u1', 's1', 0, 'New answer');
+  expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+  saveDraft('u2', 's2', 1, 'Another visit');
+  localStorage.setItem('theme', 'dark');
+  clearDrafts();
+  expect(readDraft('u1', 's1', 0)).toBe('');
+  expect(readDraft('u2', 's2', 1)).toBe('');
+  expect(localStorage.getItem('theme')).toBe('dark');
+});
+
+test('resuming a three-question technical round keeps its setup for the next round', () => {
+  const open = { _id: 's1', role: 'Backend Engineer', difficulty: 'Hard', questionType: 'Technical',
+    questions: ['First', 'Second', 'Third'].map(questionText => ({ questionText })) };
+  const resumed = roundReducer({ ...initialRound, open }, { type: 'resume' });
+  expect(resumed.questions.map(q => q.text)).toEqual(['First', 'Second', 'Third']);
+  expect(roundReducer(resumed, { type: 'reset' }).config).toMatchObject({
+    count: 3, questionType: 'Technical', role: 'Backend Engineer', difficulty: 'Hard',
+  });
+});
 
 test('a round goes from setup to feedback, the next question and results', async () => {
   const calls = server();
@@ -433,7 +478,7 @@ describe('voice answers', () => {
       expect(screen.getByLabelText('Your new answer')).toHaveValue('More detail.');
     } finally { blocked.mockRestore(); }
     press('Save and leave');
-    expect(JSON.parse(localStorage.getItem(DRAFT_KEY))).toEqual({ sessionId: 's1', index: 'retry-0', text: 'More detail.' });
+    expect(readDraft('u1', 's1', 'retry-0')).toBe('More detail.');
     expect(mockPush).toHaveBeenCalledTimes(1);
     expect(calls('answer')).toHaveLength(1);
   });
