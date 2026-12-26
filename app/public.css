@@ -53,7 +53,7 @@
 .form-switch { text-align: center; margin-top: 24px; font-size: 15px; }
 .social-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 24px; }
 .social-actions button { display: flex; align-items: center; justify-content: center; gap: 10px; border: 1.5px solid var(--ink); background: var(--panel); border-radius: 10px; height: 48px; font-size: 15px; font-weight: 700; }
-.social-actions button:hover, .role-options button:hover { background: var(--lavender); }
+.social-actions button:hover, .role-options button:enabled:hover { background: var(--lavender); }
 .form-divider { display: flex; align-items: center; gap: 16px; color: var(--copy); font-size: 13px; margin-block: 20px; }
 .form-divider::before, .form-divider::after { content: ''; background: var(--rule); flex: 1; height: 1px; }
 .form-stack { display: grid; gap: 18px; }
@@ -81,7 +81,7 @@ h1 + .form-stack { margin-top: 25px; }
 .form-success { background: var(--mint); color: #0c522f; }
 .role-options { display: grid; gap: 16px; }
 .role-options button { padding: 20px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 18px; border: 1.5px solid var(--ink); border-radius: 16px; background: var(--panel); text-align: left; transition: .16s; }
-.role-options button:hover { box-shadow: var(--lift); transform: translateY(-2px); }
+.role-options button:enabled:hover { box-shadow: var(--lift); transform: translateY(-2px); }
 .role-options b { display: block; font: 720 20px var(--display-font); letter-spacing: -.03em; }
 .role-options small { display: block; font-size: 14px; line-height: 1.45; color: var(--copy); margin-top: 3px; }
 .role-options .sticker { width: 44px; height: 44px; border-radius: 12px; }
