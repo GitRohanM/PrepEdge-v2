@@ -128,13 +128,8 @@ The [setup guide](docs/setup.md) explains each setting, along with email, sign-i
 
 The [CI run on `main` at `f1fcedf`](https://github.com/GitRohanM/PrepEdge-v2/actions/runs/51975648226) passed **799 Jest tests across 75 suites** and **23 Playwright browser tests**. The [workflow](.github/workflows/ci.yml) runs the same Jest suite on Node.js 20 and 22.
 
-- **Jest** checks the UI, API and scoring rules. The [booking tests](__tests__/payments-database.test.js) use a temporary MongoDB replica set to check what happens when two people try to book overlapping times.
-- **Playwright** checks [interview practice](e2e/visit.spec.js) on desktop and emulated mobile, including slow first loads, microphone permission denial and retries. It also opens [every role’s workspace](e2e/pages.spec.js) on desktop. A local stand-in supplies the AI responses.
-
-```sh
-npm run check          # Lint, production build and Jest
-npm run test:browser   # Build the demo and run Playwright separately
-```
+- `npm run check` runs lint, the production build and **Jest**. The [booking tests](__tests__/payments-database.test.js) use a temporary MongoDB replica set to check what happens when two people try to book overlapping times.
+- `npm run test:browser` builds the demo and runs **Playwright** separately. It checks [interview practice](e2e/visit.spec.js) on desktop and emulated mobile, including slow first loads, microphone permission denial and retries. It also opens [every role’s workspace](e2e/pages.spec.js) on desktop. A local stand-in supplies the AI responses.
 
 The [testing guide](docs/setup.md#testing) covers local Chrome, MongoDB and the separate benchmarks.
 
