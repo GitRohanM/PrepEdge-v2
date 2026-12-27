@@ -86,7 +86,9 @@ The 500 interviews were also synthetic. The coach and speech timings are estimat
 [`langchain.js`](services/langchain.js) · [`answer-scoring.test.js`](__tests__/answer-scoring.test.js)
 
 **How well does the AI score answers?** In a saved evaluation of 25 example answers, the model ranked the strong, average and weak answers in the expected order for all five questions. Two shallow answers still exceeded the 40-point limit. A list of technical terms earned 68 and a generic answer about mistakes earned 55. The [evaluation notes](docs/setup.md#short-answers-and-keyword-lists) explain the limitations of that run.
-[`bench/judge`](bench/judge) · [`answer-proof.js`](lib/answer-proof.js) · [saved result](bench/results/2026-12-26T1159-f57bfea.json) · [how to run it](docs/setup.md#measure-the-ai-examiner)
+
+In a later check, two keyword-only answers scored 39 both times, including one on a question written after the rules were finished. Without the 39-point limit in the code, the model would have given them 45 to 55. A short, correct answer kept its 85 and 80. Three answers are a small sample, and the two misses above were not scored again.
+[`bench/judge`](bench/judge) · [`answer-proof.js`](lib/answer-proof.js) · [saved result](bench/results/2026-12-26T1159-f57bfea.json) · [later check](bench/results/2026-12-27T0627-974a5cb.json) · [how to run it](docs/setup.md#measure-the-ai-examiner)
 
 **Live words that don't depend on the browser.** The first version used the browser's own speech service. In Brave it showed nothing, because Brave has no cloud speech service and the code hid the error. The recorder now streams its sound to Deepgram, with the browser's service as a backup and a clear message if both fail. The real key never leaves the server.
 [`live-words.js`](components/practice/live-words.js) · [`live-token/route.js`](app/api/interviews/live-token/route.js)
