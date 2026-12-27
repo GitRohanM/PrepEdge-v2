@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Users } from 'lucide-react';
-import { Applicant, useApplicants } from '@/components/company/applicants';
+import { Applicant, AverageNote, useApplicants } from '@/components/company/applicants';
 import { HiringFunnel, JobSummary } from '@/components/company/overview';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -42,6 +42,7 @@ export default function CompanyDashboard() {
         <section aria-labelledby="new-title">
           <h2 id="new-title">Waiting for review</h2>
           <p className="connect-notice" role="status">{applicants.notice}</p>
+          <AverageNote items={waiting.slice(0, SHOWN)} />
           {waiting.length ? <ul className="connect-list">{waiting.slice(0, SHOWN).map(app => <Applicant key={app._id} app={app} change={applicants.change} />)}</ul>
             : <EmptyState compact icon={Users} title={total ? 'You’re up to date' : 'No applications yet'} description="New applicants appear here when they apply." />}
           {total > 0 && <Link className="see-all" href="/company/candidates">{stages.applied > SHOWN ? `See all ${stages.applied} waiting` : 'See all candidates'}</Link>}

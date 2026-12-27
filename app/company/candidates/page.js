@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Search, Users } from 'lucide-react';
-import { Applicant, stageLabel, useApplicants } from '@/components/company/applicants';
+import { Applicant, AverageNote, stageLabel, useApplicants } from '@/components/company/applicants';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
@@ -41,6 +41,7 @@ export default function CandidatesPage() {
             <h2>{total} {total === 1 ? 'application' : 'applications'}</h2>
             {filtered && <button type="button" onClick={() => setFilters(all)}>Clear filters</button>}
           </div>
+          <AverageNote items={items} />
           {items.length ? <ul className="connect-list">{items.map(app => <Applicant key={app._id} app={app} change={change} />)}</ul>
             : total === 0 && <EmptyState icon={Search} title="No matching applications" description="Try another job, stage or score." />}
           <LoadMore list={list} label="Show more applicants" />

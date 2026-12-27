@@ -46,7 +46,7 @@
 .coach-page > header button { min-height: 44px; }
 .coach-messages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 26px 4px; }
 .coach-messages > * { max-width: 780px; margin-inline: auto; }
-.coach-messages > ol { display: flex; flex-direction: column; gap: 26px; }
+.coach-messages > [role=log] > ol { display: flex; flex-direction: column; gap: 26px; }
 .from-you { align-self: flex-end; max-width: 82%; padding: 12px 18px; border-radius: 6px; background: var(--voice); color: var(--night-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .from-coach { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; }
 .from-coach ul { list-style: disc; }

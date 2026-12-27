@@ -9,6 +9,7 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { FormDialog } from '@/components/ui/form-dialog';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
+import { problemClass } from '@/lib/demo/mode';
 import { PLAN_LIMITS } from '@/lib/plans';
 import { sendJson } from '@/lib/send-json';
 
@@ -68,7 +69,7 @@ export default function ServicesPage() {
         <div><h1>Services</h1><p>What students can book with you. Elite members pay {PLAN_LIMITS.elite.expertSessionDiscountPct}% less than your price.</p></div>
         <AddService onAdded={service => setItems(all => [...all, service])} />
       </header>
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && <p className={problemClass(error)} role="alert">{error}</p>}
       {failed ? <ErrorCard message="We couldn’t load your services." onRetry={retry} />
         : loading ? <SkeletonCard label="Loading services" />
         : !items.length ? <EmptyState icon={Star} title="No services yet" description="Add one so students can book you." />

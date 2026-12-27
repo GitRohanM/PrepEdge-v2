@@ -20,6 +20,7 @@
 .stage[data-stage=Active] { background: color-mix(in srgb, var(--mint) 45%, var(--panel)); color: var(--meter-green); }
 .dark .stage[data-stage=Active] { background: color-mix(in srgb, var(--mint) 14%, var(--panel)); }
 .connect-list .connect-facts a { font-weight: 600; color: var(--grape); text-decoration: underline; text-underline-offset: 4px; }
+.average-note { margin-block: 4px 14px; font-size: 15px; color: var(--copy); }
 .practice-average { margin-top: 10px; }
 .practice-average strong { margin-left: 6px; padding: 2px 10px; border-radius: 4px; background: var(--voice); color: var(--night-ink); font-weight: 800; }
 .practice-average span { margin-left: 6px; color: var(--copy); }

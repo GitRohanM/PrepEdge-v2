@@ -12,7 +12,7 @@ import { sendJson } from '@/lib/send-json';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { DemoNote } from '@/components/demo/DemoNote';
 import { PlansLink } from '@/components/ui/plans-link';
-import { DEMO } from '@/lib/demo/mode';
+import { DEMO, problemClass } from '@/lib/demo/mode';
 import { SAMPLE_RESUME } from '@/lib/demo/sample-resume';
 import { leftText, limitReached } from '@/lib/plan-limit';
 import { PRACTICE_ROLES, practiceRole } from '@/lib/practice-roles';
@@ -108,7 +108,7 @@ function PastAnalyses({ onOpen }) {
           ))}
         </ul>
       )}
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && <p className={problemClass(error)} role="alert">{error}</p>}
       {deleting && <Confirm title="Delete this analysis?" text="Its scores and advice will be gone for good. You can’t undo this." action="Delete analysis" onConfirm={() => remove(deleting)} onClose={() => setDeleting(null)} />}
     </section>
   );
@@ -182,7 +182,7 @@ export default function ResumePage() {
             <select value={targetRole} disabled={loading} onChange={event => setTargetRole(event.target.value)}>{PRACTICE_ROLES.map(role => <option key={role}>{role}</option>)}</select>
           </label>
           <FileUpload label="Choose your resume or drop it here" sublabel="PDF or TXT, up to 2 MB" disabled={loading} onFileSelect={choose} />
-          {error && <p className="form-error" role="alert">{error}{limited && <> <PlansLink /></>}</p>}
+          {error && <p className={problemClass(error)} role="alert">{error}{limited && <> <PlansLink /></>}</p>}
           {!limited && leftText(user, 'resumeAnalyses', 'resume_analysis') && <p>{leftText(user, 'resumeAnalyses', 'resume_analysis')}</p>}
           <button type="submit" className="ink-button" disabled={!file || loading}>{loading ? 'Reading your resume…' : 'Analyze resume'}</button>
           {loading && <p role="status">This can take up to 30 seconds.</p>}

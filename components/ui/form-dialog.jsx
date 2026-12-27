@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { DemoNote } from '@/components/demo/DemoNote';
-import { DEMO } from '@/lib/demo/mode';
+import { DEMO, problemClass } from '@/lib/demo/mode';
 
 /**
  * A button that opens a short form. onSubmit saves it, and throws an Error to keep
@@ -48,7 +48,7 @@ export function FormDialog({ trigger, triggerClass = 'ink-button', triggerLabel,
           <DemoNote />
           <form onSubmit={submit}>
             <fieldset disabled={saving}>{children}</fieldset>
-            {error && <p className="form-error" role="alert">{error}</p>}
+            {error && <p className={problemClass(error)} role="alert">{error}</p>}
             <div>
               <button type="submit" className="ink-button" data-danger={danger} disabled={saving || DEMO}>{saving ? busyAction : action}</button>
               <Dialog.Close ref={cancel} className="ink-button outline-button" disabled={saving}>Cancel</Dialog.Close>

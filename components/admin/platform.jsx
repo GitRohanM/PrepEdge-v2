@@ -44,9 +44,9 @@ export function Settings() {
           <p className="adm-sub">This checks that the keys are present, not that the service is working.</p>
           {state.pending || <ul className="adm-integrations">
             {state.data.integrations.map(({ name, state }) => {
-              const missing = state === 'Missing configuration';
+              const missing = state === 'Missing configuration', off = state === 'Off in the demo';
               return <li key={name} className="adm-between"><strong>{name}</strong>
-                <Tag tone={missing ? 'amber' : 'green'}>{missing ? <CircleAlert size={14} /> : <CheckCircle2 size={14} />}{state}</Tag>
+                <Tag tone={off ? '' : missing ? 'amber' : 'green'}>{off ? null : missing ? <CircleAlert size={14} /> : <CheckCircle2 size={14} />}{state}</Tag>
               </li>;
             })}
           </ul>}

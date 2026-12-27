@@ -12,10 +12,12 @@ import { SHARED_ACCOUNTS } from '@/lib/demo/world';
 import { focusSkill, roundNumbers, skills } from '@/lib/student-progress';
 import { logNotice } from '@/lib/logger';
 import { GET as adminStats } from '@/app/api/admin/stats/route';
+import { GET as adminSettings } from '@/app/api/admin/settings/route';
 import { GET as adminUsers } from '@/app/api/admin/users/route';
 import { POST as openDemo } from '@/app/api/auth/demo/route';
 import { POST as refresh } from '@/app/api/auth/refresh/route';
 import { GET as cleanUp } from '@/app/api/demo/cleanup/route';
+import { GET as experts } from '@/app/api/interviewers/route';
 import { POST as finishRound } from '@/app/api/interviews/complete/route';
 import { GET as me } from '@/app/api/users/me/route';
 import { coachReply, summariseCoachMemory } from '@/services/langchain';
@@ -88,6 +90,23 @@ const nothing = Object.fromEntries(Object.keys(OWNER).map(name => [name, 0]));
 const endVisit = id => Promise.all(Object.entries(OWNER).map(([name, owner]) => models[name].updateMany({ [owner]: id }, { $set: { demoExpiresAt: new Date(Date.now() - 1000) } })));
 
 describe('demo data', () => {
+  test('gives an expert the same reviews however many visitors arrive', async () => {
+    const reviews = async () => (await read(experts)).interviewers.map(({ name, rating, ratingCount }) => [name, rating && rating.toFixed(1), ratingCount]).sort();
+    await visit('student');
+    const first = await reviews();
+    expect(first).toContainEqual(['Arjun Bose', '4.7', 3]);
+    await enterDemo('student');
+    await enterDemo('student');
+    expect(await reviews()).toEqual(first);
+  });
+
+  test('has no two applicants with the same message', async () => {
+    await enterDemo('company');
+    const messages = (await models.JobApplication.find().lean()).map(({ message }) => message).filter(Boolean);
+    expect(messages.length).toBeGreaterThan(5);
+    expect(new Set(messages).size).toBe(messages.length);
+  });
+
   test('is the same after visitors arrive together and after it renews', async () => {
     const now = new Date();
     const people = await Promise.all(['admin', 'company', 'interviewer'].map(role => enterDemo(role, now)));
@@ -252,6 +271,14 @@ describe('a visit that has ended', () => {
     expect(await rowsOf(_id)).toEqual(nothing);
   });
 
+  test('is no error for a public page that only asks who is logged in', async () => {
+    const ask = async query => { const response = await me(new Request('http://demo.test/api/users/me' + query)); return [response.status, (await response.json()).success]; };
+    expect(await ask('?visitor=1')).toEqual([200, false]);
+    expect(await ask('')).toEqual([401, false]);
+    await visit('student');
+    expect(await ask('?visitor=1')).toEqual([200, true]);
+  });
+
   test('is signed out at once, before anything is removed', async () => {
     const id = await visit('student');
     expect((await me(new Request('http://demo.test/api/users/me'))).status).toBe(200);
@@ -263,6 +290,13 @@ describe('a visit that has ended', () => {
 });
 
 describe('the demo admin', () => {
+  test('reads that a service is off on purpose, not that something is missing', async () => {
+    await visit('admin');
+    const states = (await read(adminSettings)).integrations.map(({ state }) => state);
+    expect(states).toContain('Off in the demo');
+    expect(states).not.toContain('Missing configuration');
+  });
+
   test('never sees a visitor, or anything they typed', async () => {
     const visitor = await enterDemo('student');
     await models.User.updateOne({ _id: visitor._id }, { role: 'Typed by a visitor' });

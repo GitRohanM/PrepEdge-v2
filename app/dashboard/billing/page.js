@@ -2,7 +2,7 @@
 
 import { DemoNote } from '@/components/demo/DemoNote';
 import { MainSiteLink } from '@/components/ui/main-site-link';
-import { DEMO } from '@/lib/demo/mode';
+import { DEMO, problemClass } from '@/lib/demo/mode';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { usePlanCheckout } from '@/components/billing/use-plan-checkout';
@@ -163,7 +163,7 @@ export default function BillingPage() {
           })}
         </div>
         <p className="billing-help">{AI_LIMITS_NOTE}</p>
-        {notice && <p className="form-error" role="alert">{notice}</p>}
+        {notice && <p className={problemClass(notice)} role="alert">{notice}</p>}
       </section>
 
       <section>

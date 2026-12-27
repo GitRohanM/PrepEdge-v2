@@ -9,6 +9,7 @@ import { PRACTICE_ROLES } from '@/lib/practice-roles';
 import { coversToday } from '@/lib/student-progress';
 import { resourceUrl } from '@/lib/study-resources';
 import { fetchWithSession } from '@/lib/fetch-with-session';
+import { topicName } from '@/lib/wording';
 import '../tools.css';
 
 const about = {
@@ -54,10 +55,10 @@ function Plan({ plan, role, onChange }) {
       <section className="plan-band">
         <div>
           <h1>Your plan for the week</h1>
-          <p>Preparing for {role}.{plan.estimatedReadyDate && <> Estimated ready date: {plan.estimatedReadyDate}</>}</p>
+          <p>Preparing for {role}.{plan.estimatedReadyDate && <> Estimated readiness: {plan.estimatedReadyDate}</>}</p>
           <button type="button" className="ink-button light-button" onClick={onChange}>Make a new plan</button>
         </div>
-        {plan.priorityTopics?.length > 0 && <div><h2>Focus on these</h2><ul>{plan.priorityTopics.map((topic, i) => <li key={i}>{topic}</li>)}</ul></div>}
+        {plan.priorityTopics?.length > 0 && <div><h2>Focus on these</h2><ul>{plan.priorityTopics.map((topic, i) => <li key={i}>{topicName(topic)}</li>)}</ul></div>}
       </section>
       <ol className="plan-days">
         {(plan.weekPlan || []).map((day, i) => {

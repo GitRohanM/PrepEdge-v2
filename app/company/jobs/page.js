@@ -7,7 +7,7 @@ import { AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Briefcase, Plus } from 'lucide-react';
 import { ListingFacts } from '@/components/company/overview';
 import { DemoNote } from '@/components/demo/DemoNote';
-import { DEMO } from '@/lib/demo/mode';
+import { DEMO, problemClass } from '@/lib/demo/mode';
 import { Confirm } from '@/components/practice/Confirm';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
@@ -68,7 +68,7 @@ function JobForm({ source, onSaved, onClose }) {
           <label className="tool-field is-wide">Description<textarea rows={11} maxLength={6000} {...field('description')} /></label>
           {!form.description && <button type="button" className="see-all is-wide" onClick={() => setForm({ ...form, description: outline })}>Start with an outline</button>}
         </fieldset>
-        {error && <p className="form-error" role="alert">{error}</p>}
+        {error && <p className={problemClass(error)} role="alert">{error}</p>}
         <div className="job-buttons">
           {!waiting && <button type="submit" className="ink-button" disabled={!!saving || DEMO}>{saving === 'publish' ? 'Publishing…' : 'Publish job'}</button>}
           <button type="submit" value="draft" className={waiting ? 'ink-button' : 'ink-button outline-button'} disabled={!!saving || DEMO}>{saving === 'draft' ? 'Saving…' : 'Save draft'}</button>
@@ -145,7 +145,7 @@ export default function JobsPage() {
         <button type="button" className="ink-button" onClick={() => open({})}>Post a job</button>
       </header>
       <p className="connect-notice" role="status">{notice}</p>
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && <p className={problemClass(error)} role="alert">{error}</p>}
       {failed ? <ErrorCard message="We couldn’t load your jobs." onRetry={retry} />
         : loading ? <SkeletonCard label="Loading your jobs" />
         : !items.length ? <EmptyState icon={Briefcase} title="No jobs yet" description="Post your first one, or save a draft to finish later." />

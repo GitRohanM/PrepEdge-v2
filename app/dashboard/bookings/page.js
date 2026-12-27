@@ -9,6 +9,7 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useNow } from '@/components/ui/use-now';
 import { LoadMore, usePagedList } from '@/components/ui/use-paged-list';
+import { problemClass } from '@/lib/demo/mode';
 import { formatBooking, startOfSession } from '@/lib/booking-time';
 import { meetingUrl } from '@/lib/interviewer-agenda';
 import { fetchWithSession } from '@/lib/fetch-with-session';
@@ -82,7 +83,7 @@ function RateSession({ booking, onRated }) {
                 </label>
               ))}
             </fieldset>
-            {error && <p className="form-error" role="alert">{error}</p>}
+            {error && <p className={problemClass(error)} role="alert">{error}</p>}
             <div>
               <button type="submit" className="ink-button" disabled={!rating || saving}>{saving ? 'Saving…' : 'Save rating'}</button>
               <Dialog.Close className="ink-button outline-button">Cancel</Dialog.Close>

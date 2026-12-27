@@ -1,4 +1,5 @@
 'use client';
+import { problemClass } from '@/lib/demo/mode'
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ProfileAvatar } from '@/components/ui/profile-avatar'
@@ -87,7 +88,7 @@ export function ProfilePhotoPicker({ value, onChange, name, square = false, titl
         )}
       </div>
       <p className="text-xs text-muted-foreground mt-3">{PHOTO_HELP}.</p>
-      {error && <p role="alert" className="text-xs text-negative mt-2">{error}</p>}
+      {error && <p role="alert" className={problemClass(error) + ' mt-2'}>{error}</p>}
     </div>
   )
 }

@@ -8,7 +8,11 @@ import { practiceRole } from '@/lib/practice-roles';
 
 export async function GET(request) {
   const auth = await requireAuth(request, { requireActive: true, includeUser: true });
-  if (auth.error) return auth.error;
+  if (auth.error) {
+    // Public pages only ask whether somebody is logged in. "No" is a normal answer there, not an error in the console.
+    const asking = new URL(request.url).searchParams.has('visitor');
+    return asking && auth.error.status === 401 ? NextResponse.json({ success: false }, { headers: { 'Cache-Control': 'no-store, max-age=0' } }) : auth.error;
+  }
   await connectDB();
   const user = await User.findById(auth.userId)
     .select('-password -verificationToken -verificationExpires -__v')

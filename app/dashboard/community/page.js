@@ -8,7 +8,7 @@ import { FormDialog } from '@/components/ui/form-dialog';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { LoadMore, usePagedList } from '@/components/ui/use-paged-list';
 import { DemoNote } from '@/components/demo/DemoNote';
-import { DEMO } from '@/lib/demo/mode';
+import { DEMO, problemClass } from '@/lib/demo/mode';
 import { topicName } from '@/lib/wording';
 import { postTopics } from '@/lib/community';
 import { sendJson } from '@/lib/send-json';
@@ -110,7 +110,7 @@ function Post({ post, onChange, onRemove }) {
             </form>
           </div>
         )}
-        {error && <p className="form-error" role="alert">{error}</p>}
+        {error && <p className={problemClass(error)} role="alert">{error}</p>}
       </article>
     </li>
   );

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { DemoNote } from '@/components/demo/DemoNote';
-import { DEMO } from '@/lib/demo/mode';
+import { DEMO, problemClass } from '@/lib/demo/mode';
 import { sendJson } from '@/lib/send-json';
 
 const valuesOf = (fields, user) => Object.fromEntries(fields.map(name => [name, user[name] ?? '']));
@@ -44,7 +44,7 @@ export function useProfileForm(user, fields) {
 export function SaveBar({ profile }) {
   return (
     <>
-      {profile.error && <p className="form-error" role="alert">{profile.error}</p>}
+      {profile.error && <p className={problemClass(profile.error)} role="alert">{profile.error}</p>}
       <DemoNote>Saving is switched off in the demo.</DemoNote>
       <div className="save-bar">
         <button type="submit" className="ink-button" disabled={DEMO || !profile.changed || profile.saving}>{profile.saving ? 'Saving…' : 'Save profile'}</button>

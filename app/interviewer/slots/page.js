@@ -8,7 +8,7 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
 import { DemoNote } from '@/components/demo/DemoNote';
-import { DEMO } from '@/lib/demo/mode';
+import { DEMO, problemClass } from '@/lib/demo/mode';
 import { dateKey, formatDay, formatTime, sessionFits } from '@/lib/booking-time';
 import { sendJson } from '@/lib/send-json';
 
@@ -78,7 +78,7 @@ export default function SlotsPage() {
         </fieldset>
         {date && tooLong.length > 0 && <p>Too short for {tooLong.map(service => `${service.type} (${service.duration} minutes)`).join(', ')}.</p>}
       </form>
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && <p className={problemClass(error)} role="alert">{error}</p>}
       <p className="connect-notice" role="status">{notice}</p>
       {failed ? <ErrorCard message="We couldn’t load your times." onRetry={retry} />
         : loading ? <SkeletonCard label="Loading your times" />
