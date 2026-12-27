@@ -263,6 +263,16 @@ The model ranked the concise answer higher in both pairs. An ordering check alon
 
 **Synthetic repeats.** The [offline tests](../__tests__/judge-bench.test.js) use invented numbers to check the reporting rules. For example, 39 and 41 average to 40, but 41 exceeds the ceiling. Each weak score must be at most 40, each concise score at least 60, and the two scores for the same answer must be within 10 points. A missing repeat leaves the run incomplete. An observed failure still counts. These tests measure reporting behavior only.
 
+**Live contrast run.** The [run on December 27, 06:27 UTC](../bench/results/2026-12-27T0627-974a5cb.json) used `openai/gpt-oss-120b` and a clean checkout of `974a5cb`. It took six requests, and all six checks passed.
+
+| Answer | Expected | The model's own score | Final score |
+| --- | --- | --- | --- |
+| `keywords` | 0–40 | 45 and 45 | 39 and 39 |
+| `fraud-concise` | 60–100 | not limited | 85 and 80 |
+| `cache-terms` | 0–40 | 45 and 55 | 39 and 39 |
+
+Each time, the model said that the best sentence of the keyword list only names terms, so the code limited the score to 39. The limit also hides movement: both `cache-terms` scores are 39, but the model's own scores were 10 points apart. Those come from the `langchain.answer_without_proof` lines in the run's output. The saved file holds only the final scores. This run did not score `terms` or `general` again, so their high scores remain a known weakness.
+
 The historical runs below used `openai/gpt-oss-120b` with uncommitted changes on top of `f57bfea`. They predate this contrast set.
 
 | Saved run | Fraud keyword list | Other failures |
@@ -270,7 +280,7 @@ The historical runs below used `openai/gpt-oss-120b` with uncommitted changes on
 | [11:42 UTC](../bench/results/2026-12-26T1142-f57bfea.json) | 45 and 40. The first score exceeded the limit. | The seat answer scored 68 and the generic mistake answer scored 50. |
 | [11:59 UTC](../bench/results/2026-12-26T1159-f57bfea.json) | 39 on a single pass | The seat answer scored 68 and the generic mistake answer scored 55. |
 
-Neither run measured `fraud-concise` or `cache-terms`. The single later fraud score cannot establish repeatability.
+Neither of these two runs measured `fraud-concise` or `cache-terms`.
 
 ## Deployment
 

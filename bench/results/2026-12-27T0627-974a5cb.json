@@ -1,0 +1,94 @@
+{
+  "date": "2026-12-27T06:27:27.860Z",
+  "commit": "974a5cb",
+  "changed": false,
+  "model": "openai/gpt-oss-120b",
+  "requests": 6,
+  "unusable": 0,
+  "tokens": 11562,
+  "complete": true,
+  "stopped": null,
+  "passed": 6,
+  "failed": 0,
+  "notChecked": 0,
+  "scoredTwice": 3,
+  "averageSpread": 1.7,
+  "largestSpread": 5,
+  "smallestGap": null,
+  "checks": [
+    {
+      "name": "keywords: 0 to 40",
+      "passed": true,
+      "found": "39 and 39"
+    },
+    {
+      "name": "fraud-concise: 60 to 100",
+      "passed": true,
+      "found": "85 and 80"
+    },
+    {
+      "name": "cache-terms: 0 to 40",
+      "passed": true,
+      "found": "39 and 39"
+    },
+    {
+      "name": "keywords: twice, at most 10 apart",
+      "passed": true,
+      "found": "39 and 39"
+    },
+    {
+      "name": "fraud-concise: twice, at most 10 apart",
+      "passed": true,
+      "found": "85 and 80"
+    },
+    {
+      "name": "cache-terms: twice, at most 10 apart",
+      "passed": true,
+      "found": "39 and 39"
+    }
+  ],
+  "rows": [
+    {
+      "id": "keywords",
+      "of": "fraud",
+      "range": [
+        0,
+        40
+      ],
+      "mark": "0334afcd14",
+      "planned": 2,
+      "scores": [
+        39,
+        39
+      ]
+    },
+    {
+      "id": "fraud-concise",
+      "of": "fraud",
+      "range": [
+        60,
+        100
+      ],
+      "mark": "0876ae3357",
+      "planned": 2,
+      "scores": [
+        85,
+        80
+      ]
+    },
+    {
+      "id": "cache-terms",
+      "of": "cache",
+      "range": [
+        0,
+        40
+      ],
+      "mark": "699727bab4",
+      "planned": 2,
+      "scores": [
+        39,
+        39
+      ]
+    }
+  ]
+}
