@@ -26,7 +26,8 @@ export async function GET(request) {
     TimeSlot.find({ interviewer: { $in: interviewerIds }, ...openSlotFilter(), date: { $gte: dateKey(now) } }).select('interviewer date startTime endTime').lean(),
     // Ratings come only from finished sessions. New accounts have a placeholder rating that must not be shown.
     Booking.aggregate([
-      { $match: { interviewer: { $in: interviewerIds }, status: 'completed', rating: { $gt: 0 } } },
+      // A demo visitor's own sessions don't count, or the number would grow with every visit.
+      { $match: { interviewer: { $in: interviewerIds }, status: 'completed', rating: { $gt: 0 }, demoExpiresAt: null } },
       { $group: { _id: '$interviewer', average: { $avg: '$rating' }, count: { $sum: 1 } } },
     ]),
   ]);

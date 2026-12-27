@@ -137,14 +137,14 @@ export default function CoachPage() {
           </div>
         )}
         {/* While it is busy, screen readers wait and then read the whole reply once. */}
-        <ol role="log" aria-label="Conversation" aria-busy={replying}>
+        <div role="log" aria-label="Conversation" aria-busy={replying}><ol>
           {messages.map(({ role, content }, i) => (
             <li key={i} className={role === 'user' ? 'from-you' : 'from-coach'}>
               <span className="sr-only">{role === 'user' ? 'You said' : 'Coach said'}</span>
               {role === 'user' ? <p>{content}</p> : <RichText text={content} />}
             </li>
           ))}
-        </ol>
+        </ol></div>
         {replying && messages.at(-1)?.role === 'user' && <p className="coach-thinking" role="status">Your coach is thinking…</p>}
       </div>
 

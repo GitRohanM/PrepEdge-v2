@@ -71,7 +71,7 @@ test('the dashboard shows shared scores and shortlisting updates the funnel afte
   expect(fetch.mock.calls[1][0]).toContain('stage=applied');
   expect(screen.getByText('0%')).toBeInTheDocument();
   expect(screen.getByText('Not shared')).toBeVisible();
-  expect(screen.getAllByText(/Shared by the applicant.*partially answered rounds/)).toHaveLength(2);
+  expect(screen.getAllByText(/choose to share.*partially answered rounds/)).toHaveLength(1);
   expect(screen.queryByText(/to finish your profile/)).toBeNull();
   const reached = stage => within(screen.getByRole('region', { name: 'How far applicants got' })).getByText(stage).parentElement;
   expect(reached('Shortlisted')).toHaveTextContent('0');

@@ -169,7 +169,7 @@ export default function DashboardShell({ children, navItems, roleName, accountTy
   return (
     <UserContext.Provider value={user}>
       <div className="workspace" data-mini={mini}>
-        <aside className="workspace-aside">
+        <aside className="workspace-aside" aria-label="Sidebar">
           <Sidebar {...sidebar} mini={mini} onToggle={() => setMini(!mini)} />
         </aside>
         <div className="workspace-body">

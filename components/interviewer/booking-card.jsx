@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Star, Video } from 'lucide-react';
 import { Confirm } from '@/components/practice/Confirm';
+import { problemClass } from '@/lib/demo/mode';
 import { formatBooking } from '@/lib/booking-time';
 import { meetingUrl } from '@/lib/interviewer-agenda';
 
@@ -46,7 +47,7 @@ function SessionDetails({ booking, update }) {
         <label className="tool-field">Meeting link<input type="url" maxLength={500} value={link} placeholder="https://meet.google.com/" onChange={event => setLink(event.target.value)} /></label>
         <label className="tool-field">Note for the student<textarea rows={2} maxLength={2000} value={notes} onChange={event => setNotes(event.target.value)} /></label>
       </fieldset>
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && <p className={problemClass(error)} role="alert">{error}</p>}
       {changed && <button type="submit" className="ink-button small" disabled={saving}>{saving ? 'Saving…' : 'Save link and note'}</button>}
     </form>
   );
@@ -88,7 +89,7 @@ export function BookingCard({ row, update, onChanged, details = false }) {
         {booking.studentNotes && <blockquote><b>What {name} wants to work on</b>{booking.studentNotes}</blockquote>}
         {details && booking.student?.email && <p className="booking-email">{booking.student.email}</p>}
         {details && booking.status === 'confirmed' && <SessionDetails booking={booking} update={update} />}
-        {error && <p className="form-error" role="alert">{error}</p>}
+        {error && <p className={problemClass(error)} role="alert">{error}</p>}
       </div>
       <div className="booking-action">
         {booking.status === 'paid' && <>

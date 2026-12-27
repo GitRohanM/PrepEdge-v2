@@ -34,7 +34,7 @@ export function Footer() {
           </ul>
         </div>
         {Object.entries(groups).map(([title, links]) => (
-          <div key={title}><h3>{title}</h3>{links.map(([name, href]) => <Link key={name} href={href}>{name}</Link>)}</div>
+          <div key={title}><h2>{title}</h2>{links.map(([name, href]) => <Link key={name} href={href}>{name}</Link>)}</div>
         ))}
       </div>
       <div className="wrap copyright">© <Year /> PrepEdge</div>

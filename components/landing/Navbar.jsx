@@ -21,7 +21,7 @@ export function useVisitor(enabled = true) {
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
-    fetch('/api/users/me', { cache: 'no-store', signal: controller.signal })
+    fetch('/api/users/me?visitor=1', { cache: 'no-store', signal: controller.signal })
       .then(r => r.ok ? r.json() : null)
       .then(data => { if (data?.success) setUser(data.user); })
       .catch(() => {});

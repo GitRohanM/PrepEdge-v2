@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Confirm } from '@/components/practice/Confirm';
 import { usePagedList } from '@/components/ui/use-paged-list';
+import { problemClass } from '@/lib/demo/mode';
 import { BOOKING_ZONE } from '@/lib/booking-time';
 import { afterMove, applicationStages } from '@/lib/hiring';
 import { sendJson } from '@/lib/send-json';
@@ -47,6 +48,10 @@ export function useApplicants({ stage = '', ...filters } = {}) {
   return { ...list, summary: list.data?.summary, notice: notice?.url === url ? notice.text : '', change };
 }
 
+/** What the averages in a list mean, if it shows any. */
+export const AverageNote = ({ items }) => items.some(({ mockScore }) => mockScore != null)
+  && <p className="average-note">Applicants choose to share their practice average. It may include partially answered rounds.</p>;
+
 /** One application. The candidate hears about every stage change, so final ones ask first. */
 export function Applicant({ app, change }) {
   const [busy, setBusy] = useState(false);
@@ -77,9 +82,8 @@ export function Applicant({ app, change }) {
           <p className="connect-facts"><b>{role}</b>{app.createdAt && <span>Applied {day.format(new Date(app.createdAt))}</span>}
             {app.email && <a href={'mailto:' + app.email}>{app.email}</a>}</p>
           <p className="practice-average">Practice average {app.mockScore == null ? <span>Not shared</span> : <strong>{app.mockScore}%</strong>}</p>
-          {app.mockScore != null && <small>Shared by the applicant. May include partially answered rounds.</small>}
           {app.message && <p className="cover-note">{app.message}</p>}
-          {error && <p className="form-error" role="alert">{error}</p>}
+          {error && <p className={problemClass(error)} role="alert">{error}</p>}
         </div>
         <div className="applicant-actions">
           <select aria-label={'Stage for ' + name} value={app.status} disabled={busy} onChange={event => choose(event.target.value)}>

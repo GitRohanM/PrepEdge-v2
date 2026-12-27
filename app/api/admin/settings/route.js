@@ -1,4 +1,5 @@
 import { adminRoute, ok } from '@/lib/admin/server';
+import { DEMO } from '@/lib/demo/mode';
 import { mailConfigured } from '@/lib/email';
 import { serviceHealth } from '@/lib/service-health';
 
@@ -20,7 +21,7 @@ export const GET = adminRoute(async () => {
         ['Google Calendar', google && present('GOOGLE_CALENDAR_REFRESH_TOKEN')],
         ['Image uploads', present('CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET')],
         ['Razorpay payments', present('RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET')],
-      ].map(([name, configured]) => ({ name, state: configured ? 'Configured' : 'Missing configuration' })),
+      ].map(([name, configured]) => ({ name, state: configured ? 'Configured' : DEMO ? 'Off in the demo' : 'Missing configuration' })),
     ],
   });
 });

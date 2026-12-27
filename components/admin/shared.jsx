@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, RefreshCw, Search, X } from 'lucide-react';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { problemClass } from '@/lib/demo/mode';
 import { BOOKING_ZONE } from '@/lib/booking-time';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 
@@ -89,7 +90,7 @@ export function Modal({ title, trigger, label, primary, endpoint, method, onSave
           <Dialog.Close className="icon-action" disabled={busy} aria-label="Close dialog"><X size={20} /></Dialog.Close>
         </div>
         {children({ save, busy, close: () => setOpen(false) })}
-        {error && <p className="form-error" role="alert">{error}</p>}
+        {error && <p className={problemClass(error)} role="alert">{error}</p>}
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;
