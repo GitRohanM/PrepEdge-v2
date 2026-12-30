@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Logo from '@/components/ui/logo';
-import { dashboardPath } from '@/lib/dashboard-path';
+import { dashboardPath } from '@/lib/accounts/dashboard-path';
 
 export default function OAuthCallback() {
   const router = useRouter();

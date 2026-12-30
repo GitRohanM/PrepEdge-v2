@@ -5,7 +5,7 @@
  * scripts are locked (scripts/lock-scripts.mjs).
  */
 import { existsSync, readFileSync } from 'node:fs';
-import policy from '../lib/content-security-policy.js';
+import policy from '../lib/site/content-security-policy.js';
 
 const pages = ['index', 'pricing', 'login', 'signup', 'reset-password', 'forgot-password', 'contact', 'privacy', 'terms'];
 const problems = pages.flatMap(page => {

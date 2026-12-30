@@ -3,12 +3,12 @@ import { connectDB } from '@/lib/db';
 import { Session, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { applyRouteRateLimit, clampNumber, safeJson } from '@/lib/api';
-import { takeAIRequest } from '@/lib/ai-allowance';
-import { consumeUsage, releaseUsage } from '@/lib/usage';
-import { getEffectivePlan } from '@/lib/plans';
-import { questionsForRound } from '@/lib/practice-questions';
-import { practiceRole } from '@/lib/practice-roles';
-import { upgradeRequired } from '@/lib/upgrade-required';
+import { takeAIRequest } from '@/lib/ai/ai-allowance';
+import { consumeUsage, releaseUsage } from '@/lib/payments/usage';
+import { getEffectivePlan } from '@/lib/payments/plans';
+import { questionsForRound } from '@/lib/practice/practice-questions';
+import { practiceRole } from '@/lib/practice/practice-roles';
+import { upgradeRequired } from '@/lib/payments/upgrade-required';
 import { logError, logWarn } from '@/lib/logger';
 
 export async function POST(request) {

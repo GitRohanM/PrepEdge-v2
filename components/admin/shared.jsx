@@ -5,7 +5,7 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { problemClass } from '@/lib/demo/mode';
-import { BOOKING_ZONE } from '@/lib/booking-time';
+import { BOOKING_ZONE } from '@/lib/bookings/booking-time';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 
 export const number = n => n == null ? '—' : n.toLocaleString('en-IN');

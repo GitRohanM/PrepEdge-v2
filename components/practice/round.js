@@ -1,5 +1,5 @@
-import { SKIPPED, isEstimate, isUnscored } from '@/lib/practice-answers';
-import { skills } from '@/lib/student-progress';
+import { SKIPPED, isEstimate, isUnscored } from '@/lib/practice/practice-answers';
+import { skills } from '@/lib/practice/student-progress';
 
 export { isEstimate, isUnscored };
 

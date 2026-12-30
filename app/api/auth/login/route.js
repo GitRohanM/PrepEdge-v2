@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
-import { setAuthCookies } from '@/lib/auth';
+import { setAuthCookies } from '@/lib/accounts/auth';
 import { applyRouteRateLimit, getRequestMeta, isValidEmail, normalizeEmail, safeJson } from '@/lib/api';
 import { logInfo, logWarn, logError } from '@/lib/logger';
 import { loginSchema, parseWithSchema } from '@/lib/validation';
-import { isRetiredSocialPassword } from '@/lib/social-login';
+import { isRetiredSocialPassword } from '@/lib/accounts/social-login';
 import { refuseInDemo } from '@/lib/demo/rules';
 
 export async function POST(request) {

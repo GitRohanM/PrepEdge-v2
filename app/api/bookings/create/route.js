@@ -4,9 +4,9 @@ import { Booking } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { jsonError, safeJson } from '@/lib/api';
 import { bookingPaymentSchema, parseWithSchema } from '@/lib/validation';
-import { bookingFields } from '@/lib/booking-fields';
-import { settleBookingPayment } from '@/lib/booking-payments';
-import { mockPaymentsAllowed, razorpayKeys, signatureMatches } from '@/lib/razorpay';
+import { bookingFields } from '@/lib/bookings/booking-fields';
+import { settleBookingPayment } from '@/lib/bookings/booking-payments';
+import { mockPaymentsAllowed, razorpayKeys, signatureMatches } from '@/lib/payments/razorpay';
 import { logError } from '@/lib/logger';
 
 /**

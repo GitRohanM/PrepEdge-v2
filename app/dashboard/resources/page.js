@@ -7,7 +7,7 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { FormDialog } from '@/components/ui/form-dialog';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { LoadMore, usePagedList, useSettled } from '@/components/ui/use-paged-list';
-import { resourceTopics, resourceTypes } from '@/lib/resources';
+import { resourceTopics, resourceTypes } from '@/lib/learning/resources';
 import { topicName } from '@/lib/wording';
 import { sendJson } from '@/lib/send-json';
 import '../connect.css';

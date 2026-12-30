@@ -2,15 +2,15 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Resume, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
-import { pdfText } from '@/lib/read-pdf';
+import { pdfText } from '@/lib/ai/read-pdf';
 import { analyzeResume } from '@/services/langchain';
 import { applyRouteRateLimit, jsonError } from '@/lib/api';
 import { logError, logWarn } from '@/lib/logger';
-import { takeAIRequest } from '@/lib/ai-allowance';
-import { consumeUsage, releaseUsage } from '@/lib/usage';
-import { getEffectivePlan } from '@/lib/plans';
-import { practiceRole } from '@/lib/practice-roles';
-import { upgradeRequired } from '@/lib/upgrade-required';
+import { takeAIRequest } from '@/lib/ai/ai-allowance';
+import { consumeUsage, releaseUsage } from '@/lib/payments/usage';
+import { getEffectivePlan } from '@/lib/payments/plans';
+import { practiceRole } from '@/lib/practice/practice-roles';
+import { upgradeRequired } from '@/lib/payments/upgrade-required';
 
 const MIN_RESUME_TEXT_CHARS = 200;
 

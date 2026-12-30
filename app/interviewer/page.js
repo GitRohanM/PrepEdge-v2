@@ -12,7 +12,7 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
 import { LoadMore } from '@/components/ui/use-paged-list';
-import { bookingGroups, interviewerAgenda, setupSteps } from '@/lib/interviewer-agenda';
+import { bookingGroups, interviewerAgenda, setupSteps } from '@/lib/bookings/interviewer-agenda';
 
 export default function InterviewerDashboard() {
   const user = useWorkspaceUser();

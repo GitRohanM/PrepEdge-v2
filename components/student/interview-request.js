@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from 'react';
 import { useRouter } from 'next/navigation';
-import { practiceRole } from '@/lib/practice-roles';
+import { practiceRole } from '@/lib/practice/practice-roles';
 
 // A one-use request lives only in this dashboard layout. Refreshes and shared
 // interview URLs can never spend an interview credit.

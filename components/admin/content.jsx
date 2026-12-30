@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react';
-import { listingAge, listingState } from '@/lib/hiring';
-import { PRACTICE_ROLES } from '@/lib/practice-roles';
+import { listingAge, listingState } from '@/lib/hiring/hiring';
+import { PRACTICE_ROLES } from '@/lib/practice/practice-roles';
 import { topicName } from '@/lib/wording';
 import { Collection, Confirm, Modal, Tag, number } from './shared';
 

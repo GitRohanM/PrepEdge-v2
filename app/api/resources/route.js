@@ -4,7 +4,7 @@ import { Resource } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { applyRouteRateLimit, safeJson } from '@/lib/api';
 import { searchFilter } from '@/lib/admin/server';
-import { resourceTopics, resourceTypes } from '@/lib/resources';
+import { resourceTopics, resourceTypes } from '@/lib/learning/resources';
 import { logError } from '@/lib/logger';
 import { z } from 'zod';
 

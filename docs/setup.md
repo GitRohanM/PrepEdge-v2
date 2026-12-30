@@ -102,7 +102,7 @@ Set `CONTACT_EMAIL` to the inbox that receives contact form submissions. It defa
 
 If the selected sender is missing required settings, registration, verification resends, and password reset requests return HTTP 503. Once configured, test with an inbox you control. Verification links expire after 24 hours and password reset links after one hour. Local links open on the machine running PrepEdge.
 
-The [shared template](../lib/email-template.js) includes HTML and plain text. It uses no images, so it reads the same when a mail app blocks them.
+The [shared template](../lib/email/email-template.js) includes HTML and plain text. It uses no images, so it reads the same when a mail app blocks them.
 
 ### OAuth sign-in
 
@@ -206,7 +206,7 @@ For resume analysis, send `multipart/form-data` with a `resume` file and optiona
 | --- | --- |
 | `npm run lint` | ESLint across the repository |
 | `npm test` | Jest test suites |
-| `npm test -- --runInBand __tests__/email-sender.test.js` | Check sender selection, links, and email artwork with mocked delivery |
+| `npm test -- --runInBand __tests__/email/email-sender.test.js` | Check sender selection, links, and email artwork with mocked delivery |
 | `npm test -- database` | Payment, account and limit rules against a temporary local MongoDB replica set. The first run downloads MongoDB 7.0.24. |
 | `npm run test:browser` | Builds the demo and visits it in Chrome, as a computer and as a phone. It uses a temporary database and a stand-in for the AI, so it costs no AI requests. `npx playwright test --ui` shows each step |
 | `npm run bench:judge` | Scores example answers with real AI requests, see [below](#measure-the-ai-examiner). Never part of CI |
@@ -226,7 +226,7 @@ Use Node.js 22.15 or newer. Start with the offline commands below. The `list` op
 ```sh
 npm run bench:judge -- list
 npm run bench:judge -- contrast list
-npm test -- --runInBand __tests__/judge-bench.test.js
+npm test -- --runInBand __tests__/ai/judge-bench.test.js
 ```
 
 **Live evaluation uses Groq quota.** The following commands send examples through the app's `evaluateAnswer` function.
@@ -261,7 +261,7 @@ Each live run saves its date, model, commit, individual scores and failed checks
 
 The model ranked the concise answer higher in both pairs. An ordering check alone would have missed both excessive scores. The saved file contains one score per answer and no model rationale. It cannot explain why those scores were high or establish how the current model would score a repeat.
 
-**Synthetic repeats.** The [offline tests](../__tests__/judge-bench.test.js) use invented numbers to check the reporting rules. For example, 39 and 41 average to 40, but 41 exceeds the ceiling. Each weak score must be at most 40, each concise score at least 60, and the two scores for the same answer must be within 10 points. A missing repeat leaves the run incomplete. An observed failure still counts. These tests measure reporting behavior only.
+**Synthetic repeats.** The [offline tests](../__tests__/ai/judge-bench.test.js) use invented numbers to check the reporting rules. For example, 39 and 41 average to 40, but 41 exceeds the ceiling. Each weak score must be at most 40, each concise score at least 60, and the two scores for the same answer must be within 10 points. A missing repeat leaves the run incomplete. An observed failure still counts. These tests measure reporting behavior only.
 
 **Live contrast run.** The [run on December 27, 06:27 UTC](../bench/results/2026-12-27T0627-974a5cb.json) used `openai/gpt-oss-120b` and a clean checkout of `974a5cb`. It took six requests, and all six checks passed.
 
@@ -299,4 +299,4 @@ What went wrong is also under Admin → Settings. The details are in the project
 
 **Turn off Vercel's own marks on commits.** When several merges arrive together, Vercel builds only the newest and marks the others as failed, although nothing is wrong. `autoJobCancelation` in `vercel.json` is meant to prevent that, but had no effect when it was tried on the Hobby plan. So both projects have their commit status turned off, under Settings → Git. The workflow runs the same build and checks the live sites, so a real failure still shows.
 
-Configure the app's environment variables in the deployment environment. Set both base URLs to your production origin and point Razorpay at `https://your-domain.example/api/razorpay/webhook`. `regions` in `vercel.json` runs the server code in Mumbai (`bom1`), next to the database; if the database moves, change it too. The pages are built once and don't need it: Vercel serves them from near the visitor. Function timeouts live in [vercel.json](../vercel.json). [Next.js headers](../next.config.js) allow same-origin microphone use and disable API caching. A [content security policy](../lib/content-security-policy.js) lists the addresses a page may use. If you add an outside service, add its address there. Production bookings require Razorpay credentials. Only development builds without payment keys can simulate checkout.
+Configure the app's environment variables in the deployment environment. Set both base URLs to your production origin and point Razorpay at `https://your-domain.example/api/razorpay/webhook`. `regions` in `vercel.json` runs the server code in Mumbai (`bom1`), next to the database; if the database moves, change it too. The pages are built once and don't need it: Vercel serves them from near the visitor. Function timeouts live in [vercel.json](../vercel.json). [Next.js headers](../next.config.js) allow same-origin microphone use and disable API caching. A [content security policy](../lib/site/content-security-policy.js) lists the addresses a page may use. If you add an outside service, add its address there. Production bookings require Razorpay credentials. Only development builds without payment keys can simulate checkout.

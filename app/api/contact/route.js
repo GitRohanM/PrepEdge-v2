@@ -1,9 +1,9 @@
-import { sendContactEmail } from '@/lib/email';
+import { sendContactEmail } from '@/lib/email/email';
 import { NextResponse } from 'next/server';
-import { getAuthUser } from '@/lib/auth';
+import { getAuthUser } from '@/lib/accounts/auth';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
-import { getEffectivePlan, planAllows, PLANS } from '@/lib/plans';
+import { getEffectivePlan, planAllows, PLANS } from '@/lib/payments/plans';
 import { applyRouteRateLimit, getRequestMeta } from '@/lib/api';
 import { logError, logInfo } from '@/lib/logger';
 import { contactSchema, parseWithSchema } from '@/lib/validation';

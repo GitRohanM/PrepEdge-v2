@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, LoaderCircle } from 'lucide-react';
 import { InterviewRoom } from '@/components/landing/InterviewRoom';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { clearDrafts } from '@/components/practice/round';
-import { dashboardPath } from '@/lib/dashboard-path';
+import { dashboardPath } from '@/lib/accounts/dashboard-path';
 import { DEMO_ROLES, MAIN_SITE, SAMPLE_SCORES } from '@/lib/demo/mode';
 import { sendJson } from '@/lib/send-json';
 import '@/app/landing.css';

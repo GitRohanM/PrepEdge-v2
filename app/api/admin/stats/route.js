@@ -1,8 +1,8 @@
 import { AdminEvent, Booking, User, Session, Resume, Resource, Question, JobListing } from '@/lib/models';
 import { adminRoute, ok, shownRows, shownUsers } from '@/lib/admin/server';
 import { publishedJobs } from '@/lib/admin/listings';
-import { waitingForApproval } from '@/lib/company-approval';
-import { refundsDue } from '@/lib/refunds';
+import { waitingForApproval } from '@/lib/hiring/company-approval';
+import { refundsDue } from '@/lib/payments/refunds';
 import { chartRange, chartRows, dateGroup, percentage } from '@/lib/admin/metrics';
 
 const scored = {

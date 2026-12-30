@@ -1,8 +1,8 @@
-import { mailConfigured, sendVerificationEmail } from '@/lib/email';
+import { mailConfigured, sendVerificationEmail } from '@/lib/email/email';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
-import { newEmailCode } from '@/lib/email-codes';
+import { newEmailCode } from '@/lib/accounts/email-codes';
 import { applyRouteRateLimit, normalizeEmail, safeJson } from '@/lib/api';
 import { logError } from '@/lib/logger';
 import { refuseInDemo } from '@/lib/demo/rules';

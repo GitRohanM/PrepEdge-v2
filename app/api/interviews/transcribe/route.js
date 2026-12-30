@@ -14,9 +14,9 @@
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/middleware';
 import { applyRouteRateLimit } from '@/lib/api';
-import { audioFormat } from '@/lib/audio-format';
+import { audioFormat } from '@/lib/practice/audio-format';
 import { logError, logInfo } from '@/lib/logger';
-import { GROQ_URL, SPEECH_MODEL, watchedFetch } from '@/lib/service-health';
+import { GROQ_URL, SPEECH_MODEL, watchedFetch } from '@/lib/site/service-health';
 
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024; // 25 MB — Groq Whisper hard limit
 // Vercel stops this route after 30 seconds (vercel.json). Giving up earlier leaves time to say so.

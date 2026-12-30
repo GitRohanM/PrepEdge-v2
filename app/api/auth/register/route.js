@@ -1,11 +1,11 @@
-import { mailConfigured, sendVerificationEmail } from '@/lib/email';
+import { mailConfigured, sendVerificationEmail } from '@/lib/email/email';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
-import { newEmailCode } from '@/lib/email-codes';
+import { newEmailCode } from '@/lib/accounts/email-codes';
 import { applyRouteRateLimit, getRequestMeta, isValidEmail, normalizeEmail, safeJson } from '@/lib/api';
 import { logError, logInfo } from '@/lib/logger';
-import { practiceRole } from '@/lib/practice-roles';
+import { practiceRole } from '@/lib/practice/practice-roles';
 import { parseWithSchema, registerSchema } from '@/lib/validation';
 import { refuseInDemo } from '@/lib/demo/rules';
 

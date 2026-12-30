@@ -9,15 +9,15 @@ import { AIMessage, HumanMessage,
          SystemMessage }                      from '@langchain/core/messages';
 import { z }                                  from 'zod';
 import { CoachMemory as CoachMemoryModel }    from '@/lib/models';
-import { aiProblem, repairMarks }             from '@/lib/ai-reply';
-import { isProof, isQuoted, limitWithoutProof, SENTENCE_KINDS } from '@/lib/answer-proof';
+import { aiProblem, repairMarks }             from '@/lib/ai/ai-reply';
+import { isProof, isQuoted, limitWithoutProof, SENTENCE_KINDS } from '@/lib/ai/answer-proof';
 import { logError, logWarn }                  from '@/lib/logger';
-import { CHAT_MODEL, watchedFetch }           from '@/lib/service-health';
-import { MIN_ANSWER, SKIPPED }                from '@/lib/practice-answers';
-import { PRACTICE_ROLES }                     from '@/lib/practice-roles';
-import { builtInTechnical }                   from '@/lib/built-in-questions';
+import { CHAT_MODEL, watchedFetch }           from '@/lib/site/service-health';
+import { MIN_ANSWER, SKIPPED }                from '@/lib/practice/practice-answers';
+import { PRACTICE_ROLES }                     from '@/lib/practice/practice-roles';
+import { builtInTechnical }                   from '@/lib/practice/built-in-questions';
 import { freshFirst, shuffled,
-         uniqueQuestions }                    from '@/lib/unique-questions';
+         uniqueQuestions }                    from '@/lib/practice/unique-questions';
 
 // ─────────────────────────────────────────────────────────────────
 // MODELS  (ChatGroq — real LangChain class)
@@ -425,7 +425,7 @@ const isTechnical = ({ kind, category }) => /^\s*technical\s*$/i.test(kind) && !
 /**
  * Technical questions for one round. The AI's own are checked first: it can repeat itself or ignore the level.
  * Built-in ones fill what is missing, so fewer than `count` come back only when neither has enough.
- * It never writes behavioural questions (lib/built-in-questions.js says why). `taken` are in this round already,
+ * It never writes behavioural questions (lib/practice/built-in-questions.js says why). `taken` are in this round already,
  * and `seen` were in the student's earlier ones, the latest first. Without `mayAskAI`, only built-in ones are used.
  */
 export async function generateQuestions(role, difficulty, count, taken = [], seen = [], mayAskAI = true) {

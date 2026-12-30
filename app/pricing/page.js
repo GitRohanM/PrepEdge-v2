@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { AI_LIMITS_NOTE, PLANS, PLAN_LIMITS, PLAN_FEATURES } from '@/lib/plans';
+import { AI_LIMITS_NOTE, PLANS, PLAN_LIMITS, PLAN_FEATURES } from '@/lib/payments/plans';
 import { Navbar, useVisitor } from '@/components/landing/Navbar';
 import { Footer } from '@/components/landing/Footer';
 import { QuestionList } from '@/components/landing/FAQ';

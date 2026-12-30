@@ -10,7 +10,7 @@ import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { Confirm } from '@/components/practice/Confirm';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
-import { AI_LIMITS_NOTE, cycleDurationDays, PLAN_FEATURES, PLANS, priceFor } from '@/lib/plans';
+import { AI_LIMITS_NOTE, cycleDurationDays, PLAN_FEATURES, PLANS, priceFor } from '@/lib/payments/plans';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 import '../connect.css';
 import '../account.css';

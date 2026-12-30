@@ -9,7 +9,7 @@ import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
 import { DemoNote } from '@/components/demo/DemoNote';
 import { DEMO, problemClass } from '@/lib/demo/mode';
-import { dateKey, formatDay, formatTime, sessionFits } from '@/lib/booking-time';
+import { dateKey, formatDay, formatTime, sessionFits } from '@/lib/bookings/booking-time';
 import { sendJson } from '@/lib/send-json';
 
 // Every half hour from 8:00 AM to 9:00 PM

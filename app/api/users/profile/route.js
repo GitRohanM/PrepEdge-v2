@@ -3,11 +3,11 @@ import { connectDB } from '@/lib/db';
 import { User, JobListing } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { safeJson } from '@/lib/api';
-import { deletePhoto } from '@/lib/cloud-photos';
+import { deletePhoto } from '@/lib/accounts/cloud-photos';
 import { parseWithSchema, profileUpdateSchema } from '@/lib/validation';
 import { logError } from '@/lib/logger';
-import { planSummaryFor } from '@/lib/plans';
-import { practiceRole } from '@/lib/practice-roles';
+import { planSummaryFor } from '@/lib/payments/plans';
+import { practiceRole } from '@/lib/practice/practice-roles';
 
 export async function PUT(request) {
   const auth = await requireAuth(request);

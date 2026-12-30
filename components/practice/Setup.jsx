@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler';
 import { PlansLink } from '@/components/ui/plans-link';
-import { PRACTICE_ROLES } from '@/lib/practice-roles';
+import { PRACTICE_ROLES } from '@/lib/practice/practice-roles';
 import { Confirm } from './Confirm';
 
 const CHOICES = [

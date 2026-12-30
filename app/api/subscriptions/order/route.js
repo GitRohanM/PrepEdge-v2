@@ -4,8 +4,8 @@ import { applyRouteRateLimit, safeJson } from '@/lib/api';
 import { parseWithSchema, subscriptionOrderSchema } from '@/lib/validation';
 import { connectDB } from '@/lib/db';
 import { Subscription } from '@/lib/models';
-import { priceFor, PLANS } from '@/lib/plans';
-import { createRazorpayOrder, razorpayKeys } from '@/lib/razorpay';
+import { priceFor, PLANS } from '@/lib/payments/plans';
+import { createRazorpayOrder, razorpayKeys } from '@/lib/payments/razorpay';
 import { logError } from '@/lib/logger';
 
 /**
@@ -13,7 +13,7 @@ import { logError } from '@/lib/logger';
  * Body: { plan: 'pro'|'elite', billingCycle: 'monthly'|'annual' }
  *
  * Creates a Razorpay order for the requested plan + cycle. The price is
- * derived strictly from lib/plans.js — the client never supplies an amount.
+ * derived strictly from lib/payments/plans.js — the client never supplies an amount.
  * A `Subscription` row is created in `pending` status and updated to
  * `active` once /verify (or the webhook) confirms the payment.
  */

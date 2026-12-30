@@ -7,7 +7,7 @@ import { ArrowRight } from 'lucide-react';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { AddressParams } from '@/components/ui/address-params';
 import { PasswordField } from '@/components/ui/password-field';
-import { passwordProblem } from '@/lib/password';
+import { passwordProblem } from '@/lib/accounts/password';
 
 export default function ResetPasswordPage() {
   const router = useRouter();

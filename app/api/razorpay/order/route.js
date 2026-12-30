@@ -2,13 +2,13 @@ import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/middleware';
 import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
 import { parseWithSchema, razorpayOrderSchema } from '@/lib/validation';
-import { publicInterviewer } from '@/lib/interviewer-visibility';
+import { publicInterviewer } from '@/lib/bookings/interviewer-visibility';
 import { connectDB } from '@/lib/db';
 import { InterviewerService, TimeSlot, User } from '@/lib/models';
-import { cancelReservation, HOLD_MS, reserveSession, saveOrder } from '@/lib/booking-payments';
-import { createRazorpayOrder, mockPaymentsAllowed, razorpayKeys } from '@/lib/razorpay';
-import { getPlanLimits, sessionPrice } from '@/lib/plans';
-import { sessionFits } from '@/lib/booking-time';
+import { cancelReservation, HOLD_MS, reserveSession, saveOrder } from '@/lib/bookings/booking-payments';
+import { createRazorpayOrder, mockPaymentsAllowed, razorpayKeys } from '@/lib/payments/razorpay';
+import { getPlanLimits, sessionPrice } from '@/lib/payments/plans';
+import { sessionFits } from '@/lib/bookings/booking-time';
 import { logError } from '@/lib/logger';
 
 const unavailable = () => jsonError('Selected slot is no longer available', 409);

@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { useState } from 'react';
 
 // left/top place each label above its blocks in the pictures, as a percentage of the 16:9 frame.
-// The scores also set the block heights in scratch/interview-room/room.py, so change both together.
+// The scores also set the block heights in tools/interview-room/room.py, so change both together.
 const skills = [
   { name: 'Communication', scores: [60, 80], left: 27.2, top: [49.3, 42.6] },
   { name: 'Technical', scores: [56, 84], left: 42.9, top: [49.3, 40.2] },

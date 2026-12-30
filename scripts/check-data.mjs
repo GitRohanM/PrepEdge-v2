@@ -10,7 +10,7 @@ if (!process.env.MONGODB_URI) {
 }
 // Loading the models would otherwise create missing collections and indexes.
 mongoose.set({ autoIndex: false, autoCreate: false });
-const { eraseForgottenApplications, eraseResumeText, eraseRowsWithoutAccount, forgottenApplications, overlappingTimes, resumesWithText, rowsWithoutAccount } = await import('../lib/data-check.js');
+const { eraseForgottenApplications, eraseResumeText, eraseRowsWithoutAccount, forgottenApplications, overlappingTimes, resumesWithText, rowsWithoutAccount } = await import('../lib/site/data-check.js');
 await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
 console.log('Database: ' + mongoose.connection.name);
 

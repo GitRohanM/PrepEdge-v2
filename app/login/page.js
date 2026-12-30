@@ -8,7 +8,7 @@ import { useVisitor } from '@/components/landing/Navbar';
 import { AuthLayout, SocialLogin, ResendEmail } from '@/components/layout/AuthLayout';
 import { AddressParams } from '@/components/ui/address-params';
 import { PasswordField } from '@/components/ui/password-field';
-import { dashboardPath } from '@/lib/dashboard-path';
+import { dashboardPath } from '@/lib/accounts/dashboard-path';
 import { DEMO_LINK } from '@/lib/demo/mode';
 
 // Someone who chose a plan goes straight on to pay for it.

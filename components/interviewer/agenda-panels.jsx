@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Check } from 'lucide-react';
-import { formatDay } from '@/lib/booking-time';
-import { meetingUrl, sessionCountdown } from '@/lib/interviewer-agenda';
+import { formatDay } from '@/lib/bookings/booking-time';
+import { meetingUrl, sessionCountdown } from '@/lib/bookings/interviewer-agenda';
 import { JoinLink, whenOf } from './booking-card';
 
 export function NextSession({ booking, now }) {

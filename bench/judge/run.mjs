@@ -52,7 +52,7 @@ const standIn = Boolean(process.env.GROQ_BASE_URL);
 const meter = makeMeter(globalThis.fetch);
 globalThis.fetch = meter.fetch;
 const { evaluateAnswer } = await import('../../services/langchain.js');
-const { CHAT_MODEL } = await import('../../lib/service-health.js');
+const { CHAT_MODEL } = await import('../../lib/site/service-health.js');
 
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 const about = { date: new Date(), commit: git('rev-parse', '--short', 'HEAD'), changed: git('status', '--porcelain') !== '', model: CHAT_MODEL };

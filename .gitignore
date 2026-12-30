@@ -47,14 +47,6 @@ playwright-report/
 .DS_Store
 Thumbs.db
 
-# Local document editing and thesis drafts
-.venv/
-~$*.docx
-/docs/FinalSynopsis*.docx
-/docs/test_temp*.docx
-/scratch/*.docx
-/scratch/*_extracted/
-
 # Vercel
 .vercel
 

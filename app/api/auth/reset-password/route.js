@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { hashPassword, User } from '@/lib/models';
 import { jsonError, safeJson } from '@/lib/api';
-import { hashOfCode } from '@/lib/email-codes';
+import { hashOfCode } from '@/lib/accounts/email-codes';
 import { logError } from '@/lib/logger';
 import { parseWithSchema, resetPasswordSchema } from '@/lib/validation';
 import { refuseInDemo } from '@/lib/demo/rules';

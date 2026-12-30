@@ -1,4 +1,4 @@
-import { MOST_WITHOUT_PROOF } from '../../lib/answer-proof.js';
+import { MOST_WITHOUT_PROOF } from '../../lib/ai/answer-proof.js';
 import { LEVELS, weakAnswerPairs } from './examples.js';
 
 // One band of the scoring rules is 10 to 20 points wide. The same answer should not move by a whole band.

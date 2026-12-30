@@ -9,7 +9,7 @@ import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { AnswerFeedback } from '@/components/student/recent-interviews';
 import { usePracticeRound } from '@/components/student/interview-request';
 import { ScoreBars } from '@/components/student/score-bars';
-import { PRACTICE_ZONE, sessionScore } from '@/lib/student-progress';
+import { PRACTICE_ZONE, sessionScore } from '@/lib/practice/student-progress';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 import '../overview.css';
 import '../analytics/analytics.css';

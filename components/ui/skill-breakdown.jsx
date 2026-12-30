@@ -1,7 +1,7 @@
 import { ChartColumn } from 'lucide-react';
 import { EmptyState } from './empty-state';
 import { ProgressBar } from './ProgressBar';
-import { skills } from '@/lib/student-progress';
+import { skills } from '@/lib/practice/student-progress';
 
 export function SkillBreakdown({ dimensions }) {
   const results = skills.filter(({ key }) => Number.isFinite(dimensions?.[key]));

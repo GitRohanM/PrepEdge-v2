@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Subscription } from '@/lib/models';
-import { signatureMatches } from '@/lib/razorpay';
-import { activateSubscription } from '@/lib/subscriptions';
-import { settleBookingPayment } from '@/lib/booking-payments';
-import { settleRefund } from '@/lib/refunds';
+import { signatureMatches } from '@/lib/payments/razorpay';
+import { activateSubscription } from '@/lib/payments/subscriptions';
+import { settleBookingPayment } from '@/lib/bookings/booking-payments';
+import { settleRefund } from '@/lib/payments/refunds';
 import { logError, logWarn } from '@/lib/logger';
 import { refuseInDemo } from '@/lib/demo/rules';
 

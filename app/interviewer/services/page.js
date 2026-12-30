@@ -10,7 +10,7 @@ import { FormDialog } from '@/components/ui/form-dialog';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
 import { problemClass } from '@/lib/demo/mode';
-import { PLAN_LIMITS } from '@/lib/plans';
+import { PLAN_LIMITS } from '@/lib/payments/plans';
 import { sendJson } from '@/lib/send-json';
 
 const durations = ['30', '45', '60', '90', '120'];

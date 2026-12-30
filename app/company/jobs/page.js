@@ -15,7 +15,7 @@ import { JobDetails } from '@/components/ui/job-details';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
-import { jobTypes, listingState } from '@/lib/hiring';
+import { jobTypes, listingState } from '@/lib/hiring/hiring';
 import { sendJson } from '@/lib/send-json';
 
 const blank = { title: '', location: '', type: 'Full-time', skills: '', description: '', salary: '' };

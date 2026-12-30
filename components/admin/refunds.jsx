@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
-import { formatBooking } from '@/lib/booking-time';
+import { formatBooking } from '@/lib/bookings/booking-time';
 import { Person } from './accounts';
 import { Collection, dateLabel, number } from './shared';
 

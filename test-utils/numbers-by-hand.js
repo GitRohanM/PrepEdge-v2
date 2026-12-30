@@ -1,10 +1,10 @@
 import { Session } from '@/lib/models';
-import { hasEstimate, hasUnscored, isUnscored, scoredByAI, wasAnswered } from '@/lib/practice-answers';
-import { retakeType, sessionScore, skills } from '@/lib/student-progress';
+import { hasEstimate, hasUnscored, isUnscored, scoredByAI, wasAnswered } from '@/lib/practice/practice-answers';
+import { retakeType, sessionScore, skills } from '@/lib/practice/student-progress';
 
 /*
  * A student's numbers worked out the slow and simple way: load every round and look at each answer. The app lets the
- * database add them up instead (lib/student-rounds.js). The tests use this to check that both always agree.
+ * database add them up instead (lib/practice/student-rounds.js). The tests use this to check that both always agree.
  */
 const DAY = 86400000;
 const IST = 330 * 60000;

@@ -9,9 +9,9 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { RichText } from '@/components/student/rich-text';
 import { PlansLink } from '@/components/ui/plans-link';
-import { limitReached } from '@/lib/plan-limit';
+import { limitReached } from '@/lib/payments/plan-limit';
 import { fetchWithSession } from '@/lib/fetch-with-session';
-import { readLines } from '@/lib/read-lines';
+import { readLines } from '@/lib/ai/read-lines';
 import '../tools.css';
 
 const MAX_MESSAGE = 2000;

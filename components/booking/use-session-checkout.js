@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { loadRazorpay } from '@/lib/load-razorpay';
+import { loadRazorpay } from '@/lib/payments/load-razorpay';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 
 const post = (url, body) => fetchWithSession(url, {

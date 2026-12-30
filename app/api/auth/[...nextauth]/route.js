@@ -1,3 +1,3 @@
-import { handlers } from '@/lib/auth-options';
+import { handlers } from '@/lib/accounts/auth-options';
 
 export const { GET, POST } = handlers;

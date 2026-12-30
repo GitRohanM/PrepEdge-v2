@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Briefcase } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
-import { listingAge, listingState, milestones } from '@/lib/hiring';
+import { listingAge, listingState, milestones } from '@/lib/hiring/hiring';
 import { stageLabel } from './applicants';
 
 export function ListingFacts({ job }) {

@@ -1,6 +1,6 @@
 import { CommunityPost } from '@/lib/models';
 import { jsonError, safeJson } from '@/lib/api';
-import { withAuthors } from '@/lib/community';
+import { withAuthors } from '@/lib/learning/community';
 import { adminRoute, objectId, ok, pageOf, recordChange, searchFilter } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';

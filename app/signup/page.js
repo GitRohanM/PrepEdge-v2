@@ -6,8 +6,8 @@ import { ArrowRight, ArrowLeft, MailCheck } from 'lucide-react';
 import { AuthLayout, SocialLogin, ResendEmail } from '@/components/layout/AuthLayout';
 import { AddressParams } from '@/components/ui/address-params';
 import { PasswordField } from '@/components/ui/password-field';
-import { passwordProblem } from '@/lib/password';
-import { ROLES } from '@/lib/practice-roles';
+import { passwordProblem } from '@/lib/accounts/password';
+import { ROLES } from '@/lib/practice/practice-roles';
 
 const types = [
   { type: 'student', name: 'Student', detail: 'Practice interviews and prepare for a new role.' },

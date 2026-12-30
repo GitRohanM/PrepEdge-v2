@@ -2,10 +2,10 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Booking, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
-import { bookingFields, bookingPeople } from '@/lib/booking-fields';
-import { confirmationOpen, releaseBookedSlot, withCalendar } from '@/lib/booking-payments';
-import { dateKey, formatBooking, startOfSession, timeKey } from '@/lib/booking-time';
-import { meetingUrl } from '@/lib/interviewer-agenda';
+import { bookingFields, bookingPeople } from '@/lib/bookings/booking-fields';
+import { confirmationOpen, releaseBookedSlot, withCalendar } from '@/lib/bookings/booking-payments';
+import { dateKey, formatBooking, startOfSession, timeKey } from '@/lib/bookings/booking-time';
+import { meetingUrl } from '@/lib/bookings/interviewer-agenda';
 import { logError } from '@/lib/logger';
 import { pageFrom } from '@/lib/paging';
 import { jsonError, notifyAdmins, safeJson, sendNotification } from '@/lib/api';
@@ -80,7 +80,7 @@ export async function GET(request) {
 async function invite(booking, interviewerId) {
   if (booking.meetingLink || !booking.student || !process.env.GOOGLE_CALENDAR_REFRESH_TOKEN) return;
   try {
-    const { createBookingCalendarEvent } = await import('@/lib/calendar');
+    const { createBookingCalendarEvent } = await import('@/lib/bookings/calendar');
     const interviewer = await User.findById(interviewerId).select('name email').lean();
     const event = await createBookingCalendarEvent({
       title: 'PrepEdge Session: ' + booking.student.name + ' with ' + interviewer.name,

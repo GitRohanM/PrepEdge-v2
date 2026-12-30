@@ -6,8 +6,8 @@ import { Card } from '@/components/ui/PrepCard';
 import { ErrorCard } from '@/components/ui/error-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
 import { useNow } from '@/components/ui/use-now';
-import { formatBooking } from '@/lib/booking-time';
-import { nextBooking, todaysTasks } from '@/lib/student-progress';
+import { formatBooking } from '@/lib/bookings/booking-time';
+import { nextBooking, todaysTasks } from '@/lib/practice/student-progress';
 import { topicName } from '@/lib/wording';
 import { usePracticeRound } from './interview-request';
 
