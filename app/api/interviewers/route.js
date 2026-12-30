@@ -1,9 +1,9 @@
-import { publicInterviewer } from '@/lib/interviewer-visibility';
+import { publicInterviewer } from '@/lib/bookings/interviewer-visibility';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Booking, User, InterviewerService, TimeSlot } from '@/lib/models';
-import { dateKey, sessionFits, startOfSession } from '@/lib/booking-time';
-import { openSlotFilter } from '@/lib/booking-payments';
+import { dateKey, sessionFits, startOfSession } from '@/lib/bookings/booking-time';
+import { openSlotFilter } from '@/lib/bookings/booking-payments';
 
 export const dynamic = 'force-dynamic';
 

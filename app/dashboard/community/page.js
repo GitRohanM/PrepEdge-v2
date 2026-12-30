@@ -10,7 +10,7 @@ import { LoadMore, usePagedList } from '@/components/ui/use-paged-list';
 import { DemoNote } from '@/components/demo/DemoNote';
 import { DEMO, problemClass } from '@/lib/demo/mode';
 import { topicName } from '@/lib/wording';
-import { postTopics } from '@/lib/community';
+import { postTopics } from '@/lib/learning/community';
 import { sendJson } from '@/lib/send-json';
 import '../connect.css';
 

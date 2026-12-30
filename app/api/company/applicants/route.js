@@ -3,8 +3,8 @@ import { connectDB } from '@/lib/db';
 import { JobApplication, JobListing } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { jsonError, safeJson, sendNotification } from '@/lib/api';
-import { applicantFilter, applicantPage, applicantSummary } from '@/lib/applicants';
-import { applicantStages, applicationStages } from '@/lib/hiring';
+import { applicantFilter, applicantPage, applicantSummary } from '@/lib/hiring/applicants';
+import { applicantStages, applicationStages } from '@/lib/hiring/hiring';
 import { logError } from '@/lib/logger';
 import { pageFrom } from '@/lib/paging';
 
@@ -59,7 +59,7 @@ export async function PUT(request) {
       // The company doesn't wait for the email. Without after(), Vercel may stop this work once the answer is sent.
       after(async () => {
         try {
-          const { sendApplicationStatusEmail } = await import('@/lib/email');
+          const { sendApplicationStatusEmail } = await import('@/lib/email/email');
           await sendApplicationStatusEmail(app.student.name, app.student.email, details);
         } catch (err) {
           logError('hiring.status_email_failed', { message: err.message, applicationId: String(app._id) });

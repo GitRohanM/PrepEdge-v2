@@ -14,9 +14,9 @@ import { DemoNote } from '@/components/demo/DemoNote';
 import { PlansLink } from '@/components/ui/plans-link';
 import { DEMO, problemClass } from '@/lib/demo/mode';
 import { SAMPLE_RESUME } from '@/lib/demo/sample-resume';
-import { leftText, limitReached } from '@/lib/plan-limit';
-import { PRACTICE_ROLES, practiceRole } from '@/lib/practice-roles';
-import { PRACTICE_ZONE } from '@/lib/student-progress';
+import { leftText, limitReached } from '@/lib/payments/plan-limit';
+import { PRACTICE_ROLES, practiceRole } from '@/lib/practice/practice-roles';
+import { PRACTICE_ZONE } from '@/lib/practice/student-progress';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 import '../tools.css';
 

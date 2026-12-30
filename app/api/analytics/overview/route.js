@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { requireAuth } from '@/lib/middleware';
-import { studentNumbers } from '@/lib/student-rounds';
+import { studentNumbers } from '@/lib/practice/student-rounds';
 import { logError } from '@/lib/logger';
 
 export async function GET(request) {

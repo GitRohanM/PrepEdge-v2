@@ -1,10 +1,10 @@
 import { after, NextResponse } from 'next/server';
 import { applyRouteRateLimit, jsonError, normalizeEmail, safeJson } from '@/lib/api';
-import { clearAuthCookies, setAuthCookies } from '@/lib/auth';
-import { deletePhoto } from '@/lib/cloud-photos';
+import { clearAuthCookies, setAuthCookies } from '@/lib/accounts/auth';
+import { deletePhoto } from '@/lib/accounts/cloud-photos';
 import { connectDB } from '@/lib/db';
-import { deleteAccount, deletionBlocked } from '@/lib/delete-account';
-import { sendAccountDeletedEmail, sendPasswordChangedEmail } from '@/lib/email';
+import { deleteAccount, deletionBlocked } from '@/lib/accounts/delete-account';
+import { sendAccountDeletedEmail, sendPasswordChangedEmail } from '@/lib/email/email';
 import { logError, logInfo } from '@/lib/logger';
 import { requireAuth } from '@/lib/middleware';
 import { hashPassword, User } from '@/lib/models';

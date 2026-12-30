@@ -19,7 +19,7 @@ Both handlers receive the same unfiltered `GET /api/company/applicants` request 
 | Version | Response |
 | --- | --- |
 | [Before pagination at `91e444d`](https://github.com/GitRohanM/PrepEdge-v2/blob/91e444d92fd63cc731c29d7d9bb5299f2637123b/app/api/company/applicants/route.js) | All 10,000 applications, each with its job title. [The saved handler](before.js) keeps this runnable in a shallow clone. |
-| [Paginated route at `3cbd444`](https://github.com/GitRohanM/PrepEdge-v2/blob/3cbd4446d2666ad6894498742eeeb3d888180662/app/api/company/applicants/route.js) | The newest 20 applications, pagination metadata and a summary. [MongoDB aggregates](../../lib/applicants.js) counts across all matching jobs. |
+| [Paginated route at `3cbd444`](https://github.com/GitRohanM/PrepEdge-v2/blob/3cbd4446d2666ad6894498742eeeb3d888180662/app/api/company/applicants/route.js) | The newest 20 applications, pagination metadata and a summary. [MongoDB aggregates](../../lib/hiring/applicants.js) counts across all matching jobs. |
 
 The command runs the saved handler and the [route in your checkout](../../app/api/company/applicants/route.js) with the same models and dependencies. The links above identify the route versions used for the recorded result. Later changes to the current route can change the output.
 

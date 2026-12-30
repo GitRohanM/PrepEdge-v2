@@ -1,7 +1,7 @@
 import { topicName } from '@/lib/wording';
 import { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
-import { resourceTypes } from '@/lib/resources';
+import { resourceTypes } from '@/lib/learning/resources';
 import { Collection, Confirm, dateLabel, Modal, number, Tag } from './shared';
 
 const nameOf = person => person?.name || 'Former member';

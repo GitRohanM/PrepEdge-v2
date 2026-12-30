@@ -4,9 +4,9 @@ import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
 import { parseWithSchema, subscriptionVerifySchema } from '@/lib/validation';
 import { connectDB } from '@/lib/db';
 import { Subscription } from '@/lib/models';
-import { PLANS } from '@/lib/plans';
-import { razorpayKeys, signatureMatches } from '@/lib/razorpay';
-import { activateSubscription } from '@/lib/subscriptions';
+import { PLANS } from '@/lib/payments/plans';
+import { razorpayKeys, signatureMatches } from '@/lib/payments/razorpay';
+import { activateSubscription } from '@/lib/payments/subscriptions';
 import { logError } from '@/lib/logger';
 
 /**
@@ -14,7 +14,7 @@ import { logError } from '@/lib/logger';
  * Body: { razorpay_order_id, razorpay_payment_id, razorpay_signature }
  *
  * Checks the signature returned by Razorpay checkout, then activates the plan.
- * Safe to repeat: see lib/subscriptions.js, which the webhook also uses.
+ * Safe to repeat: see lib/payments/subscriptions.js, which the webhook also uses.
  * GET /api/subscriptions/me tells when the plan ends.
  */
 export async function POST(request) {

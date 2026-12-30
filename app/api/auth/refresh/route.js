@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { applyRouteRateLimit, jsonError } from '@/lib/api';
-import { loginStillValid, setAuthCookies, verifyRefreshToken } from '@/lib/auth';
+import { loginStillValid, setAuthCookies, verifyRefreshToken } from '@/lib/accounts/auth';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
 import { logError } from '@/lib/logger';

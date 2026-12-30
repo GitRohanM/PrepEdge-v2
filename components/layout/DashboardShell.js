@@ -12,7 +12,7 @@ import { NotificationBell } from '@/components/ui/notification-bell';
 import { ErrorCard } from '@/components/ui/error-card';
 import { MainSiteLink } from '@/components/ui/main-site-link';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import { dashboardPath } from '@/lib/dashboard-path';
+import { dashboardPath } from '@/lib/accounts/dashboard-path';
 import { clearDrafts } from '@/components/practice/round';
 import Loading from '@/app/loading';
 import { DemoBar } from '@/components/demo/DemoBar';

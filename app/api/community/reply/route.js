@@ -5,7 +5,7 @@ import { requireAuth } from '@/lib/middleware';
 import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
 import { communityReplySchema, parseWithSchema } from '@/lib/validation';
 import { objectId } from '@/lib/admin/server';
-import { postFor, withAuthors } from '@/lib/community';
+import { postFor, withAuthors } from '@/lib/learning/community';
 import { logError } from '@/lib/logger';
 
 // POST — add a reply

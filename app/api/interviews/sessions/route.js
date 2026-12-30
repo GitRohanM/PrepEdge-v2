@@ -5,8 +5,8 @@ import { requireAuth } from '@/lib/middleware';
 import { objectId, searchFilter } from '@/lib/admin/server';
 import { jsonError } from '@/lib/api';
 import { logError } from '@/lib/logger';
-import { hasEstimate, hasUnscored, wasAnswered } from '@/lib/practice-answers';
-import { retakeType } from '@/lib/student-progress';
+import { hasEstimate, hasUnscored, wasAnswered } from '@/lib/practice/practice-answers';
+import { retakeType } from '@/lib/practice/student-progress';
 
 // What the list says about a finished round. The answers and their feedback stay in the database until one is opened.
 const FINISHED = 'role difficulty questionType status summary createdAt completedAt answers.category answers.skipped answers.evaluation.modelUsed';

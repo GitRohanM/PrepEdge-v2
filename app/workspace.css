@@ -45,10 +45,6 @@
 }
 .workspace-content .card-hover { transition: translate .18s ease-out, border-color .2s; }
 .workspace-content .card-hover:hover { border-color: var(--grape); }
-.workspace .gradient-btn {
-  background: var(--button-fill); border: 0; border-radius: 6px; color: #fff; font-weight: 700;
-}
-.workspace .gradient-btn:not(:disabled):hover { background: var(--room-deep); transform: none; box-shadow: none; }
 .workspace-content label { color: var(--copy); }
 .workspace-content :is(input:not([type=range]), select, textarea):focus { outline: 2px solid var(--grape); outline-offset: 1px; }
 .workspace-content :is(input, textarea, select) { min-width: 0; }
@@ -119,7 +115,6 @@
 
 .workspace-content :is(input, textarea)::placeholder { opacity: 1; color: var(--copy); }
 .workspace-body, .workspace-content { min-width: 0; }
-.workspace .gradient-btn:not(:disabled):active { box-shadow: none; transform: translate(2px, 2px); }
 @media (max-width: 640px) {
   .workspace .state-card { padding: 16px; }
   .workspace .panel-title { flex-wrap: wrap; }

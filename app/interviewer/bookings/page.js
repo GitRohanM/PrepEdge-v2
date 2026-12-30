@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { LoadMore, usePagedList } from '@/components/ui/use-paged-list';
-import { bookingGroups } from '@/lib/interviewer-agenda';
+import { bookingGroups } from '@/lib/bookings/interviewer-agenda';
 
 const titles = { requests: 'Requests', upcoming: 'Coming up', toFinish: 'Needs closing', earlier: 'Earlier' };
 

@@ -1,7 +1,7 @@
 import { adminRoute, ok } from '@/lib/admin/server';
 import { DEMO } from '@/lib/demo/mode';
-import { mailConfigured } from '@/lib/email';
-import { serviceHealth } from '@/lib/service-health';
+import { mailConfigured } from '@/lib/email/email';
+import { serviceHealth } from '@/lib/site/service-health';
 
 // Authentication already required a successful database read. For external
 // providers only report configuration presence, never values or inferred uptime.

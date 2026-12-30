@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { Star, Video } from 'lucide-react';
 import { Confirm } from '@/components/practice/Confirm';
 import { problemClass } from '@/lib/demo/mode';
-import { formatBooking } from '@/lib/booking-time';
-import { meetingUrl } from '@/lib/interviewer-agenda';
+import { formatBooking } from '@/lib/bookings/booking-time';
+import { meetingUrl } from '@/lib/bookings/interviewer-agenda';
 
 export const whenOf = booking => formatBooking(booking).replace(' · ', ', ') + ' IST';
 const rupees = amount => '₹' + Number(amount).toLocaleString('en-IN');

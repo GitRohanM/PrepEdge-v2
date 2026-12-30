@@ -1,8 +1,8 @@
-import { mailConfigured, sendPasswordResetEmail } from '@/lib/email';
+import { mailConfigured, sendPasswordResetEmail } from '@/lib/email/email';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
-import { newEmailCode } from '@/lib/email-codes';
+import { newEmailCode } from '@/lib/accounts/email-codes';
 import { applyRouteRateLimit, safeJson, normalizeEmail } from '@/lib/api';
 import { logError } from '@/lib/logger';
 import { refuseInDemo } from '@/lib/demo/rules';

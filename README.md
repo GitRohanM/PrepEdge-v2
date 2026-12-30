@@ -13,7 +13,7 @@
 
 **Sample comparison · 58 → 83.** The first answer suggests smaller images and caching. The retry explains how the student found the bottleneck and measured the fix. The demo uses [prewritten answers](lib/demo/rounds.js) and [example scores](lib/demo/mode.js).
 
-**Why only 58 counts.** I [store retries alongside the first answer](app/api/interviews/answer/route.js) so students can see what changed after feedback. Only the first attempt contributes to the round average. [See the scoring tests](__tests__/practice-retry-database.test.js).
+**Why only 58 counts.** I [store retries alongside the first answer](app/api/interviews/answer/route.js) so students can see what changed after feedback. Only the first attempt contributes to the round average. [See the scoring tests](__tests__/practice/practice-retry-database.test.js).
 
 ## See it in one minute
 
@@ -77,24 +77,24 @@ The 500 interviews were also synthetic. The coach and speech timings are estimat
 [`vercel.json`](vercel.json) · [`health/route.js`](app/api/health/route.js)
 
 **One hour, one student, one payment.** Two students could each start paying for 10:00 to 11:00 and 10:15 to 11:15, because each request checked only its own time and both checks passed before either had saved. Now every change to an expert's times is a database transaction that also writes to the expert's own record. Two of them can't run side by side: MongoDB undoes one, and it starts again and sees what the first one saved. The whole hour is checked once more when the money arrives, and a payment that comes too late is marked for a refund.
-[`booking-payments.js`](lib/booking-payments.js) · [`transaction.js`](lib/transaction.js) · [`payments-database.test.js`](__tests__/payments-database.test.js)
+[`booking-payments.js`](lib/bookings/booking-payments.js) · [`transaction.js`](lib/transaction.js) · [`payments-database.test.js`](__tests__/payments/payments-database.test.js)
 
 **Half a reply looked like a whole one.** The coach's reply is sent while it is written. When the connection dropped, the AI library ended normally, as if nothing was missing. A reply now counts only if the model says it finished. Otherwise the student's message goes back in the box and doesn't use up their allowance.
 [`langchain.js`](services/langchain.js) · [`coach/route.js`](app/api/users/coach/route.js)
 
 **AI scores that can be trusted a little more.** Long answers sometimes got a basic estimate instead of an AI score. The model now has to reply in a strict format with limited reasoning, and an unreadable reply is asked for once more. Nonsense is set to zero by code, because the model was too polite. So is an answer that tells the examiner which score to give. When the AI is unavailable, the answer is saved without a number and scored later, because fixed rules gave a list of keywords more than a good story.
-[`langchain.js`](services/langchain.js) · [`answer-scoring.test.js`](__tests__/answer-scoring.test.js)
+[`langchain.js`](services/langchain.js) · [`answer-scoring.test.js`](__tests__/ai/answer-scoring.test.js)
 
 **How well does the AI score answers?** In a saved evaluation of 25 example answers, the model ranked the strong, average and weak answers in the expected order for all five questions. Two shallow answers still exceeded the 40-point limit. A list of technical terms earned 68 and a generic answer about mistakes earned 55. The [evaluation notes](docs/setup.md#short-answers-and-keyword-lists) explain the limitations of that run.
 
 In a later check, two keyword-only answers scored 39 both times, including one on a question written after the rules were finished. Without the 39-point limit in the code, the model would have given them 45 to 55. A short, correct answer kept its 85 and 80. Three answers are a small sample, and the two misses above were not scored again.
-[`bench/judge`](bench/judge) · [`answer-proof.js`](lib/answer-proof.js) · [saved result](bench/results/2026-12-26T1159-f57bfea.json) · [later check](bench/results/2026-12-27T0627-974a5cb.json) · [how to run it](docs/setup.md#measure-the-ai-examiner)
+[`bench/judge`](bench/judge) · [`answer-proof.js`](lib/ai/answer-proof.js) · [saved result](bench/results/2026-12-26T1159-f57bfea.json) · [later check](bench/results/2026-12-27T0627-974a5cb.json) · [how to run it](docs/setup.md#measure-the-ai-examiner)
 
 **Live words that don't depend on the browser.** The first version used the browser's own speech service. In Brave it showed nothing, because Brave has no cloud speech service and the code hid the error. The recorder now streams its sound to Deepgram, with the browser's service as a backup and a clear message if both fail. The real key never leaves the server.
 [`live-words.js`](components/practice/live-words.js) · [`live-token/route.js`](app/api/interviews/live-token/route.js)
 
 **A public demo with an open admin page.** Anyone can open the demo as an admin, so it runs as a second site with its own database. The server refuses every change that isn't on a short list, and one test calls every route that accepts changes to prove it. The made-up data renews itself, so its dates never go stale.
-[`lib/demo`](lib/demo) · [`demo-database.test.js`](__tests__/demo-database.test.js)
+[`lib/demo`](lib/demo) · [`demo-database.test.js`](__tests__/demo/demo-database.test.js)
 
 ## How it works
 
@@ -130,7 +130,7 @@ The [setup guide](docs/setup.md) explains each setting, along with email, sign-i
 
 The [CI run on `main` at `f1fcedf`](https://github.com/GitRohanM/PrepEdge-v2/actions/runs/51975648226) passed **799 Jest tests across 75 suites** and **23 Playwright browser tests**. The [workflow](.github/workflows/ci.yml) runs the same Jest suite on Node.js 20 and 22.
 
-- `npm run check` runs lint, the production build and **Jest**. The [booking tests](__tests__/payments-database.test.js) use a temporary MongoDB replica set to check what happens when two people try to book overlapping times.
+- `npm run check` runs lint, the production build and **Jest**. The [booking tests](__tests__/payments/payments-database.test.js) use a temporary MongoDB replica set to check what happens when two people try to book overlapping times.
 - `npm run test:browser` builds the demo and runs **Playwright** separately. It checks [interview practice](e2e/visit.spec.js) on desktop and emulated mobile, including slow first loads, microphone permission denial and retries. It also opens [every role’s workspace](e2e/pages.spec.js) on desktop. A local stand-in supplies the AI responses.
 
 The [testing guide](docs/setup.md#testing) covers local Chrome, MongoDB and the separate benchmarks.
@@ -141,10 +141,12 @@ The [testing guide](docs/setup.md#testing) covers local Chrome, MongoDB and the 
 | --- | --- |
 | [`app/`](app) | Pages and API routes |
 | [`components/`](components) | The practice round, the workspaces and shared parts |
-| [`lib/`](lib) | Database models, login, payments, bookings and plan rules |
+| [`lib/`](lib) | Rules and data, one folder per subject: [accounts](lib/accounts), [practice](lib/practice), [AI](lib/ai), [bookings](lib/bookings), [payments](lib/payments), [hiring](lib/hiring), [demo](lib/demo) and more |
 | [`services/langchain.js`](services/langchain.js) | Every language model call |
-| [`__tests__/`](__tests__) | Jest tests |
+| [`__tests__/`](__tests__) | Jest tests, in the same folders as `lib/` |
 | [`e2e/`](e2e) | Playwright tests and the local demo server |
+| [`bench/`](bench) | Measures the AI scores and the applicant list, with saved results |
+| [`tools/interview-room/`](tools/interview-room) | Builds the 3D room pictures |
 | [`docs/`](docs) | [Setup guide](docs/setup.md) |
 
 ## Known limits

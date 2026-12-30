@@ -1,5 +1,5 @@
 # Looks at the live sites every three hours. GitHub emails the owner when something is broken.
-# What it checks is in lib/live-check.js, and docs/setup.md explains the emails.
+# What it checks is in lib/site/live-check.js, and docs/setup.md explains the emails.
 name: Live check
 
 on:

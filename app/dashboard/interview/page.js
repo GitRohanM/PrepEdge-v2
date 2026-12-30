@@ -8,10 +8,10 @@ import { Setup } from '@/components/practice/Setup';
 import { Question } from '@/components/practice/Question';
 import { Compare } from '@/components/practice/Compare';
 import { Results } from '@/components/practice/Results';
-import { MIN_ANSWER, SKIPPED, TOO_SHORT } from '@/lib/practice-answers';
-import { practiceRole } from '@/lib/practice-roles';
+import { MIN_ANSWER, SKIPPED, TOO_SHORT } from '@/lib/practice/practice-answers';
+import { practiceRole } from '@/lib/practice/practice-roles';
 import { clearDrafts, draftedRetry, initialRound, retryDraft, roundReducer, saveDraft } from '@/components/practice/round';
-import { leftText, limitReached } from '@/lib/plan-limit';
+import { leftText, limitReached } from '@/lib/payments/plan-limit';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 import './practice.css';
 

@@ -1,11 +1,11 @@
-import { publicInterviewer } from '@/lib/interviewer-visibility';
-import { dateKey, formatDay, formatTime, startOfSession } from '@/lib/booking-time';
+import { publicInterviewer } from '@/lib/bookings/interviewer-visibility';
+import { dateKey, formatDay, formatTime, startOfSession } from '@/lib/bookings/booking-time';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { TimeSlot, User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
-import { getAuthUser } from '@/lib/auth';
-import { openSlotFilter, withCalendar } from '@/lib/booking-payments';
+import { getAuthUser } from '@/lib/accounts/auth';
+import { openSlotFilter, withCalendar } from '@/lib/bookings/booking-payments';
 import { jsonError, safeJson } from '@/lib/api';
 import { objectId } from '@/lib/admin/server';
 

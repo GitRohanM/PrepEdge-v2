@@ -1,4 +1,4 @@
-import { publicInterviewer } from '@/lib/interviewer-visibility';
+import { publicInterviewer } from '@/lib/bookings/interviewer-visibility';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { InterviewerService } from '@/lib/models';

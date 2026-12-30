@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { JobListing, User } from '@/lib/models';
-import { companyApproved } from '@/lib/company-approval';
+import { companyApproved } from '@/lib/hiring/company-approval';
 import { requireAuth } from '@/lib/middleware';
 import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
 import { jobListingSchema, parseWithSchema } from '@/lib/validation';
-import { eraseApplications } from '@/lib/job-applications';
+import { eraseApplications } from '@/lib/hiring/job-applications';
 import { transaction } from '@/lib/transaction';
 
 const company = { accountType: 'company', requireActive: true };

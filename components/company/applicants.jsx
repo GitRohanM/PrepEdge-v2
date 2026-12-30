@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Confirm } from '@/components/practice/Confirm';
 import { usePagedList } from '@/components/ui/use-paged-list';
 import { problemClass } from '@/lib/demo/mode';
-import { BOOKING_ZONE } from '@/lib/booking-time';
-import { afterMove, applicationStages } from '@/lib/hiring';
+import { BOOKING_ZONE } from '@/lib/bookings/booking-time';
+import { afterMove, applicationStages } from '@/lib/hiring/hiring';
 import { sendJson } from '@/lib/send-json';
 
 const day = new Intl.DateTimeFormat('en-GB', { timeZone: BOOKING_ZONE, day: 'numeric', month: 'short', year: 'numeric' });

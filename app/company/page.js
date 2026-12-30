@@ -10,7 +10,7 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { ProfileAvatar } from '@/components/ui/profile-avatar';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
-import { missingProfileFields } from '@/lib/hiring';
+import { missingProfileFields } from '@/lib/hiring/hiring';
 
 const SHOWN = 5;
 

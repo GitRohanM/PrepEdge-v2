@@ -2,9 +2,9 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
-import { companyApproved } from '@/lib/company-approval';
-import { planSummaryFor } from '@/lib/plans';
-import { practiceRole } from '@/lib/practice-roles';
+import { companyApproved } from '@/lib/hiring/company-approval';
+import { planSummaryFor } from '@/lib/payments/plans';
+import { practiceRole } from '@/lib/practice/practice-roles';
 
 export async function GET(request) {
   const auth = await requireAuth(request, { requireActive: true, includeUser: true });

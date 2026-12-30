@@ -6,7 +6,7 @@ import { useEffect, useState, useRef } from 'react';
 import { Menu, X, ArrowRight } from 'lucide-react';
 import Logo from '@/components/ui/logo';
 import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler';
-import { dashboardPath } from '@/lib/dashboard-path';
+import { dashboardPath } from '@/lib/accounts/dashboard-path';
 
 const links = [
   ['How it works', '/#how-it-works'],

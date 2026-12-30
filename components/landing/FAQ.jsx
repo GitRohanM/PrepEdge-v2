@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
-import { PLAN_LIMITS } from '@/lib/plans';
+import { PLAN_LIMITS } from '@/lib/payments/plans';
 
 const { free, elite } = PLAN_LIMITS;
 

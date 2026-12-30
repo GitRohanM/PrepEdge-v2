@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
-import { setAuthCookies } from '@/lib/auth';
+import { setAuthCookies } from '@/lib/accounts/auth';
 import { connectDB } from '@/lib/db';
 import { DEMO, DEMO_ROLES } from '@/lib/demo/mode';
 import { enterDemo } from '@/lib/demo/server';

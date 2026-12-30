@@ -8,8 +8,8 @@ import { Card } from '@/components/ui/PrepCard';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
-import { isEstimate, isUnscored, wasAnswered } from '@/lib/practice-answers';
-import { PRACTICE_ZONE } from '@/lib/student-progress';
+import { isEstimate, isUnscored, wasAnswered } from '@/lib/practice/practice-answers';
+import { PRACTICE_ZONE } from '@/lib/practice/student-progress';
 import { usePracticeRound } from './interview-request';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 

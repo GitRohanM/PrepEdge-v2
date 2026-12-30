@@ -3,7 +3,7 @@
 import { AccountSettings } from '@/components/account/account-settings';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { SaveBar, useProfileForm } from '@/components/ui/profile-form';
-import { ROLES } from '@/lib/practice-roles';
+import { ROLES } from '@/lib/practice/practice-roles';
 import { ProfilePhotoPicker } from '@/components/ui/profile-photo-picker';
 import '@/app/dashboard/account.css';
 

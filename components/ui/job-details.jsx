@@ -1,4 +1,4 @@
-import { listingState, listingWindow } from '@/lib/hiring';
+import { listingState, listingWindow } from '@/lib/hiring/hiring';
 import { Briefcase } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { EmptyState } from './empty-state';

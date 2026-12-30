@@ -4,12 +4,12 @@ import { generateStudyPlan } from '@/services/langchain';
 import { connectDB } from '@/lib/db';
 import { Session, User } from '@/lib/models';
 import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
-import { takeAIRequest } from '@/lib/ai-allowance';
-import { aiProblem } from '@/lib/ai-reply';
+import { takeAIRequest } from '@/lib/ai/ai-allowance';
+import { aiProblem } from '@/lib/ai/ai-reply';
 import { logError } from '@/lib/logger';
-import { practiceRole } from '@/lib/practice-roles';
-import { planAllows, getEffectivePlan } from '@/lib/plans';
-import { upgradeRequired } from '@/lib/upgrade-required';
+import { practiceRole } from '@/lib/practice/practice-roles';
+import { planAllows, getEffectivePlan } from '@/lib/payments/plans';
+import { upgradeRequired } from '@/lib/payments/upgrade-required';
 
 const DEFAULT_ROLE = 'Software Developer';
 // A round without answers, or whose answers have no score yet, says nothing about what to study.

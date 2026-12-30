@@ -1,5 +1,5 @@
 import { JobListing, User } from '@/lib/models';
-import { companyApproved, waitingForApproval } from '@/lib/company-approval';
+import { companyApproved, waitingForApproval } from '@/lib/hiring/company-approval';
 import { transaction } from '@/lib/transaction';
 import { jsonError, safeJson, sendNotification } from '@/lib/api';
 import { adminRoute, objectId, ok, pageOf, recordChange, searchFilter, shownUsers } from '@/lib/admin/server';

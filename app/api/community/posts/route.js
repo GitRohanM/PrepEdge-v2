@@ -4,7 +4,7 @@ import { CommunityPost } from '@/lib/models';
 import { requireAuth } from '@/lib/middleware';
 import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
 import { communityPostSchema, parseWithSchema } from '@/lib/validation';
-import { postFor, postTopics, withAuthors } from '@/lib/community';
+import { postFor, postTopics, withAuthors } from '@/lib/learning/community';
 import { objectId } from '@/lib/admin/server';
 import { logError } from '@/lib/logger';
 import { pageFrom } from '@/lib/paging';

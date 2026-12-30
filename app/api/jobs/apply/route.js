@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { JobListing, JobApplication, User } from '@/lib/models';
-import { applicationScore } from '@/lib/application-score';
-import { listingState, listingWindow } from '@/lib/hiring';
+import { applicationScore } from '@/lib/hiring/application-score';
+import { listingState, listingWindow } from '@/lib/hiring/hiring';
 import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
 import { objectId } from '@/lib/admin/server';
-import { withdrawApplication } from '@/lib/job-applications';
+import { withdrawApplication } from '@/lib/hiring/job-applications';
 import { applicationSchema, parseWithSchema } from '@/lib/validation';
 import { requireAuth } from '@/lib/middleware';
 import { pageFrom } from '@/lib/paging';

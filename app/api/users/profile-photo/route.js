@@ -3,14 +3,14 @@ import path from 'path'
 import crypto from 'crypto'
 import { mkdir, writeFile } from 'fs/promises'
 import { applyRouteRateLimit } from '@/lib/api'
-import { deletePhoto, uploadPhoto } from '@/lib/cloud-photos'
+import { deletePhoto, uploadPhoto } from '@/lib/accounts/cloud-photos'
 import { connectDB } from '@/lib/db'
 import { User } from '@/lib/models'
 import { requireAuth } from '@/lib/middleware'
 import { logError } from '@/lib/logger'
-import { PHOTO_TYPES, photoProblem } from '@/lib/photo-rules'
-import { planSummaryFor } from '@/lib/plans'
-import { practiceRole } from '@/lib/practice-roles'
+import { PHOTO_TYPES, photoProblem } from '@/lib/accounts/photo-rules'
+import { planSummaryFor } from '@/lib/payments/plans'
+import { practiceRole } from '@/lib/practice/practice-roles'
 
 const unavailable = () => NextResponse.json({ success: false, message: 'Photo uploads aren’t available right now, so your photo hasn’t changed. Please try again later.' }, { status: 503 })
 

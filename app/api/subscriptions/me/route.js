@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/middleware';
 import { connectDB } from '@/lib/db';
 import { User, Subscription } from '@/lib/models';
-import { planSummaryFor } from '@/lib/plans';
-import { checkUsage } from '@/lib/usage';
+import { planSummaryFor } from '@/lib/payments/plans';
+import { checkUsage } from '@/lib/payments/usage';
 
 /**
  * GET /api/subscriptions/me

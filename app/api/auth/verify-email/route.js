@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
 import { jsonError } from '@/lib/api';
-import { hashOfCode } from '@/lib/email-codes';
+import { hashOfCode } from '@/lib/accounts/email-codes';
 import { logError } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';

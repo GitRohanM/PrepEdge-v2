@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 import { connectDB } from '@/lib/db';
 import { DEMO } from '@/lib/demo/mode';
 import { logError } from '@/lib/logger';
-import { serviceHealth } from '@/lib/service-health';
+import { serviceHealth } from '@/lib/site/service-health';
 
 export const dynamic = 'force-dynamic';
 

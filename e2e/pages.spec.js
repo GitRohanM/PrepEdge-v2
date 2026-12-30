@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { problemsOf } from '../lib/live-check';
+import { problemsOf } from '../lib/site/live-check';
 import { enter, watch } from './watch';
 
 for (const [role, home, least] of [['Student', '/dashboard', 12], ['Interviewer', '/interviewer', 4], ['Company', '/company', 3], ['Admin', '/admin', 11]]) {

@@ -11,7 +11,7 @@ import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { SkillBreakdown } from '@/components/ui/skill-breakdown';
 import { FocusNext } from '@/components/student/practice-agenda';
 import { InterviewStats, ScoreChart } from '@/components/student/progress-panels';
-import { focusSkill, PRACTICE_ZONE } from '@/lib/student-progress';
+import { focusSkill, PRACTICE_ZONE } from '@/lib/practice/student-progress';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 import '../overview.css';
 import './analytics.css';

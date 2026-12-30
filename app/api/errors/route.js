@@ -1,7 +1,7 @@
 import { applyRouteRateLimit, jsonError, safeJson } from '@/lib/api';
 import { connectDB } from '@/lib/db';
 import { logError } from '@/lib/logger';
-import { noteUse } from '@/lib/service-health';
+import { noteUse } from '@/lib/site/service-health';
 import { crashSchema, parseWithSchema } from '@/lib/validation';
 
 /** A page crashed in somebody's browser. They may not be logged in, and nothing here says who they are. */

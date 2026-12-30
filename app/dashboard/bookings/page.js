@@ -10,8 +10,8 @@ import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useNow } from '@/components/ui/use-now';
 import { LoadMore, usePagedList } from '@/components/ui/use-paged-list';
 import { problemClass } from '@/lib/demo/mode';
-import { formatBooking, startOfSession } from '@/lib/booking-time';
-import { meetingUrl } from '@/lib/interviewer-agenda';
+import { formatBooking, startOfSession } from '@/lib/bookings/booking-time';
+import { meetingUrl } from '@/lib/bookings/interviewer-agenda';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 import '../book/booking.css';
 

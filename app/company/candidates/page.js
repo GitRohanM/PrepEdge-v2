@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { LoadMore } from '@/components/ui/use-paged-list';
-import { applicationStages } from '@/lib/hiring';
+import { applicationStages } from '@/lib/hiring/hiring';
 
 const all = { stage: '', score: '', job: '', order: 'recent' };
 

@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { useState } from 'react'
-import { initials } from '@/lib/hiring'
+import { initials } from '@/lib/hiring/hiring'
 import { cn } from '@/lib/utils'
 
 export function ProfileAvatar({ src, name, alt, className, fallbackClassName, square = false, showInitials = square }) {

@@ -6,7 +6,7 @@ import { CountUp } from '@/components/ui/count-up';
 import { Card } from '@/components/ui/PrepCard';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ProgressBar } from '@/components/ui/ProgressBar';
-import { PRACTICE_ZONE } from '@/lib/student-progress';
+import { PRACTICE_ZONE } from '@/lib/practice/student-progress';
 
 // The drawing needs a big library, which would hold up the whole page. Until there are scores, there is nothing to draw.
 const ScorePlot = dynamic(() => import('./score-plot'), { loading: () => null });

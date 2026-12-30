@@ -19,10 +19,10 @@ export async function GET(request) {
     messages: existing?.messages || []
   });
 }
-import { planAllows, getEffectivePlan } from '@/lib/plans';
-import { takeAIRequest } from '@/lib/ai-allowance';
-import { consumeUsage, releaseUsage } from '@/lib/usage';
-import { upgradeRequired } from '@/lib/upgrade-required';
+import { planAllows, getEffectivePlan } from '@/lib/payments/plans';
+import { takeAIRequest } from '@/lib/ai/ai-allowance';
+import { consumeUsage, releaseUsage } from '@/lib/payments/usage';
+import { upgradeRequired } from '@/lib/payments/upgrade-required';
 import { logError } from '@/lib/logger';
 
 export async function POST(request) {

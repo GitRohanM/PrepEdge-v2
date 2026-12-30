@@ -12,7 +12,7 @@ import { SkillBreakdown } from '@/components/ui/skill-breakdown';
 import { FocusNext, PracticeAgenda } from '@/components/student/practice-agenda';
 import { InterviewStats, ScoreChart, WeeklyGoal } from '@/components/student/progress-panels';
 import { RecentInterviews } from '@/components/student/recent-interviews';
-import { focusSkill } from '@/lib/student-progress';
+import { focusSkill } from '@/lib/practice/student-progress';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 import './overview.css';
 

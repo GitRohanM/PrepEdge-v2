@@ -5,10 +5,10 @@ import { requireAuth } from '@/lib/middleware';
 import { evaluateAnswer } from '@/services/langchain';
 import { applyRouteRateLimit, clampNumber, jsonError, safeJson } from '@/lib/api';
 import { objectId } from '@/lib/admin/server';
-import { takeAIRequest } from '@/lib/ai-allowance';
+import { takeAIRequest } from '@/lib/ai/ai-allowance';
 import { transaction } from '@/lib/transaction';
 import { logError } from '@/lib/logger';
-import { isUnscored, MIN_ANSWER, notScored, SKIPPED, TOO_SHORT } from '@/lib/practice-answers';
+import { isUnscored, MIN_ANSWER, notScored, SKIPPED, TOO_SHORT } from '@/lib/practice/practice-answers';
 
 const MAX_ANSWER_LEN = 5000;
 

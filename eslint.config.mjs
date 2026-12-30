@@ -2,7 +2,7 @@ import nextCoreWebVitals from 'eslint-config-next/core-web-vitals';
 
 const eslintConfig = [
   {
-    ignores: ['.next/**', 'build/**', 'coverage/**', 'node_modules/**', 'out/**', 'scratch/**'],
+    ignores: ['.next/**', 'build/**', 'coverage/**', 'node_modules/**', 'out/**', 'scratch/**', 'tools/interview-room/**'],
   },
   ...nextCoreWebVitals,
   {

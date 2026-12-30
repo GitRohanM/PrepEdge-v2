@@ -1,6 +1,6 @@
 import { Booking } from '@/lib/models';
 import { adminRoute, ok, pageOf, searchFilter, shownRows } from '@/lib/admin/server';
-import { refundsDue } from '@/lib/refunds';
+import { refundsDue } from '@/lib/payments/refunds';
 
 /** Paid sessions that won't take place. A row leaves this list when Razorpay reports that all of its money is back. */
 export const GET = adminRoute(async (request, auth, params) => {

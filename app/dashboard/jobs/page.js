@@ -10,7 +10,7 @@ import { JobDetails } from '@/components/ui/job-details';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { LoadMore, usePagedList, useSettled } from '@/components/ui/use-paged-list';
 import { problemClass } from '@/lib/demo/mode';
-import { applicantStages as stages, jobTypes, listingAge } from '@/lib/hiring';
+import { applicantStages as stages, jobTypes, listingAge } from '@/lib/hiring/hiring';
 import { sendJson } from '@/lib/send-json';
 import '../connect.css';
 

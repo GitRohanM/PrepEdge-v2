@@ -1,4 +1,4 @@
-import { jobTypes, listingWindow } from '@/lib/hiring';
+import { jobTypes, listingWindow } from '@/lib/hiring/hiring';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { JobListing } from '@/lib/models';

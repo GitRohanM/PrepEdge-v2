@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ProfileAvatar } from '@/components/ui/profile-avatar'
 import { fetchWithSession } from '@/lib/fetch-with-session';
-import { PHOTO_HELP, PHOTO_TYPES, photoProblem } from '@/lib/photo-rules';
+import { PHOTO_HELP, PHOTO_TYPES, photoProblem } from '@/lib/accounts/photo-rules';
 
 export function ProfilePhotoPicker({ value, onChange, name, square = false, title = 'Profile photo', description = 'Upload an image from your device.' }) {
   const inputRef = useRef(null)

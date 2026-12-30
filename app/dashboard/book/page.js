@@ -12,8 +12,8 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
-import { formatBooking, formatDay, formatTime, sessionFits } from '@/lib/booking-time';
-import { sessionPrice } from '@/lib/plans';
+import { formatBooking, formatDay, formatTime, sessionFits } from '@/lib/bookings/booking-time';
+import { sessionPrice } from '@/lib/payments/plans';
 import './booking.css';
 
 const rupees = amount => '₹' + Number(amount).toLocaleString('en-IN');

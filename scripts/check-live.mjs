@@ -3,7 +3,7 @@
  * .github/workflows/live-check.yml runs it every few hours. By hand:
  *   node scripts/check-live.mjs https://prepedge-v2.vercel.app https://prepedge-demo.vercel.app
  */
-import { checkSite } from '../lib/live-check.js';
+import { checkSite } from '../lib/site/live-check.js';
 
 const sites = process.argv.slice(2).map(site => site.replace(/\/+$/, ''));
 if (!sites.length) throw new Error('Name at least one site, such as https://prepedge-demo.vercel.app');

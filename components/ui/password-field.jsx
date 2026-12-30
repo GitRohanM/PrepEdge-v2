@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Eye, EyeOff, Check, Circle } from 'lucide-react';
 import { MainSiteLink } from '@/components/ui/main-site-link';
-import { PASSWORD_RULES } from '@/lib/password';
+import { PASSWORD_RULES } from '@/lib/accounts/password';
 
 export function PasswordField({ id = 'password', value, onChange, label = 'Password', login = false, checklist = false }) {
   const [visible, setVisible] = useState(false);

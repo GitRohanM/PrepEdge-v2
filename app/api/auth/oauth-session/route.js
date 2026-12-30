@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth-options';
+import { auth } from '@/lib/accounts/auth-options';
 import { connectDB } from '@/lib/db';
 import { User } from '@/lib/models';
-import { loginStillValid, setAuthCookies } from '@/lib/auth';
+import { loginStillValid, setAuthCookies } from '@/lib/accounts/auth';
 import { logError, logWarn } from '@/lib/logger';
 import { refuseInDemo } from '@/lib/demo/rules';
 

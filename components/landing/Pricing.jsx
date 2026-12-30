@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { AI_LIMITS_NOTE, PLANS, PLAN_FEATURES } from '@/lib/plans';
-import { dashboardPath } from '@/lib/dashboard-path';
+import { AI_LIMITS_NOTE, PLANS, PLAN_FEATURES } from '@/lib/payments/plans';
+import { dashboardPath } from '@/lib/accounts/dashboard-path';
 
 const includes = { free: 'No credit card needed', pro: 'Everything in Free, plus', elite: 'Everything in Pro, plus' };
 

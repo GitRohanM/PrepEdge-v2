@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { builtInBehavioural, builtInTechnical } from '../../lib/built-in-questions.js';
+import { builtInBehavioural, builtInTechnical } from '../../lib/practice/built-in-questions.js';
 import { MOST_REQUESTS } from './meter.js';
 
 /*
@@ -76,7 +76,7 @@ const SPECIAL = [
 // Taken from the app's own list, so the examiner gets the same key words as in a real round.
 function builtIn({ role, question }) {
   const found = [...builtInTechnical(role, 'Mixed'), ...builtInBehavioural('Mixed')].find(({ text }) => text === question);
-  if (!found) throw new Error(`"${question}" is no longer in lib/built-in-questions.js. Choose another question for the bench.`);
+  if (!found) throw new Error(`"${question}" is no longer in lib/practice/built-in-questions.js. Choose another question for the bench.`);
   return { role, question, keyConcepts: found.keyConcepts };
 }
 
