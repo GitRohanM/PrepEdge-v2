@@ -5,8 +5,10 @@ import HomePage from '@/app/page';
 import SignupPage from '@/app/signup/page';
 import LoginPage from '@/app/login/page';
 import PricingPage from '@/app/pricing/page';
+import { Features } from '@/components/landing/Features';
 import { Progress } from '@/components/landing/Progress';
 import { rounds } from '@/components/landing/sampleRounds';
+import { SAMPLE_SCORES } from '@/lib/demo/mode';
 import { AI_LIMITS_NOTE, PLANS, PLAN_LIMITS } from '@/lib/payments/plans';
 
 const mockPush = jest.fn(), mockReplace = jest.fn();
@@ -115,6 +117,17 @@ test('the skill blocks switch between the first and second answer', () => {
   fireEvent.click(screen.getByRole('button', { name: 'First answer' }));
   expect(screen.getByText('44')).toBeVisible();
   expect(screen.queryByText('88')).not.toBeInTheDocument();
+});
+
+test('the homepage shows the comparison that the demo opens, with both answers and every skill', () => {
+  render(<Features />);
+  const [first, second] = SAMPLE_SCORES;
+  expect(screen.getByRole('heading', { name: `Same question, ${second - first} points higher.` })).toBeVisible();
+  expect(within(screen.getByRole('list', { name: 'Scores out of 100' })).getAllByRole('listitem').map(item => item.textContent))
+    .toEqual([first + 'First answer', second + 'New answer']);
+  expect(screen.getByRole('list', { name: 'Change in each skill' })).toHaveTextContent('Problem solving+4445 before, 89 now');
+  expect(screen.getByText('I would make the images smaller and use caching.')).toBeVisible();
+  expect(screen.getByText(/load time fell from 5.8 to 2.1 seconds/)).toBeVisible();
 });
 
 test('the pricing page switches every plan between monthly and yearly prices', () => {
