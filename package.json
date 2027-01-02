@@ -64,8 +64,8 @@
     "babel-plugin-istanbul": {
       "test-exclude": "8.0.0"
     },
-    "glob": "14.0.6",
-    "minimatch": "11.0.25",
+    "glob": "15.0.21",
+    "minimatch": "11.0.33",
     "nodemailer": "$nodemailer",
     "parse5": "^8.1.1"
   }
