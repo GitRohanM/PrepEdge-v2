@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { FormDialog } from '@/components/ui/form-dialog';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
+import PulseHeart from '@/components/ui/react-bits/PulseHeart';
 import { LoadMore, usePagedList } from '@/components/ui/use-paged-list';
 import { DemoNote } from '@/components/demo/DemoNote';
 import { DEMO, problemClass } from '@/lib/demo/mode';
@@ -62,10 +63,14 @@ function Post({ post, onChange, onRemove }) {
     if (voting.current) return;
     voting.current = true;
     setError('');
+    // It counts at once, and goes back if it couldn't be saved. Only the vote is changed, so a reply sent meanwhile stays.
+    const { _id, upvotes = 0, voted = false } = post;
+    onChange({ _id, voted: !voted, upvotes: Math.max(0, upvotes + (voted ? -1 : 1)) });
     try {
-      const { upvotes, voted } = await sendJson('/api/community/reply', 'PUT', { postId: post._id });
-      onChange({ ...post, upvotes, voted });
+      const saved = await sendJson('/api/community/reply', 'PUT', { postId: _id });
+      onChange({ _id, upvotes: saved.upvotes, voted: saved.voted });
     } catch (problem) {
+      onChange({ _id, upvotes, voted });
       setError(problem.message);
     }
     voting.current = false;
@@ -93,7 +98,7 @@ function Post({ post, onChange, onRemove }) {
         <h2>{post.title}</h2>
         <p className={open ? 'post-body' : 'post-body is-short'}>{post.body}</p>
         <div className="post-actions">
-          <button type="button" aria-pressed={!!post.voted} aria-label={`Helpful, ${post.upvotes || 0}`} onClick={vote}><ArrowBigUp size={22} aria-hidden="true" /> Helpful <b>{post.upvotes || 0}</b></button>
+          <PulseHeart label="Helpful" count={post.upvotes || 0} voted={!!post.voted} onClick={vote}><ArrowBigUp size={22} aria-hidden="true" /></PulseHeart>
           <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}><MessageSquare size={18} aria-hidden="true" /> {open ? 'Close' : count ? `Read and see ${count} ${count === 1 ? 'reply' : 'replies'}` : 'Read and reply'}</button>
           <span>{post.isPinned && 'Pinned, '}{topicName(post.category)}</span>
           {post.mine && <Delete what="your post" text={count ? 'Its replies go too. Nobody can bring them back.' : 'Nobody can bring it back.'}
@@ -119,7 +124,7 @@ function Post({ post, onChange, onRemove }) {
 export default function CommunityPage() {
   const [topic, setTopic] = useState('');
   const list = usePagedList('/api/community/posts' + (topic ? '?category=' + encodeURIComponent(topic) : ''), 'posts');
-  const change = post => list.setItems(all => all.map(item => item._id === post._id ? post : item));
+  const change = post => list.setItems(all => all.map(item => item._id === post._id ? { ...item, ...post } : item));
 
   function posted(post) {
     // A post on another topic would be hidden by the filter, so go back to every topic.
