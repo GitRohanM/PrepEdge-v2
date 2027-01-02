@@ -50,6 +50,9 @@
 .practice-question h1 { max-width: 17em; font-size: clamp(30px, min(3.7vw, 6.4svh), 56px); line-height: 1.04; text-wrap: balance; }
 .practice-question h1.is-long { font-size: clamp(24px, min(2.6vw, 4.6svh), 38px); line-height: 1.14; }
 .practice-room :is(h1, h2):focus-visible, .practice-results h1:focus-visible { outline: none; }
+/* The orb sits on the chair across the table. The picture covers the room, so its place follows the same math: --unit is a sixteenth of the picture's width. */
+.practice-interviewer { position: absolute; inset: 0; z-index: -1; container-type: size; pointer-events: none; }
+.practice-interviewer .signal-orb { --unit: max(100cqw / 16, 100cqh / 9); position: absolute; left: calc(50% - .9 * var(--unit)); top: calc(50% + .37 * var(--unit)); width: calc(1.72 * var(--unit)); transform: translate(-50%, -50%); }
 .practice-voice { display: flex; align-items: center; gap: 20px; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; --focus-color: #fff; }
 .practice-voice button { flex: none; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: var(--voice); color: #07183f; }
 .practice-voice button:not(:disabled):hover { background: #ffd152; }
@@ -71,6 +74,7 @@
 .practice-hint { padding: 12px 14px; border-radius: 6px; background: var(--lavender); font-size: 16px; line-height: 1.45; }
 .practice-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .practice-actions .ink-button { flex: 1 1 120px; min-height: 52px; }
+.practice-actions .lattice-loader { white-space: nowrap; }
 .practice-more { display: flex; justify-content: space-between; gap: 12px; }
 .practice-more .practice-link { color: var(--copy); }
 .practice-feedback { flex: 1; min-height: 0; overflow-y: auto; font-size: 17px; }
@@ -150,6 +154,14 @@
   :is(.live-choice, .live-problem) { padding: 10px 14px; border-radius: 6px; background: #06122fe0; }
   .practice-sheet { margin-top: 0; min-height: 43dvh; padding: 16px 20px 10px; border-radius: 6px 6px 0 0; box-shadow: none; }
   .practice-question + .practice-sheet { margin-top: auto; }
+  /* The sheet covers the chair here, so the orb moves up beside the number of the question. */
+  .practice-room header b { margin-left: 40px; }
+  .practice-interviewer { inset: 11px auto auto 16px; width: 38px; height: 38px; }
+  .practice-interviewer .signal-orb { inset: 0; width: 100%; transform: none; font-size: 7px; }
   .practice-sheet textarea { min-height: 156px; padding: 12px 14px; font-size: 17px; }
   .practice-feedback { overflow: visible; }
+}
+@media (max-width: 359px) {
+  .practice-interviewer { display: none; }
+  .practice-room header b { margin-left: 0; }
 }

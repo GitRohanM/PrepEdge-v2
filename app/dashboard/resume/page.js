@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
 import { Confirm } from '@/components/practice/Confirm';
 import { ErrorCard } from '@/components/ui/error-card';
+import LatticeLoader from '@/components/ui/react-bits/LatticeLoader';
 import FileUpload from '@/components/ui/file-upload';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
@@ -184,7 +185,7 @@ export default function ResumePage() {
           <FileUpload label="Choose your resume or drop it here" sublabel="PDF or TXT, up to 2 MB" disabled={loading} onFileSelect={choose} />
           {error && <p className={problemClass(error)} role="alert">{error}{limited && <> <PlansLink /></>}</p>}
           {!limited && leftText(user, 'resumeAnalyses', 'resume_analysis') && <p>{leftText(user, 'resumeAnalyses', 'resume_analysis')}</p>}
-          <button type="submit" className="ink-button" disabled={!file || loading}>{loading ? 'Reading your resume…' : 'Analyze resume'}</button>
+          <button type="submit" className="ink-button" disabled={!file || loading}>{loading ? <LatticeLoader label="Reading your resume…" /> : 'Analyze resume'}</button>
           {loading && <p role="status">This can take up to 30 seconds.</p>}
         </form>}
         <section className="resume-checks" aria-labelledby="checks-title">

@@ -41,7 +41,6 @@
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-hot-toast": "^2.6.0",
-    "recharts": "^3.8.1",
     "tailwind-merge": "^2.6.1",
     "tailwindcss-animate": "^1.0.7",
     "unpdf": "~1.8.1",
@@ -64,8 +63,8 @@
     "babel-plugin-istanbul": {
       "test-exclude": "8.0.0"
     },
-    "glob": "14.0.6",
-    "minimatch": "11.0.25",
+    "glob": "15.0.21",
+    "minimatch": "11.0.33",
     "nodemailer": "$nodemailer",
     "parse5": "^8.1.1"
   }

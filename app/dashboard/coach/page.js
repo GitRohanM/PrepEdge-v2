@@ -8,7 +8,9 @@ import { Confirm } from '@/components/practice/Confirm';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { RichText } from '@/components/student/rich-text';
+import LatticeLoader from '@/components/ui/react-bits/LatticeLoader';
 import { PlansLink } from '@/components/ui/plans-link';
+import SignalOrb from '@/components/ui/react-bits/SignalOrb';
 import { limitReached } from '@/lib/payments/plan-limit';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 import { readLines } from '@/lib/ai/read-lines';
@@ -119,6 +121,7 @@ export default function CoachPage() {
   return (
     <div className="coach-page">
       <header>
+        <SignalOrb className="coach-orb" state={replying ? 'thinking' : 'idle'} />
         <div>
           <h1>AI coach</h1>
           <p>{memory ? 'Your coach remembers this conversation until you clear it.' : <>On the Free plan, your coach treats each message on its own. <Link className="text-link" href="/dashboard/billing">Pro adds memory</Link></>}</p>
@@ -145,7 +148,7 @@ export default function CoachPage() {
             </li>
           ))}
         </ol></div>
-        {replying && messages.at(-1)?.role === 'user' && <p className="coach-thinking" role="status">Your coach is thinking…</p>}
+        {replying && messages.at(-1)?.role === 'user' && <p className="coach-thinking" role="status"><LatticeLoader label="Your coach is thinking…" /></p>}
       </div>
 
       {(error || unsent) && (

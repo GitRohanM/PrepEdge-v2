@@ -38,11 +38,6 @@
 .price-hero .wrap { min-height: 440px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding-block: 48px; }
 .price-hero h1 { max-width: 11ch; font-size: clamp(38px, 5vw, 72px); line-height: 1; text-wrap: balance; }
 .price-hero p { margin: 18px 0 26px; max-width: 34ch; font-size: 19px; line-height: 1.45; }
-.room-theme .billing-cycle { padding: 0; border: 2px solid #fff; border-radius: 6px; background: none; overflow: hidden; }
-.room-theme .billing-cycle button { min-height: 46px; padding: 8px 20px; border-radius: 0; font-weight: 700; }
-.room-theme .billing-cycle button[aria-pressed=true] { background: #fff; color: var(--night-ink); }
-.room-theme .billing-cycle button:focus-visible { outline-offset: -5px; }
-.room-theme .billing-cycle small { margin-left: 4px; padding: 0; background: none; color: inherit; font-size: 14px; font-weight: 500; }
 .price-page-plans .price-columns { margin-top: 0; }
 .price-page-plans .ink-button { width: 100%; margin-top: 16px; }
 .room-theme .payment-note { justify-content: flex-start; margin-top: 24px; font-family: var(--body-font); font-size: 15px; text-align: left; }

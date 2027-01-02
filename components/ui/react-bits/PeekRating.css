@@ -1,0 +1,11 @@
+.peek-rating { display: flex; gap: 6px; width: fit-content; margin-bottom: 22px; padding-top: 40px; /* room for the word */ }
+.peek-rating label { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 6px; color: var(--grape); cursor: pointer; }
+.peek-rating input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.peek-rating label > span:last-child { transform: translateY(var(--lift)); transition: transform .28s cubic-bezier(.23, 1, .32, 1); }
+.peek-rating svg { transition: fill .15s; }
+.peek-rating [data-lit=true] svg { fill: currentColor; }
+.peek-rating [data-chosen=true] svg { animation: star-pop .3s cubic-bezier(.23, 1, .32, 1); }
+.peek-rating b { position: absolute; bottom: calc(100% + 6px); padding: 4px 10px; border-radius: 4px; background: var(--ink); color: var(--paper); font-size: 14px; line-height: 1.4; white-space: nowrap; pointer-events: none; }
+.peek-rating label:first-of-type b { left: 0; }
+.peek-rating label:has(:focus-visible) { outline: 3px solid var(--focus-color); }
+@keyframes star-pop { 35% { transform: scale(1.3); } }

@@ -62,9 +62,7 @@
 
 .student-overview .score-chart { background: var(--room); border-color: var(--room); color: #fff; --ink: #fff; --copy: #dbe6ff; --rule: #ffffff3d; --focus-color: var(--voice); }
 .score-chart figure { min-width: 0; }
-.score-tip { max-width: 180px; padding: 8px 12px; background: #fff; color: var(--night-ink); border-radius: var(--detail-radius); font-size: 14px; }
 .score-chart .empty-state .state-art { background: #ffffff24; color: #fff; }
-.student-overview .score-chart .recharts-surface:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
 .streak { color: var(--night-ink); background: var(--voice); }
 .weekly-goal p { font-size: 14px; color: var(--copy); }
 .weekly-goal strong { font: 750 26px var(--display-font); color: var(--ink); letter-spacing: -.04em; }

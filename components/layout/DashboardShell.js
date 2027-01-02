@@ -11,6 +11,7 @@ import { ProfileAvatar } from '@/components/ui/profile-avatar';
 import { NotificationBell } from '@/components/ui/notification-bell';
 import { ErrorCard } from '@/components/ui/error-card';
 import { MainSiteLink } from '@/components/ui/main-site-link';
+import WarmTooltip from '@/components/ui/react-bits/WarmTooltip';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { dashboardPath } from '@/lib/accounts/dashboard-path';
 import { clearDrafts } from '@/components/practice/round';
@@ -48,7 +49,7 @@ function AccountMenu({ user, basePath, roleName, logout, compact = false }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className="account-menu">
+        <button className="account-menu" data-tip={compact ? 'Account' : undefined}>
           <ProfileAvatar src={user.profilePhoto} name={name} showInitials={basePath === '/company'} className="w-9 h-9 text-sm shrink-0" fallbackClassName="account-initial" />
           <span className="sr-only">{compact ? name + ', Account menu' : 'Account menu'}</span>
           {!compact && <>
@@ -83,14 +84,14 @@ function Sidebar({ mini, navItems, current, onClose, onToggle, ...account }) {
       <div className="rail-logo">
         <Logo size={35} compact={mini} />
         {onClose ? <Dialog.Close className="icon-action" aria-label="Close navigation"><X size={20}/></Dialog.Close>
-          : <button className="icon-action" onClick={onToggle} aria-label={mini ? 'Expand sidebar' : 'Collapse sidebar'}><PanelLeft size={18} /></button>}
+          : <button className="icon-action" onClick={onToggle} data-tip={mini ? 'Expand sidebar' : undefined} aria-label={mini ? 'Expand sidebar' : 'Collapse sidebar'}><PanelLeft size={18} /></button>}
       </div>
       <nav aria-label="Workspace">
         {[...groups].map(([label, items]) => (
           <div key={label}>
             {!mini && <h2>{label}</h2>}
             {items.map(({ path, label, icon: Icon }) => (
-              <Link href={path} key={path} title={label} aria-label={label} onClick={onClose}
+              <Link href={path} key={path} data-tip={mini ? label : undefined} aria-label={label} onClick={onClose}
                 aria-current={current?.path === path ? 'page' : undefined}>
                 <Icon size={18} />{!mini && label}
               </Link>
@@ -170,7 +171,7 @@ export default function DashboardShell({ children, navItems, roleName, accountTy
     <UserContext.Provider value={user}>
       <div className="workspace" data-mini={mini}>
         <aside className="workspace-aside" aria-label="Sidebar">
-          <Sidebar {...sidebar} mini={mini} onToggle={() => setMini(!mini)} />
+          <WarmTooltip><Sidebar {...sidebar} mini={mini} onToggle={() => setMini(!mini)} /></WarmTooltip>
         </aside>
         <div className="workspace-body">
           {DEMO && <DemoBar roleName={roleName} />}

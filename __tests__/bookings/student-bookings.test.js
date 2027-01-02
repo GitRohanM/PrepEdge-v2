@@ -215,7 +215,10 @@ describe('my bookings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rate session' }));
     const save = screen.getByRole('button', { name: 'Save rating' });
     expect(save).toBeDisabled();
-    fireEvent.click(screen.getByRole('radio', { name: '4 stars' }));
+    const four = screen.getByRole('radio', { name: '4 stars, very good' });
+    expect(screen.queryByText('Very good')).not.toBeInTheDocument();
+    fireEvent.click(four);
+    expect(screen.getByText('Very good')).toBeVisible();
     fireEvent.click(save);
     expect(await screen.findByRole('alert')).toHaveTextContent('Try later.');
     fetch.mockImplementation(async () => json({ success: true }));

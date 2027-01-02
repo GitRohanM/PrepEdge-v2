@@ -8,8 +8,10 @@ import { Confirm } from './Confirm';
 import { VoiceMeter } from './VoiceMeter';
 import { canShowLiveWords } from './live-words';
 import { useRecorder } from './use-recorder';
+import LatticeLoader from '@/components/ui/react-bits/LatticeLoader';
 import { DEMO } from '@/lib/demo/mode';
 import { SKIPPED } from '@/lib/practice/practice-answers';
+import SignalOrb from '@/components/ui/react-bits/SignalOrb';
 import { topicName } from '@/lib/wording';
 import { MAX_ANSWER, SUGGESTED_SECONDS, isEstimate, isUnscored, liveWordsWanted, readDraft, retryDraft, saveDraft, saveLiveWordsWanted, wasSkipped } from './round';
 
@@ -106,10 +108,11 @@ export function Question({ owner, round, onMode, onSubmit, onNext, onFinish, onR
     return () => clearInterval(timer);
   }, [answering]);
 
+  const interviewer = listening ? 'listening' : phase === 'submitting' || scoring !== null || recorder.status === 'transcribing' ? 'thinking' : 'idle';
   const left = SUGGESTED_SECONDS - elapsed;
   const status = {
     idle: text ? 'Record more' : 'Record your answer in English', asking: 'Waiting for your microphone…',
-    recording: 'Recording ' + clock(recorder.seconds), transcribing: 'Turning your voice into text…',
+    recording: 'Recording ' + clock(recorder.seconds), transcribing: <LatticeLoader label="Turning your voice into text…" />,
   }[recorder.status];
 
   return (
@@ -128,6 +131,7 @@ export function Question({ owner, round, onMode, onSubmit, onNext, onFinish, onR
           </button>}
       </header>
       <main>
+        <div className="practice-interviewer"><SignalOrb state={interviewer} level={recorder.level} /></div>
         <div className="practice-question">
           <p>{topicName(question.category)}{question.difficulty && ', ' + question.difficulty.toLowerCase()}</p>
           <h1 ref={heading} tabIndex={-1} className={question.text.length > 110 ? 'is-long' : undefined}>{question.text}</h1>
@@ -186,11 +190,11 @@ export function Question({ owner, round, onMode, onSubmit, onNext, onFinish, onR
               <button type="button" className="ink-button" disabled={waiting} onClick={last ? onFinish : onNext}>
                 {phase === 'finishing' ? 'Preparing your results…' : last ? 'See your results' : 'Next question'} <ArrowRight size={18} aria-hidden="true" />
               </button>
-              {unscored ? <button type="button" className="ink-button outline-button" disabled={waiting} onClick={() => onScore(index)}>{scoring === index ? 'Reading your answer…' : 'Score it now'}</button>
+              {unscored ? <button type="button" className="ink-button outline-button" disabled={waiting} onClick={() => onScore(index)}>{scoring === index ? <LatticeLoader label="Reading your answer…" /> : 'Score it now'}</button>
                 : !wasSkipped(question) && <button type="button" className="ink-button outline-button" disabled={waiting} onClick={onRetry}>Try again</button>}
             </> : <>
-              <button type="button" className="ink-button" disabled={!answering || busy || !text.trim() || text.length > MAX_ANSWER} onClick={() => onSubmit(text, elapsed)}>{phase === 'submitting' ? 'Reading your answer…' : 'Submit'}</button>
-              <button type="button" className="ink-button outline-button" aria-pressed={hint} onClick={() => setHint(!hint)}>Hint</button>
+              <button type="button" className="ink-button" disabled={!answering || busy || !text.trim() || text.length > MAX_ANSWER} onClick={() => onSubmit(text, elapsed)}>{phase === 'submitting' ? <LatticeLoader label="Reading your answer…" /> : 'Submit'}</button>
+              {phase !== 'submitting' && <button type="button" className="ink-button outline-button" aria-pressed={hint} onClick={() => setHint(!hint)}>Hint</button>}
             </>}
           </div>
           {retrying ? (

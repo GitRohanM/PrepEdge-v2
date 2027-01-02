@@ -9,6 +9,7 @@ import { usePlanCheckout } from '@/components/billing/use-plan-checkout';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { Confirm } from '@/components/practice/Confirm';
 import { ErrorCard } from '@/components/ui/error-card';
+import RubberSegment from '@/components/ui/react-bits/RubberSegment';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { AI_LIMITS_NOTE, cycleDurationDays, PLAN_FEATURES, PLANS, priceFor } from '@/lib/payments/plans';
 import { fetchWithSession } from '@/lib/fetch-with-session';
@@ -141,10 +142,7 @@ export default function BillingPage() {
       <section>
         <div className="offers-title">
           <h2>{plan.isPaid ? 'Add time or switch' : 'Upgrade'}</h2>
-          <div className="cycle" role="group" aria-label="Pay for">
-            <button type="button" aria-pressed={cycle === 'monthly'} onClick={() => setCycle('monthly')}>1 month</button>
-            <button type="button" aria-pressed={cycle === 'annual'} onClick={() => setCycle('annual')}>1 year, save {saving}%</button>
-          </div>
+          <RubberSegment label="Pay for" value={cycle} onChange={setCycle} items={[['monthly', '1 month'], ['annual', `1 year, save ${saving}%`]]} />
         </div>
         <DemoNote>Payments are switched off in the demo.</DemoNote>
         <div className="offers">
