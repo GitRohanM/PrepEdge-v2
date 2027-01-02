@@ -144,17 +144,18 @@ describe('the cards of one student', () => {
     expect(result.change.average).toBeNull();
   });
 
-  test('use every round for the week and the streak, also a streak of more than eight weeks', async () => {
+  test('use every round for the week and the streak, also a streak of more than twelve weeks', async () => {
     const daily = count => Array.from({ length: count }, (_, i) => past(1 + i * DAY, 80 - i % 50));
     expect((await cards(daily(15), ago(-DAY))).week.streak).toBe(0);
     expect((await cards(daily(15))).chart.map(point => point.score)).toEqual([71, 72, 73, 74, 75, 76, 77, 78, 79, 80]);
-    for (const length of [49, 50, 56, 57, 130]) expect([length, (await cards(daily(length))).week.streak]).toEqual([length, length]);
+    for (const length of [49, 77, 78, 84, 85, 130]) expect([length, (await cards(daily(length))).week.streak]).toEqual([length, length]);
     expect((await cards(Array.from({ length: 12 }, (_, i) => past(-i, 60)), ago(-12))).week.count).toBe(12);
   });
 
-  test('show the last eight weeks in order, also the quiet ones', async () => {
-    const { weeks } = await cards([past(0, 70), past(1, 60), past(8 * DAY, 50), past(49 * DAY, 40), past(49 * DAY + 1, 40), past(80 * DAY, 90)]);
-    expect(weeks.map(week => week.count)).toEqual([1, 0, 0, 0, 0, 1, 1, 1]);
+  test('show the last twelve weeks in order, day by day, also the quiet ones', async () => {
+    const { weeks } = await cards([past(0, 70), past(1, 60), past(8 * DAY, 50), past(77 * DAY, 40), past(77 * DAY + 1, 40), past(100 * DAY, 90)]);
+    const quiet = [0, 0, 0, 0, 0, 0, 0];
+    expect(weeks.map(week => week.days)).toEqual([[1, 0, 0, 0, 0, 0, 0], ...Array(8).fill(quiet), [0, 0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 0, 1], [1]]); // today is a Monday
     expect(weeks.at(-1).start).toEqual(monday);
   });
 });
