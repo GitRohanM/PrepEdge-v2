@@ -8,6 +8,7 @@ import { Confirm } from '@/components/practice/Confirm';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { RichText } from '@/components/student/rich-text';
+import LatticeLoader from '@/components/ui/react-bits/LatticeLoader';
 import { PlansLink } from '@/components/ui/plans-link';
 import { limitReached } from '@/lib/payments/plan-limit';
 import { fetchWithSession } from '@/lib/fetch-with-session';
@@ -145,7 +146,7 @@ export default function CoachPage() {
             </li>
           ))}
         </ol></div>
-        {replying && messages.at(-1)?.role === 'user' && <p className="coach-thinking" role="status">Your coach is thinking…</p>}
+        {replying && messages.at(-1)?.role === 'user' && <p className="coach-thinking" role="status"><LatticeLoader label="Your coach is thinking…" /></p>}
       </div>
 
       {(error || unsent) && (

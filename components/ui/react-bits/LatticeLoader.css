@@ -1,0 +1,10 @@
+.lattice-loader { display: inline-flex; align-items: center; gap: .6em; }
+.lattice-dots { flex: none; display: grid; grid-template-columns: repeat(3, 6px); gap: 2px; }
+.lattice-dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .25; animation: lattice-dot 864ms cubic-bezier(.4, 0, .3, 1) infinite; }
+.lattice-dots i:nth-child(5) { animation: none; opacity: .12; }
+.lattice-time { flex: none; min-width: 2.2em; text-align: left; font-weight: 500; font-variant-numeric: tabular-nums; opacity: .8; }
+@keyframes lattice-dot {
+  0%, 62%, 100% { opacity: .25; transform: scale(.78); }
+  18%, 42% { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .lattice-dots i:not(:nth-child(5)) { animation: none; opacity: .7; } }

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler';
 import { PlansLink } from '@/components/ui/plans-link';
+import LatticeLoader from '@/components/ui/react-bits/LatticeLoader';
 import { PRACTICE_ROLES } from '@/lib/practice/practice-roles';
 import { Confirm } from './Confirm';
 
@@ -43,7 +44,7 @@ export function Setup({ round, left, none, onConfigure, onStart, onResume, onDis
         <main>
           <h1>Set up your interview</h1>
           {error && <p className="form-error" role="alert">{error}{limited && <> <PlansLink /></>}</p>}
-          {busy ? <p role="status" className="practice-wait">{phase === 'checking' ? 'Checking for an unfinished round…' : `Choosing questions for ${config.role}…`}</p> : <>
+          {busy ? <p role="status" className="practice-wait">{phase === 'checking' ? 'Checking for an unfinished round…' : <LatticeLoader label={`Choosing questions for ${config.role}…`} />}</p> : <>
             {open && (
               <section className="practice-open" aria-labelledby="open-round">
                 <h2 id="open-round">You left a round unfinished</h2>
