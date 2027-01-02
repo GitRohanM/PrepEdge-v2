@@ -55,8 +55,6 @@
 .student-overview .metric small span { font-weight: 760; gap: 2px; }
 .student-overview .gain { color: var(--meter-green); }
 .student-overview .decline { color: var(--meter-red); }
-.practice-agenda ul { list-style: disc; padding-left: 19px; }
-.practice-agenda li::marker { color: var(--grape); }
 .next-expert h3 { font-size: 17px; line-height: 1.35; }
 .next-expert small { display: block; color: var(--meter-amber); margin-top: 4px; }
 

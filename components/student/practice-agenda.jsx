@@ -9,7 +9,9 @@ import { useNow } from '@/components/ui/use-now';
 import { formatBooking } from '@/lib/bookings/booking-time';
 import { nextBooking, todaysTasks } from '@/lib/practice/student-progress';
 import { topicName } from '@/lib/wording';
+import SpringCheck from '@/components/ui/react-bits/SpringCheck';
 import { usePracticeRound } from './interview-request';
+import { usePlanTicks } from './use-plan-ticks';
 
 export function FocusNext({ skill, role }) {
   const start = usePracticeRound();
@@ -31,6 +33,7 @@ export function FocusNext({ skill, role }) {
 export function PracticeAgenda({ plan }) {
   const { items, loading, failed, retry } = useWorkspaceList('/api/bookings/mine?view=open', 'bookings');
   const tasks = todaysTasks(plan);
+  const { isDone, tick, error } = usePlanTicks(plan);
   const now = useNow();
   const booking = !loading && nextBooking(items, now);
   if (!tasks.length && !booking && !failed) return null;
@@ -42,7 +45,10 @@ export function PracticeAgenda({ plan }) {
             <h2><BookOpen size={19} /> Today’s tasks</h2>
             <Link href="/dashboard/study-plan">Study plan <ArrowRight size={15} /></Link>
           </div>
-          <ul>{tasks.map((task, i) => <li key={i}>{task}</li>)}</ul>
+          <ul>{tasks.map(({ day, task, text }) => (
+            <li key={day + '-' + task}><SpringCheck label={text} checked={isDone(day, task)} onChange={ticked => tick(day, task, text, ticked)} /></li>
+          ))}</ul>
+          {error && <p className="form-error" role="alert">{error}</p>}
         </Card>
       )}
       {failed ? <ErrorCard compact message="We couldn’t check your bookings." onRetry={retry} /> : booking && (

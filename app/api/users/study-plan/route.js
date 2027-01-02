@@ -8,6 +8,8 @@ import { takeAIRequest } from '@/lib/ai/ai-allowance';
 import { aiProblem } from '@/lib/ai/ai-reply';
 import { logError } from '@/lib/logger';
 import { practiceRole } from '@/lib/practice/practice-roles';
+import { taskId } from '@/lib/practice/student-progress';
+import { parseWithSchema, studyTaskSchema } from '@/lib/validation';
 import { planAllows, getEffectivePlan } from '@/lib/payments/plans';
 import { upgradeRequired } from '@/lib/payments/upgrade-required';
 
@@ -36,6 +38,26 @@ export async function GET(request) {
     currentRole: practiceRole(user.role) || DEFAULT_ROLE,
     plan: user.studyPlan || null,
   });
+}
+
+/** Ticks one task off, or takes the tick away. The ticks are part of the plan, so a new plan starts without any. */
+export async function PUT(request) {
+  const auth = await requireAuth(request, { accountType: 'student', requireVerified: true });
+  if (auth.error) return auth.error;
+  const parsed = parseWithSchema(studyTaskSchema, await safeJson(request));
+  if (!parsed.success) return jsonError(parsed.message);
+  const { day, task, text, done } = parsed.data;
+  await connectDB();
+
+  const { locked } = await studentWithPlan(auth.userId);
+  if (locked) return locked;
+  // The same words must still be there. Otherwise an old tab would tick a task of a newer plan.
+  const { matchedCount } = await User.updateOne(
+    { _id: auth.userId, [`studyPlan.weekPlan.${day}.tasks.${task}`]: text },
+    { [done ? '$addToSet' : '$pull']: { 'studyPlan.done': taskId(day, task) } },
+  );
+  if (!matchedCount) return jsonError('Your plan has changed. Reload the page to see the new one.', 409);
+  return NextResponse.json({ success: true });
 }
 
 /** Makes a new plan. Only this uses the AI and counts toward the hourly limit. */
