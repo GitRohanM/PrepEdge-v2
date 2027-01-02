@@ -6,6 +6,7 @@ import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
+import FuseButton from '@/components/ui/react-bits/FuseButton';
 import { useWorkspaceList } from '@/components/ui/use-workspace-list';
 import { DemoNote } from '@/components/demo/DemoNote';
 import { DEMO, problemClass } from '@/lib/demo/mode';
@@ -55,7 +56,7 @@ export default function SlotsPage() {
     setError('');
     setNotice('');
     try {
-      await sendJson('/api/slots', 'DELETE', { id });
+      await sendJson('/api/slots', 'DELETE', { id }, { keepalive: true }); // it may be sent while the page closes
       setItems(all => all.filter(slot => slot._id !== id));
     } catch (problem) {
       setError(problem.message);
@@ -92,7 +93,8 @@ export default function SlotsPage() {
                   {sorted.filter(slot => slot.date === day).map(slot => (
                     <li key={slot._id} data-booked={slot.isBooked}>
                       <span>{formatTime(slot.startTime)} to {formatTime(slot.endTime)}</span>
-                      {slot.isBooked ? <b>Booked</b> : <button type="button" aria-label={`Remove ${formatDay(day)}, ${formatTime(slot.startTime)}`} onClick={() => remove(slot._id)}>Remove</button>}
+                      {slot.isBooked ? <b>Booked</b> : <FuseButton label="Remove" busyLabel="Removing…" name={`${formatDay(day)}, ${formatTime(slot.startTime)}`}
+                        seconds={DEMO ? 0 : undefined /* the demo refuses it anyway */} onCommit={() => remove(slot._id)} />}
                     </li>
                   ))}
                 </ul>
