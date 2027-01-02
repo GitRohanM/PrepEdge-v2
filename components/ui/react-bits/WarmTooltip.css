@@ -1,0 +1,4 @@
+.warm-tooltip { position: fixed; top: 0; left: 0; z-index: 60; padding: 6px 12px; border-radius: 4px; background: var(--night-ink); color: #fff; font-size: 14px; font-weight: 600; line-height: 1.4; white-space: nowrap; pointer-events: none; animation: tip-in .14s ease-out; transition: transform .2s cubic-bezier(.23, 1, .32, 1); }
+.warm-tooltip::before { content: ''; position: absolute; top: 50%; left: -4px; width: 9px; height: 9px; background: inherit; transform: translateY(-50%) rotate(45deg); }
+.dark .warm-tooltip { background: #fff; color: var(--night-ink); }
+@keyframes tip-in { from { opacity: 0; } }
