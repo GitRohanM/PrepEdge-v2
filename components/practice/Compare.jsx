@@ -3,11 +3,11 @@
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { ScoreBlocks, SkillChanges } from '@/components/student/score-blocks';
 import { DEMO, MAIN_SITE } from '@/lib/demo/mode';
 import { AILeft } from './Question';
-import { compareAttempts, isEstimate } from './round';
+import { compareAttempts } from './round';
 
-const signed = change => change > 0 ? '+' + change : change < 0 ? '−' + -change : 'Same';
 const points = change => Math.abs(change) + (Math.abs(change) === 1 ? ' point' : ' points');
 
 function Attempt({ title, answer, evaluation }) {
@@ -60,26 +60,8 @@ export function Compare({ round, onRetry, onNext, onFinish, onBack }) {
             </div>
             {error && <p className="form-error" role="alert">{error}</p>}
           </div>
-          <ul className="score-blocks" aria-label="Scores out of 100">
-            {[['First answer', question.evaluation], ['New answer', retry.evaluation]].map(([name, evaluation]) => (
-              <li key={name}>
-                <div className="score-block" style={{ '--score': evaluation.score }}><b>{evaluation.score}</b></div>
-                <span>{name}{isEstimate(evaluation) && <small>Basic estimate</small>}</span>
-              </li>
-            ))}
-          </ul>
-          {fair && (
-            <ul className="skill-changes" aria-label="Change in each skill">
-              {skills.map(({ key, name, before, after }) => (
-                <li key={key}>
-                  <span>{name}</span>
-                  <b>{signed(after - before)}</b>
-                  <i aria-hidden="true"><i style={{ width: after + '%' }} /><u style={{ left: before + '%' }} /></i>
-                  <small>{before} before, {after} now</small>
-                </li>
-              ))}
-            </ul>
-          )}
+          <ScoreBlocks first={question.evaluation} second={retry.evaluation} />
+          {fair && <SkillChanges skills={skills} />}
         </section>
         <div className="wrap practice-attempts">
           <Attempt title="First answer" answer={question.answer} evaluation={question.evaluation} />
