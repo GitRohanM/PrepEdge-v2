@@ -71,6 +71,7 @@
 .practice-hint { padding: 12px 14px; border-radius: 6px; background: var(--lavender); font-size: 16px; line-height: 1.45; }
 .practice-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .practice-actions .ink-button { flex: 1 1 120px; min-height: 52px; }
+.practice-actions .lattice-loader { white-space: nowrap; }
 .practice-more { display: flex; justify-content: space-between; gap: 12px; }
 .practice-more .practice-link { color: var(--copy); }
 .practice-feedback { flex: 1; min-height: 0; overflow-y: auto; font-size: 17px; }

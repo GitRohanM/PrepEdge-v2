@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { Plus } from 'lucide-react';
 import { ScoreBars } from '@/components/student/score-bars';
+import LatticeLoader from '@/components/ui/react-bits/LatticeLoader';
 import { downloadReport, isEstimate, isUnscored, skillAverages, wasSkipped } from './round';
 
 export function Results({ round, onAgain, onRetry, onCompare, onScore }) {
@@ -59,7 +60,7 @@ export function Results({ round, onAgain, onRetry, onCompare, onScore }) {
                     {evaluation?.modelAnswerHint && <p><b>A strong answer:</b> {evaluation.modelAnswerHint}</p>}
                     {answered && isEstimate(evaluation) && <p>This score is a basic estimate.</p>}
                     {waiting && error && <p className="form-error" role="alert">{error}</p>}
-                    {waiting && <p className="practice-again"><button type="button" className="practice-link" disabled={scoring !== null} onClick={() => onScore(i)}>{scoring === i ? 'Reading your answer…' : 'Score it now'}</button></p>}
+                    {waiting && <p className="practice-again"><button type="button" className="practice-link" disabled={scoring !== null} onClick={() => onScore(i)}>{scoring === i ? <LatticeLoader label="Reading your answer…" /> : 'Score it now'}</button></p>}
                     {answered && !waiting && <p className="practice-again">
                       {question.retry && <button type="button" className="practice-link" onClick={() => onCompare(i)}>Compare your two answers</button>}
                       <button type="button" className="practice-link" onClick={() => onRetry(i)}>Try this question again</button>

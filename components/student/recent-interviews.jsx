@@ -7,6 +7,7 @@ import { ArrowRight, History, RotateCcw, X } from 'lucide-react';
 import { Card } from '@/components/ui/PrepCard';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
+import LatticeLoader from '@/components/ui/react-bits/LatticeLoader';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { isEstimate, isUnscored, wasAnswered } from '@/lib/practice/practice-answers';
 import { PRACTICE_ZONE } from '@/lib/practice/student-progress';
@@ -37,7 +38,7 @@ function ScoreNow({ id, index, scoring, setScoring, onScored }) {
     }
   }
   return <>
-    <button type="button" className="retake" disabled={scoring} onClick={score}>{state === 'busy' ? 'Reading your answer…' : 'Score it now'}</button>
+    <button type="button" className="retake" disabled={scoring} onClick={score}>{state === 'busy' ? <LatticeLoader label="Reading your answer…" /> : 'Score it now'}</button>
     {state && state !== 'busy' && <p className="form-error" role="alert">{state}</p>}
   </>;
 }

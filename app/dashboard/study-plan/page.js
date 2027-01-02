@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
+import LatticeLoader from '@/components/ui/react-bits/LatticeLoader';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { PRACTICE_ROLES } from '@/lib/practice/practice-roles';
 import { coversToday } from '@/lib/practice/student-progress';
@@ -138,7 +139,7 @@ export default function StudyPlanPage() {
       <h1>Study plan</h1>
       <p className="tool-lead">A seven-day plan built around your weakest interview skills.</p>
       {view === 'checking' && <SkeletonCard label="Loading your study plan" />}
-      {view === 'creating' && <><p role="status" className="tool-wait">Reviewing your interviews and planning your week…</p><SkeletonCard label="Creating your study plan" /></>}
+      {view === 'creating' && <><p role="status" className="tool-wait"><LatticeLoader label="Reviewing your interviews and planning your week…" /></p><SkeletonCard label="Creating your study plan" /></>}
       {view === 'failed' && <ErrorCard message={error || 'We couldn’t load your study plan.'} onRetry={() => { setError(''); setView('checking'); setAttempt(n => n + 1); }} />}
       {view === 'locked' && <EmptyState title="Study plans are part of Pro" description="Upgrade to get a weekly plan based on your own interview results."><Link className="ink-button small" href="/dashboard/billing">See plans</Link></EmptyState>}
       {view === 'no-sessions' && <EmptyState title="Finish one interview first" description="Your plan is based on how you answer, so it needs at least one completed round."><Link className="ink-button small" href="/dashboard/interview">Set up an interview</Link></EmptyState>}
