@@ -1,0 +1,12 @@
+.rubber-segment { --thumb: var(--grape); --on-thumb: var(--paper); position: relative; isolation: isolate; display: flex; width: fit-content; max-width: 100%; border: 2px solid var(--thumb); border-radius: 6px; color: var(--thumb); touch-action: pan-y; user-select: none; }
+.rubber-segment.on-blue { --thumb: #fff; --on-thumb: var(--night-ink); }
+.rubber-segment button { min-height: 44px; padding: 8px 18px; font-weight: 700; transition: color .18s; }
+.rubber-segment button[aria-pressed=true] { color: var(--on-thumb); cursor: grab; }
+.rubber-segment button:focus-visible { outline-offset: -6px; border-radius: 4px; }
+.rubber-segment button[aria-pressed=true]:focus-visible { outline-color: var(--on-thumb); }
+.rubber-segment small { margin-left: 4px; font-size: 14px; font-weight: 500; }
+.rubber-thumb { position: absolute; inset: 0; z-index: -1; background: var(--thumb); pointer-events: none; }
+/* Until the script has measured the buttons, the chosen one shows itself. */
+.rubber-segment:not([data-placed]) .rubber-thumb { display: none; }
+.rubber-segment:not([data-placed]) button[aria-pressed=true] { background: var(--thumb); }
+@media (max-width: 420px) { .rubber-segment button { padding-inline: 12px; } }

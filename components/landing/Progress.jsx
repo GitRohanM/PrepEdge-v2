@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import { useState } from 'react';
+import RubberSegment from '@/components/ui/react-bits/RubberSegment';
 
 // left/top place each label above its blocks in the pictures, as a percentage of the 16:9 frame.
 // The scores also set the block heights in tools/interview-room/room.py, so change both together.
@@ -11,7 +12,6 @@ const skills = [
   { name: 'Problem solving', scores: [44, 88], left: 57.7, top: [51.9, 38] },
   { name: 'Application', scores: [56, 76], left: 71.6, top: [46.9, 40.8] },
 ];
-const attempts = ['First answer', 'Second answer'];
 
 export function Progress() {
   const [attempt, setAttempt] = useState(1);
@@ -20,11 +20,7 @@ export function Progress() {
       <div className="room-copy">
         <h2 id="progress-title">Find what was missing. Then fix it.</h2>
         <p>Use the feedback to try the same question again. Each stack shows how your score changed for one skill.</p>
-        <div className="attempts" role="group" aria-label="Attempt">
-          {attempts.map((name, i) => (
-            <button type="button" key={name} aria-pressed={attempt === i} onClick={() => setAttempt(i)}>{name}</button>
-          ))}
-        </div>
+        <RubberSegment label="Attempt" value={attempt} onChange={setAttempt} items={[[0, 'First answer'], [1, 'Second answer']]} />
         <small>Example scores for one question. Only the first answer counts toward your average.</small>
         <small>AI feedback has daily limits. If scoring is unavailable, we save your answer so you can request a score later from History.</small>
       </div>

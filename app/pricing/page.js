@@ -10,6 +10,7 @@ import { AI_LIMITS_NOTE, PLANS, PLAN_LIMITS, PLAN_FEATURES } from '@/lib/payment
 import { Navbar, useVisitor } from '@/components/landing/Navbar';
 import { Footer } from '@/components/landing/Footer';
 import { QuestionList } from '@/components/landing/FAQ';
+import RubberSegment from '@/components/ui/react-bits/RubberSegment';
 
 const plans = [
   {
@@ -82,10 +83,8 @@ export default function PricingPage() {
           <div className="wrap">
             <h1>Choose your practice plan.</h1>
             <p>Start free. Upgrade when you need more practice or expert help.</p>
-            <div className="billing-cycle" role="group" aria-label="Billing period">
-              <button type="button" aria-pressed={!annual} onClick={() => setAnnual(false)}>Monthly</button>
-              <button type="button" aria-pressed={annual} onClick={() => setAnnual(true)}>Annual <small>Save 20%</small></button>
-            </div>
+            <RubberSegment className="on-blue" label="Billing period" value={annual} onChange={setAnnual}
+              items={[[false, 'Monthly'], [true, <>Annual <small>Save 20%</small></>]]} />
           </div>
         </section>
         <section className="wrap home-block price-page-plans" aria-label="Plans">

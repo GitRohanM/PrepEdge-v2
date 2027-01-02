@@ -6,6 +6,7 @@ import { ChartLine } from 'lucide-react';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
+import RubberSegment from '@/components/ui/react-bits/RubberSegment';
 import { Card } from '@/components/ui/PrepCard';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { SkillBreakdown } from '@/components/ui/skill-breakdown';
@@ -18,14 +19,6 @@ import './analytics.css';
 
 const periods = [[5, 'Last 5'], [10, 'Last 10'], [100, 'All']];
 const weekLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: PRACTICE_ZONE });
-
-function Periods({ value, onChange }) {
-  return (
-    <div className="periods" role="group" aria-label="Interviews to show">
-      {periods.map(([count, name]) => <button type="button" key={count} aria-pressed={value === count} onClick={() => onChange(count)}>{name}</button>)}
-    </div>
-  );
-}
 
 function Weeks({ weeks }) {
   const most = Math.max(3, ...weeks.map(week => week.count));
@@ -103,7 +96,7 @@ export default function AnalyticsPage() {
             <Link href="/dashboard/interview" className="ink-button small">Set up an interview</Link>
           </EmptyState>
         ) : <>
-          <ScoreChart scores={(data.scoreTrend || []).slice(-period)} height={260}><Periods value={period} onChange={setPeriod} /></ScoreChart>
+          <ScoreChart scores={(data.scoreTrend || []).slice(-period)} height={260}><RubberSegment className="on-blue" label="Interviews to show" items={periods} value={period} onChange={setPeriod} /></ScoreChart>
           <InterviewStats total={data.stats.totalSessions} progress={progress} />
           <div className="practice-pair">
             <Card><div className="panel-title"><h2>Skill breakdown</h2></div><SkillBreakdown dimensions={progress.dimensions} /></Card>

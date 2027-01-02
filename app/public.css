@@ -102,10 +102,6 @@ h1 + .form-stack { margin-top: 25px; }
   .role-options small { font-size: 13px; }
 }
 
-.billing-cycle { display: inline-flex; background: var(--panel); padding: 4px; border: 1.5px solid var(--ink); border-radius: 13px; font-weight: 680; font-size: 15px; }
-.billing-cycle button { border-radius: 9px; padding: 9px 20px; }
-.billing-cycle button[aria-pressed=true] { color: var(--panel); background: var(--ink); }
-.billing-cycle small { background: var(--mint); color: #123220; font-size: 12px; font-weight: 700; border-radius: 8px; padding: 3px 8px; margin-left: 5px; }
 .payment-note { font: 500 14px var(--body-font); color: var(--copy); letter-spacing: 0; }
 .payment-note, .contact-page li, .inquiry-types button { display: flex; align-items: center; gap: 9px; }
 .contact-page li svg { color: var(--grape); flex-shrink: 0; }
@@ -118,7 +114,6 @@ h1 + .form-stack { margin-top: 25px; }
 @media (max-width: 550px) {
   .inquiry-types { gap: 7px; }
   .inquiry-types button { padding: 12px 5px; font-size: 12px; gap: 5px; justify-content: center; }
-  .billing-cycle button { padding: 8px 12px; }
 }
 .demo-preview .room { min-height: max(600px, 100svh); }
 .demo-shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
