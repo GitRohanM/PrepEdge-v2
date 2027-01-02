@@ -4,7 +4,8 @@ import Image from 'next/image';
 import { useState, useEffect } from 'react';
 import { Footer } from '@/components/landing/Footer';
 import { Navbar } from '@/components/landing/Navbar';
-import { MessageSquare, Bug, Sparkles, Users, Mail, CheckCircle, ArrowRight } from 'lucide-react';
+import FoldSend from '@/components/ui/react-bits/FoldSend';
+import { MessageSquare, Bug, Sparkles, Users, Mail, CheckCircle } from 'lucide-react';
 
 const TYPES = [
   {
@@ -33,8 +34,7 @@ const initial = { name: '', email: '', type: 'General Inquiry', subject: '', mes
 
 export default function ContactPage() {
   const [form, setForm] = useState(initial);
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [state, setState] = useState('ready'); // then sending, sent, and gone once the plane has left
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
 
@@ -66,7 +66,7 @@ export default function ContactPage() {
       setFieldErrors(errs);
       return;
     }
-    setSending(true);
+    setState('sending');
     setError("");
     try {
       const res = await fetch("/api/contact", {
@@ -75,12 +75,12 @@ export default function ContactPage() {
         body: JSON.stringify(form),
       });
       const data = await res.json();
-      if (data.success) setSent(true);
-      else setError(data.message || "Something went wrong. Please try again.");
+      if (data.success) return setState('sent');
+      setError(data.message || "Something went wrong. Please try again.");
     } catch {
       setError("Network error. Please try again.");
     }
-    setSending(false);
+    setState('ready');
   };
 
 
@@ -96,11 +96,11 @@ export default function ContactPage() {
             <li><Mail /> <a href="mailto:prepedge.app@gmail.com">prepedge.app@gmail.com</a></li>
           </ul>
         </div>
-        {sent ? (
+        {state === 'gone' ? (
           <div className="contact-form" role="status">
             <CheckCircle className="text-brand mb-5" size={40} /><h2>Message sent</h2>
             <p>Thanks for reaching out. The reply will go to {form.email}.</p>
-            <button className="ink-button" onClick={() => { setForm(initial); setSent(false); }}>Send another message</button>
+            <button className="ink-button" onClick={() => { setForm(initial); setState('ready'); }}>Send another message</button>
           </div>
         ) : (
           <form className="contact-form form-stack" onSubmit={handleSubmit}>
@@ -123,7 +123,7 @@ export default function ContactPage() {
               {fieldErrors.message && <span role="alert">{fieldErrors.message}</span>}
             </label>
             {error && <div className="form-error" role="alert">{error}</div>}
-            <button type="submit" className="ink-button" disabled={sending}>{sending ? 'Sending…' : 'Send message'} <ArrowRight size={18} /></button>
+            <FoldSend state={state} labels={{ ready: 'Send message', sending: 'Sending…', sent: 'Sent' }} onGone={() => setState('gone')} />
           </form>
         )}
       </main>
