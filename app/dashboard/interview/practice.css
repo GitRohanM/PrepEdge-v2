@@ -128,6 +128,10 @@
 .practice-attempts section { display: grid; align-content: start; gap: 14px; overflow-wrap: anywhere; }
 .room-theme .practice-attempts h2 { font-size: clamp(24px, 2.2vw, 32px); }
 .practice-attempts blockquote { padding: 16px 18px; border-radius: 6px; background: var(--lavender); white-space: pre-line; }
+.practice-attempts mark { padding-block: 2px; border-radius: 3px; background: linear-gradient(var(--voice), var(--voice)) no-repeat; color: #07183f; box-decoration-break: clone; -webkit-box-decoration-break: clone; animation: mark-new .7s .25s cubic-bezier(.2, .7, .2, 1) backwards; }
+@keyframes mark-new { from { background-size: 0 100%; color: inherit; } }
+@media (prefers-reduced-motion: reduce) { .practice-attempts mark { animation: none; } }
+.practice-added small { display: block; margin-top: 4px; font-size: 16px; color: var(--copy); }
 .practice-added { grid-column: 1 / -1; padding-top: 20px; border-top: 1px solid var(--rule); }
 
 @media (max-width: 900px) {
