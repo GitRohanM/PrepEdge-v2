@@ -44,7 +44,9 @@ export async function numbersByHand(userId, now = new Date()) {
       },
       dimensions: Object.fromEntries(skills.map(({ key }) => [key, mean(answers.map(answer => answer.evaluation?.[key]).filter(isScore))])),
       chart: scored.filter(({ date }) => isDated(date)).slice(0, 10).reverse().map(({ role, score, date }) => ({ role, score, date })),
-      weeks: Array.from({ length: 8 }, (_, i) => monday - 7 * (7 - i)).map(start => ({ start: new Date(start * DAY - IST), count: inWeek(start) })),
+      weeks: Array.from({ length: 12 }, (_, i) => monday - 7 * (11 - i)).map(start => ({
+        start: new Date(start * DAY - IST), days: [0, 1, 2, 3, 4, 5, 6].filter(i => start + i <= today).map(i => days.filter(day => day === start + i).length),
+      })),
       week: undated && !days.length ? null : { count: inWeek(monday), streak, today: weekday(today), active: Array.from({ length: 7 }, (_, i) => days.includes(monday + i)) },
     },
     scoreTrend: scored.slice(0, 100).reverse().map(({ role, score, date }) => ({ role, score, date })),

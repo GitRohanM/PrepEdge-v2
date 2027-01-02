@@ -11,34 +11,14 @@ import { Card } from '@/components/ui/PrepCard';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { SkillBreakdown } from '@/components/ui/skill-breakdown';
 import { FocusNext } from '@/components/student/practice-agenda';
+import { PracticeCalendar } from '@/components/student/practice-calendar';
 import { InterviewStats, ScoreChart } from '@/components/student/progress-panels';
-import { focusSkill, PRACTICE_ZONE } from '@/lib/practice/student-progress';
+import { focusSkill } from '@/lib/practice/student-progress';
 import { fetchWithSession } from '@/lib/fetch-with-session';
 import '../overview.css';
 import './analytics.css';
 
 const periods = [[5, 'Last 5'], [10, 'Last 10'], [100, 'All']];
-const weekLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: PRACTICE_ZONE });
-
-function Weeks({ weeks }) {
-  const most = Math.max(3, ...weeks.map(week => week.count));
-  return (
-    <Card>
-      <div className="panel-title"><h2>Interviews each week</h2></div>
-      <ol className="week-bars">
-        {weeks.map(({ start, count }, i) => {
-          const label = i === weeks.length - 1 ? 'This week' : weekLabel.format(new Date(start));
-          return (
-            <li key={start}>
-              <span className="sr-only">{i === weeks.length - 1 ? label : 'Week of ' + label}: </span>
-              <b>{count}</b><i style={{ height: (count / most) * 120 + 'px' }} /><small aria-hidden="true">{label}</small>
-            </li>
-          );
-        })}
-      </ol>
-    </Card>
-  );
-}
 
 function Roles({ roles }) {
   return (
@@ -103,7 +83,7 @@ export default function AnalyticsPage() {
             <FocusNext skill={focus} role={user?.role || data.recentSessions?.[0]?.role} />
           </div>
           <div className="practice-pair">
-            <Weeks weeks={progress.weeks || []} />
+            <PracticeCalendar weeks={progress.weeks || []} />
             <Roles roles={data.rolePerformance || []} />
           </div>
         </>}
