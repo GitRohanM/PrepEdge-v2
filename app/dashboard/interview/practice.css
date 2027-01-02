@@ -117,6 +117,10 @@
 
 /* Two answers to the same question */
 .practice-hint li { margin-top: 4px; }
+.practice-heard small { display: block; margin-top: 8px; font-size: 15px; color: var(--copy); }
+.practice-attempts .practice-heard { grid-column: 1 / -1; }
+.practice-heard > div:has(h3) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 6%; }
+.practice-attempts .practice-heard h3 { margin-bottom: 8px; font-family: inherit; font-size: 17px; font-weight: 700; letter-spacing: 0; }
 .practice-compare > header { gap: 28px; }
 .practice-compare > header span { margin-right: auto; font-weight: 450; }
 .practice-outcome .form-error { font-size: 16px; }
@@ -127,7 +131,7 @@
 .practice-added { grid-column: 1 / -1; padding-top: 20px; border-top: 1px solid var(--rule); }
 
 @media (max-width: 900px) {
-  .practice-attempts { grid-template-columns: minmax(0, 1fr); padding-block: 40px 64px; }
+  .practice-attempts, .practice-heard > div:has(h3) { grid-template-columns: minmax(0, 1fr); padding-block: 40px 64px; }
   .practice-setup { grid-template-columns: minmax(0, 1fr); }
   .practice-setup aside { display: none; }
   .practice-setup > div { padding: 0 20px 40px; }

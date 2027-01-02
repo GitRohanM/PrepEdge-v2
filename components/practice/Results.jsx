@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { Plus } from 'lucide-react';
 import { ScoreBars } from '@/components/student/score-bars';
+import { VoiceNotes } from '@/components/ui/VoiceNote';
 import LatticeLoader from '@/components/ui/react-bits/LatticeLoader';
 import { downloadReport, isEstimate, isUnscored, skillAverages, wasSkipped } from './round';
 
@@ -53,6 +54,7 @@ export function Results({ round, onAgain, onRetry, onCompare, onScore }) {
                 <details key={i}>
                   <summary><span>{question.text}</span><b>{waiting ? 'Not scored yet' : answered ? evaluation.score : evaluation ? 'Skipped' : 'Not answered'}</b><Plus size={20} aria-hidden="true" /></summary>
                   <div>
+                    {answered && <VoiceNotes recordings={question.recordings} label="Your answer" />}
                     {answered && <blockquote>{question.answer}</blockquote>}
                     {answered && <p>{evaluation.feedback}</p>}
                     {answered && evaluation.strengths?.length > 0 && <p><b>What worked:</b> {evaluation.strengths.join('; ')}</p>}

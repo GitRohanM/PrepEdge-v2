@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import InterviewPage from '@/app/dashboard/interview/page';
 import { useSearchParams } from 'next/navigation';
 import { useWorkspaceUser } from '@/components/layout/DashboardShell';
@@ -497,6 +497,63 @@ describe('voice answers', () => {
     await waitFor(() => expect(screen.getByLabelText('Your answer')).toHaveValue('Typed first. spoken words'));
     expect(calls('transcribe')[0][1].get('audio').name).toBe('recording.mp4');
     expect(track.stop).toHaveBeenCalled();
+  });
+
+  describe('can be heard again', () => {
+    const play = jest.fn(async function () { this.dispatchEvent(new Event('play')); });
+    beforeEach(() => {
+      URL.createObjectURL = jest.fn(() => 'blob:answer');
+      URL.revokeObjectURL = jest.fn();
+      jest.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(play);
+      jest.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function () { this.dispatchEvent(new Event('pause')); });
+    });
+    afterEach(() => { cleanup(); jest.restoreAllMocks(); delete URL.createObjectURL; delete URL.revokeObjectURL; });
+
+    async function speak(label = 'Your answer') {
+      press('Start recording');
+      fireEvent.click(await screen.findByRole('button', { name: 'Stop recording' }));
+      await waitFor(() => expect(screen.getByLabelText(label)).toHaveValue('my spoken answer'));
+      press('Submit');
+    }
+
+    test('after the feedback, next to a second try, and in the results', async () => {
+      const calls = server({ transcribe: { success: true, text: 'my spoken answer' } });
+      render(<InterviewPage />);
+      await takeSeat();
+      press('Use my voice');
+      await speak();
+      await screen.findByText('Clear answer.');
+      expect(within(screen.getByRole('group', { name: 'Your answer' })).getByRole('slider', { name: 'Position' })).toBeVisible();
+      press('Play');
+      expect(await screen.findByRole('button', { name: 'Pause' })).toBeVisible();
+
+      press('Try again');
+      await speak('Your new answer');
+      await screen.findByRole('heading', { name: 'Hear both answers' });
+      const [first, second] = ['First answer', 'New answer'].map(name => within(screen.getByRole('group', { name })));
+      fireEvent.click(first.getByRole('button', { name: 'Play' }));
+      await first.findByRole('button', { name: 'Pause' });
+      fireEvent.click(second.getByRole('button', { name: 'Play' })); // only one speaks at a time
+      await second.findByRole('button', { name: 'Pause' });
+      expect(first.getByRole('button', { name: 'Play' })).toBeVisible();
+
+      press('Next question');
+      press('Skip question');
+      fireEvent.click(await screen.findByRole('button', { name: 'See your results' }));
+      await screen.findByRole('heading', { name: 'You scored 72 out of 100.' });
+      expect(screen.getAllByRole('group', { name: 'Your answer', hidden: true })).toHaveLength(1); // not for the skipped one
+      expect(JSON.stringify(calls('answer'))).not.toMatch(/recording|audio/); // the sound is never sent along
+    });
+
+    test('but not for an answer from another tab', async () => {
+      server({ transcribe: { success: true, text: 'my spoken answer' }, answer: { success: true, evaluation, answer: 'What I typed there.' } });
+      render(<InterviewPage />);
+      await takeSeat();
+      press('Use my voice');
+      await speak();
+      await screen.findByText('Clear answer.');
+      expect(screen.queryByRole('group', { name: 'Your answer' })).not.toBeInTheDocument();
+    });
   });
 
   test('a failed transcription keeps the recording for another try', async () => {

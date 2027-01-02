@@ -14,7 +14,8 @@ export const initialRound = {
   config: defaultConfig,
   open: null, // an unfinished round found on the server
   sessionId: null,
-  questions: [], // { text, category, difficulty, answer, evaluation, retry: { answer, evaluation } }
+  questions: [], // { text, category, difficulty, answer, evaluation, recordings, retry: { answer, evaluation, recordings } }
+  spoken: [], // recordings for the answer on screen; they stay in this page and are never saved
   index: 0,
   skill: null,
   summary: null,
@@ -40,7 +41,7 @@ export function roundReducer(state, action) {
     case 'starting':
       return { ...state, phase: 'starting', error: '', limited: false };
     case 'started':
-      return { ...state, phase: 'question', open: null, sessionId: action.sessionId, questions: action.questions, index: 0, skill: action.skill || null, summary: null, error: '' };
+      return { ...state, phase: 'question', open: null, spoken: [], sessionId: action.sessionId, questions: action.questions, index: 0, skill: action.skill || null, summary: null, error: '' };
     case 'start-failed':
       return { ...state, phase: 'setup', error: action.error || '', limited: Boolean(action.limited) };
     case 'resume': {
@@ -49,7 +50,7 @@ export function roundReducer(state, action) {
       const next = nextUnanswered(questions);
       const retrying = Boolean(questions[action.retry]?.evaluation); // a second try was cut short
       return {
-        ...state, open: null, error: '', sessionId: open._id, questions,
+        ...state, open: null, error: '', spoken: [], sessionId: open._id, questions,
         config: {
           ...state.config, role: open.role || state.config.role, difficulty: open.difficulty || state.config.difficulty,
           count: questions.length, questionType: open.questionType || state.config.questionType,
@@ -64,7 +65,7 @@ export function roundReducer(state, action) {
       const { session, index } = action;
       const questions = session.answers.map(({ userAnswer, retry, ...answer }) => asked({ ...answer, answer: userAnswer, retry: retry && { answer: retry.userAnswer, evaluation: retry.evaluation } }));
       return {
-        ...state, phase: 'compare', open: null, error: '', sessionId: session._id, questions, index, summary: session.summary,
+        ...state, phase: 'compare', open: null, error: '', spoken: [], sessionId: session._id, questions, index, summary: session.summary,
         config: {
           ...state.config, role: session.role, difficulty: session.difficulty,
           count: questions.length, questionType: session.questionType || state.config.questionType,
@@ -73,14 +74,18 @@ export function roundReducer(state, action) {
     }
     case 'discarded':
       return { ...state, open: null, error: '' };
+    case 'spoke':
+      return { ...state, spoken: [...state.spoken, action.recording] };
     case 'submitting':
       return state.phase === 'question' ? { ...state, phase: 'submitting', error: '' } : state;
     case 'evaluated': {
-      const { answer, evaluation, aiLeft = null, notice = '' } = action;
+      const { answer, evaluation, aiLeft = null, notice = '', own = true } = action;
+      // A skipped question, or an answer from another tab, is not what these recordings say.
+      const recordings = own && answer !== SKIPPED ? state.spoken : [];
       return {
-        ...state, aiLeft, phase: state.retrying ? 'compare' : 'feedback', retrying: false, error: notice,
+        ...state, aiLeft, phase: state.retrying ? 'compare' : 'feedback', retrying: false, error: notice, spoken: [],
         questions: state.questions.map((question, i) => i !== action.index ? question
-          : state.retrying ? { ...question, retry: { answer, evaluation } } : { ...question, answer, evaluation }),
+          : state.retrying ? { ...question, retry: { answer, evaluation, recordings } } : { ...question, answer, evaluation, recordings }),
       };
     }
     case 'scoring':
@@ -93,15 +98,15 @@ export function roundReducer(state, action) {
     case 'scoring-failed':
       return { ...state, scoring: null, error: action.error };
     case 'retry':
-      return { ...state, phase: 'question', index: action.index ?? state.index, retrying: true, error: '' };
+      return { ...state, phase: 'question', index: action.index ?? state.index, retrying: true, spoken: [], error: '' };
     case 'compare':
       return { ...state, phase: 'compare', index: action.index, error: '' };
     case 'review': // leave a second try, or the comparison
-      return { ...state, phase: state.summary ? 'results' : reviewPhase(state.questions[state.index]), retrying: false, error: '' };
+      return { ...state, phase: state.summary ? 'results' : reviewPhase(state.questions[state.index]), retrying: false, spoken: [], error: '' };
     case 'submit-failed':
       return { ...state, phase: 'question', error: action.error };
     case 'next':
-      return { ...state, phase: 'question', index: state.index + 1, error: '' };
+      return { ...state, phase: 'question', index: state.index + 1, spoken: [], error: '' };
     case 'finishing':
       return { ...state, phase: 'finishing', error: '' };
     case 'finished':

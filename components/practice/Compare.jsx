@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { VoiceNotes } from '@/components/ui/VoiceNote';
 import { ScoreBlocks, SkillChanges } from '@/components/student/score-blocks';
 import { DEMO, MAIN_SITE } from '@/lib/demo/mode';
 import { AILeft } from './Question';
@@ -31,6 +32,7 @@ export function Compare({ round, onRetry, onNext, onFinish, onBack }) {
   const { fair, change, skills, added } = compareAttempts(question);
   const heading = useRef(null);
   const last = index === questions.length - 1;
+  const spoken = [['First answer', question.recordings], ['New answer', retry.recordings]].filter(([, recordings]) => recordings?.length);
   const finishing = phase === 'finishing';
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [retry]);
 
@@ -64,6 +66,13 @@ export function Compare({ round, onRetry, onNext, onFinish, onBack }) {
           {fair && <SkillChanges skills={skills} />}
         </section>
         <div className="wrap practice-attempts">
+          {spoken.length > 0 && (
+            <section className="practice-heard">
+              <h2>{spoken.length > 1 ? 'Hear both answers' : 'Hear your answer'}</h2>
+              <div>{spoken.map(([name, recordings]) => <div key={name}><h3>{name}</h3><VoiceNotes recordings={recordings} label={name} /></div>)}</div>
+              <small>Only on this page, until you leave or refresh it.</small>
+            </section>
+          )}
           <Attempt title="First answer" answer={question.answer} evaluation={question.evaluation} />
           <Attempt title="New answer" answer={retry.answer} evaluation={retry.evaluation} />
           {fair && added.length > 0 && <p className="practice-added"><b>New points you covered:</b> {added.join(', ')}</p>}

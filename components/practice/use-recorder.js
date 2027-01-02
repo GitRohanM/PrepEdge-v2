@@ -15,8 +15,9 @@ const FORMATS = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
  * `wordsProblem` explains why there are none. When `soon` comes on, the student is about to speak, so live
  * words are made ready once. Most answers need one recording, and every connection counts toward an hourly
  * limit, so for another one call `getReady` when they reach for the button.
+ * `onRecording` gets { audio, seconds, levels } once its words are in the answer, so the student can hear it again.
  */
-export function useRecorder({ onText, live = false, soon = false }) {
+export function useRecorder({ onText, onRecording, live = false, soon = false }) {
   const [status, setStatus] = useState('idle');
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState('');
@@ -28,8 +29,8 @@ export function useRecorder({ onText, live = false, soon = false }) {
   const alive = useRef(true);
   const upload = useRef(null);
   const exit = useRef(null); // resolves after the transcript has reached the draft
-  const latest = useRef(onText);
-  useEffect(() => { latest.current = onText; });
+  const latest = useRef({ onText, onRecording });
+  useEffect(() => { latest.current = { onText, onRecording }; });
 
   const release = useCallback(() => {
     const { stream, context, preview } = active.current || {};
@@ -39,7 +40,8 @@ export function useRecorder({ onText, live = false, soon = false }) {
     active.current = null;
   }, []);
 
-  const transcribe = useCallback(async audio => {
+  const transcribe = useCallback(async recording => {
+    const { audio } = recording;
     setStatus('transcribing');
     setFailedAudio(null);
     setError('');
@@ -54,11 +56,12 @@ export function useRecorder({ onText, live = false, soon = false }) {
       if (!alive.current) return;
       if (!data.success || !data.text) throw new Error(data.message);
       setWords('');
-      const saved = latest.current(data.text);
+      const saved = latest.current.onText(data.text);
+      latest.current.onRecording?.(recording);
       exit.current?.(saved);
     } catch (problem) {
       if (!alive.current) return;
-      setFailedAudio(audio);
+      setFailedAudio(recording);
       setError(controller.signal.aborted ? 'Transcription timed out. Your recording is still here.'
         : problem.message || 'We couldn’t turn that into text. Try again, or type your answer.');
       exit.current?.(false);
@@ -114,15 +117,18 @@ export function useRecorder({ onText, live = false, soon = false }) {
     try {
       const mimeType = FORMATS.find(format => MediaRecorder.isTypeSupported(format));
       const recorder = new MediaRecorder(stream, { ...(mimeType && { mimeType }), audioBitsPerSecond: 32000 });
-      const chunks = [];
+      const chunks = [], levels = [];
+      let started;
       recorder.ondataavailable = event => {
         if (!event.data.size) return;
         chunks.push(event.data);
+        levels.push(level());
         active.current?.preview?.send(event.data);
       };
       recorder.onstop = () => {
+        const seconds = (performance.now() - started) / 1000;
         release();
-        if (alive.current) transcribe(new Blob(chunks, { type: recorder.mimeType || mimeType || 'audio/webm' }));
+        if (alive.current) transcribe({ audio: new Blob(chunks, { type: recorder.mimeType || mimeType || 'audio/webm' }), seconds, levels });
       };
       active.current = { stream, recorder };
       if (typeof AudioContext !== 'undefined') {
@@ -134,6 +140,7 @@ export function useRecorder({ onText, live = false, soon = false }) {
         Object.assign(active.current, { context, analyser });
       }
       recorder.start(100); // small pieces, so live words don't wait for a big one to fill up
+      started = performance.now();
       setSeconds(0);
       setStatus('recording');
       if (live) active.current.preview = startLiveWords({
@@ -152,7 +159,8 @@ export function useRecorder({ onText, live = false, soon = false }) {
   /** Uses the live preview when the recording could not be transcribed. */
   function keepWords() {
     discardRecording();
-    latest.current(words);
+    latest.current.onText(words);
+    latest.current.onRecording?.(failedAudio);
   }
 
   /** Loudness from 0 to 1, read by the voice meter while recording. */

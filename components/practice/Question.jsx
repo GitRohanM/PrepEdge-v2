@@ -11,6 +11,7 @@ import { useRecorder } from './use-recorder';
 import LatticeLoader from '@/components/ui/react-bits/LatticeLoader';
 import { DEMO } from '@/lib/demo/mode';
 import { SKIPPED } from '@/lib/practice/practice-answers';
+import { VoiceNotes } from '@/components/ui/VoiceNote';
 import SignalOrb from '@/components/ui/react-bits/SignalOrb';
 import { topicName } from '@/lib/wording';
 import { MAX_ANSWER, SUGGESTED_SECONDS, isEstimate, isUnscored, liveWordsWanted, readDraft, retryDraft, saveDraft, saveLiveWordsWanted, wasSkipped } from './round';
@@ -37,7 +38,7 @@ export function AILeft({ left }) {
 }
 
 /** One question, from the candidate's chair. Mount it with a new key for each question. */
-export function Question({ owner, round, onMode, onSubmit, onNext, onFinish, onRetry, onKeep, onScore }) {
+export function Question({ owner, round, onMode, onSubmit, onNext, onFinish, onRetry, onKeep, onScore, onRecording }) {
   const router = useRouter();
   const { phase, sessionId, questions, index, config, skill, error, retrying, scoring, aiLeft } = round;
   const question = questions[index];
@@ -72,7 +73,7 @@ export function Question({ owner, round, onMode, onSubmit, onNext, onFinish, onR
     return saved;
   }
 
-  const recorder = useRecorder({ live: canShowWords && showWords, soon: voice && answering, onText: spoken => write(text ? text.trimEnd() + ' ' + spoken : spoken) });
+  const recorder = useRecorder({ live: canShowWords && showWords, soon: voice && answering, onRecording, onText: spoken => write(text ? text.trimEnd() + ' ' + spoken : spoken) });
   const listening = recorder.status === 'recording';
   const recording = recorder.status !== 'idle';
   const pendingSpeech = listening || recorder.status === 'transcribing';
@@ -159,6 +160,7 @@ export function Question({ owner, round, onMode, onSubmit, onNext, onFinish, onR
             <div className="practice-feedback">
               <h2 ref={feedback} tabIndex={-1}>{wasSkipped(question) ? 'Skipped' : unscored ? 'Not scored yet' : 'Your feedback'}</h2>
               <Feedback question={question} />
+              {question.recordings?.length > 0 && <div className="practice-heard"><h3>Hear your answer</h3><VoiceNotes recordings={question.recordings} label="Your answer" /><small>Only on this page, until you leave or refresh it.</small></div>}
               {!wasSkipped(question) && <details><summary>Your answer</summary><p>{question.answer}</p></details>}
               {!wasSkipped(question) && !unscored && <AILeft left={aiLeft} />}
             </div>
