@@ -5,7 +5,7 @@ import { POST as analyze } from '@/app/api/resume/analyze/route';
 import { DELETE as deleteResume, GET as pastResumes } from '@/app/api/resume/history/route';
 import { eraseResumeText, resumesWithText } from '@/lib/site/data-check';
 import { GET as conversation, POST as coach } from '@/app/api/users/coach/route';
-import { GET as openPlan, POST as makePlan } from '@/app/api/users/study-plan/route';
+import { GET as openPlan, POST as makePlan, PUT as tickTask } from '@/app/api/users/study-plan/route';
 import { CoachMemory, Resume, Session, User } from '@/lib/models';
 import { currentUsageDay, currentUsagePeriod } from '@/lib/payments/plans';
 import { applyRateLimit } from '@/lib/rate-limit';
@@ -418,6 +418,28 @@ describe('study plan', () => {
     fail();
     expect(await make('Frontend Engineer')).toMatchObject({ status: 503, success: false, message: expect.stringContaining('haven’t changed') });
     expect(await account()).toMatchObject({ role: 'Data Scientist', studyPlan: saved });
+  });
+
+  test('ticks belong to one plan: an old tab can’t tick a task of a newer one', async () => {
+    const tick = async body => read(await tickTask(new Request('https://example.invalid/api', { method: 'PUT', body: JSON.stringify({ day: 0, task: 0, text: 'Read', done: true, ...body }) })));
+    const ticked = async () => (await account()).studyPlan.done;
+    await Promise.all([tick(), tick()]);
+    expect(await ticked()).toEqual(['0-0']);
+    expect((await open()).plan.done).toEqual(['0-0']);
+    expect(await tick({ done: false })).toMatchObject({ status: 200 });
+    expect(await ticked()).toEqual([]);
+    for (const wrong of [{ text: 'Practise' }, { task: 1 }, { day: 5 }]) expect(await tick(wrong)).toMatchObject({ status: 409, success: false });
+    for (const wrong of [{ day: -1 }, { day: '0.tasks' }, { task: 1.5 }, { done: 'yes' }, { text: { $ne: '' } }]) expect(await tick(wrong)).toMatchObject({ status: 400, success: false });
+    expect(await ticked()).toEqual([]);
+
+    await tick();
+    await practise(3);
+    says(JSON.stringify(fresh));
+    await make('Frontend Engineer');
+    expect(await ticked()).toBeUndefined();
+    expect((await tick()).status).toBe(409);
+    await User.updateOne({ _id: mockUserId }, { plan: 'free' });
+    expect((await tick({ text: 'Practise' })).status).toBe(402);
   });
 
   test('a new one is saved together with its role, and is built from the student’s own weakest skills', async () => {

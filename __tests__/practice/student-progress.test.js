@@ -29,9 +29,9 @@ test('numbered day ranges and named days use the weekly plan without filling gap
     { day: 'Day 1-2', tasks: ['Study hooks'] }, { day: 'Days 5–6', tasks: ['Build a demo'] },
     { day: 'Sunday', tasks: ['Mock interview'] },
   ] };
-  expect(todaysTasks(plan, monday)).toEqual(['Study hooks']);
-  expect(todaysTasks(plan, ago(1))).toEqual(['Mock interview']);
-  expect(todaysTasks(plan, ago(-4 * 1440))).toEqual(['Build a demo']);
+  expect(todaysTasks(plan, monday)).toMatchObject([{ text: 'Study hooks' }]);
+  expect(todaysTasks(plan, ago(1))).toMatchObject([{ text: 'Mock interview' }]);
+  expect(todaysTasks(plan, ago(-4 * 1440))).toMatchObject([{ text: 'Build a demo' }]);
   expect(todaysTasks(plan, ago(-3 * 1440))).toEqual([]);
   expect(todaysTasks(null)).toEqual([]);
 });

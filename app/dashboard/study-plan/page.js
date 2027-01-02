@@ -4,6 +4,9 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
+import { ProgressBar } from '@/components/ui/ProgressBar';
+import SpringCheck from '@/components/ui/react-bits/SpringCheck';
+import { usePlanTicks } from '@/components/student/use-plan-ticks';
 import LatticeLoader from '@/components/ui/react-bits/LatticeLoader';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { PRACTICE_ROLES } from '@/lib/practice/practice-roles';
@@ -41,7 +44,7 @@ function RolePicker({ current, hasPlan, error, onCreate, onCancel }) {
       </fieldset>
       {choice === 'other' && <label className="tool-field">Role name<input required maxLength={80} value={other} placeholder="For example, iOS Developer" onChange={event => setOther(event.target.value)} /></label>}
       {error && <p className="form-error" role="alert">{error}</p>}
-      <p>We use your last five interviews to choose topics. This also becomes the target role in your profile.{hasPlan && ' Your current plan will be replaced.'}</p>
+      <p>We use your last five interviews to choose topics. This also becomes the target role in your profile.{hasPlan && ' Your current plan and its ticks will be replaced.'}</p>
       <div>
         <button type="submit" className="ink-button" disabled={!role}>Create my plan</button>
         {hasPlan && <button type="button" className="ink-button outline-button" onClick={onCancel}>Keep my current plan</button>}
@@ -50,17 +53,22 @@ function RolePicker({ current, hasPlan, error, onCreate, onCancel }) {
   );
 }
 
-function Plan({ plan, role, onChange }) {
+function Plan({ plan, ticks, role, onChange }) {
+  const { isDone, count, tick, error } = ticks;
+  const total = (plan.weekPlan || []).reduce((sum, day) => sum + (day.tasks?.length || 0), 0);
   return (
     <>
       <section className="plan-band">
         <div>
           <h1>Your plan for the week</h1>
           <p>Preparing for {role}.{plan.estimatedReadyDate && <> Estimated readiness: {plan.estimatedReadyDate}</>}</p>
+          {total > 0 && <div className="plan-progress"><p><b>{count} of {total}</b> tasks done</p>
+            <ProgressBar label="Tasks done" value={Math.round(100 * count / total)} color="var(--voice)" /></div>}
           <button type="button" className="ink-button light-button" onClick={onChange}>Make a new plan</button>
         </div>
         {plan.priorityTopics?.length > 0 && <div><h2>Focus on these</h2><ul>{plan.priorityTopics.map((topic, i) => <li key={i}>{topicName(topic)}</li>)}</ul></div>}
       </section>
+      {error && <p className="form-error" role="alert">{error}</p>}
       <ol className="plan-days">
         {(plan.weekPlan || []).map((day, i) => {
           const today = coversToday(day.day);
@@ -69,7 +77,7 @@ function Plan({ plan, role, onChange }) {
               <p>{day.day}{today && <b>Today</b>}</p>
               <div>
                 <h2>{day.focus}</h2>
-                <ul>{day.tasks?.map((task, j) => <li key={j}>{task}</li>)}</ul>
+                <ul>{day.tasks?.map((task, j) => <li key={j}><SpringCheck label={task} checked={isDone(i, j)} onChange={ticked => tick(i, j, task, ticked)} /></li>)}</ul>
                 {day.resources?.length > 0 && (
                   <p className="plan-resources"><span className="sr-only">Resources:</span>
                     {day.resources.map((name, j) => {
@@ -91,6 +99,7 @@ export default function StudyPlanPage() {
   // view: checking, locked, no-sessions, choosing, creating, plan or failed
   const [view, setView] = useState('checking');
   const [plan, setPlan] = useState(null);
+  const ticks = usePlanTicks(plan); // here, so they stay while the student looks at the roles
   const [role, setRole] = useState('');
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -133,7 +142,7 @@ export default function StudyPlanPage() {
     }
   }
 
-  if (view === 'plan') return <div className="tool-page"><Plan plan={plan} role={role} onChange={() => setView('choosing')} /></div>;
+  if (view === 'plan') return <div className="tool-page"><Plan plan={plan} ticks={ticks} role={role} onChange={() => setView('choosing')} /></div>;
   return (
     <div className="tool-page">
       <h1>Study plan</h1>

@@ -282,6 +282,31 @@ describe('study plan', () => {
     expect(screen.getByRole('heading', { name: 'Databases' })).toBeVisible();
   });
 
+  test('a ticked task is saved and stays ticked, and goes back when it could not be saved', async () => {
+    let fails = false;
+    reply((url, { method }) => json(method === 'PUT' ? { success: !fails, message: 'Your plan has changed.' } : { success: true, hasSessions: true, currentRole: 'Backend Engineer', plan }));
+    render(<StudyPlanPage />);
+    const task = () => screen.getByRole('checkbox', { name: 'Read about indexes' });
+    await screen.findByText('Preparing for Backend Engineer.');
+    expect(screen.getByRole('progressbar', { name: 'Tasks done' })).toHaveAttribute('aria-valuenow', '0');
+    fireEvent.click(task());
+    expect(task()).toBeChecked();
+    expect(screen.getByText('1 of 1')).toBeVisible();
+    expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toEqual({ day: 0, task: 0, text: 'Read about indexes', done: true });
+    fireEvent.click(task()); // the first click is still being saved
+    expect(fetch.mock.calls.filter(([, options]) => options?.method === 'PUT')).toHaveLength(1);
+    await waitFor(() => expect(task()).toBeChecked());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Make a new plan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep my current plan' }));
+    expect(task()).toBeChecked();
+
+    fails = true;
+    await act(async () => fireEvent.click(task()));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your plan has changed.');
+    expect(task()).toBeChecked();
+  });
+
   test('another role is sent as typed', async () => {
     reply((url, { method }) => json(method !== 'POST' ? { success: true, hasSessions: true, currentRole: 'Software Developer' } : { success: true, plan }));
     render(<StudyPlanPage />);

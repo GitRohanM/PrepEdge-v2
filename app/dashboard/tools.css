@@ -96,9 +96,10 @@
 .plan-days > li > p { font-weight: 700; font-size: 18px; }
 .plan-days > li > p b { display: block; width: fit-content; margin-top: 6px; padding: 2px 10px; border-radius: 4px; background: var(--grape); color: var(--paper); font-size: 14px; }
 .plan-days h2 { font-size: 22px; line-height: 1.2; }
-.plan-days ul { margin-top: 10px; padding-left: 20px; list-style: disc; font-size: 17px; }
-.plan-days ul li { padding-block: 3px; }
-.plan-days ul li::marker { color: var(--grape); }
+.plan-days ul { margin-top: 6px; font-size: 17px; }
+.plan-progress { max-width: 340px; }
+.plan-progress p { margin-bottom: 8px; }
+.plan-progress .progress-track { background: #ffffff2e; }
 .plan-resources { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 12px; }
 .plan-resources a { display: inline-flex; align-items: center; min-height: 32px; font-weight: 600; color: var(--grape); text-decoration: underline; text-underline-offset: 4px; }
 
