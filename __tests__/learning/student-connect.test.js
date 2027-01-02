@@ -156,6 +156,17 @@ describe('community', () => {
     expect(card.getByLabelText('Your reply')).toHaveValue('Thanks');
   });
 
+  test('a vote counts at once, and goes back when it could not be saved', async () => {
+    serve((url, method) => method === 'PUT' ? { success: false, message: 'Try later.' } : page('posts', [post]));
+    render(<CommunityPage />);
+    const card = within(await screen.findByRole('article', { name: 'How do I start?' }));
+    fireEvent.click(card.getByRole('button', { name: 'Helpful, 2' }));
+    expect(card.getByRole('button', { name: 'Helpful, 3' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await card.findByRole('alert')).toHaveTextContent('Try later.');
+    expect(card.getByRole('button', { name: 'Helpful, 2' })).toHaveAttribute('aria-pressed', 'false');
+    expect(card.getByRole('button', { name: 'Read and see 1 reply' })).toBeVisible();
+  });
+
   test('has no sample people or numbers, and a new post appears', async () => {
     serve((url, method) => method === 'POST' ? { success: true, post: { ...post, title: 'New question', replies: [] } } : page('posts', []));
     render(<CommunityPage />);
