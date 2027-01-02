@@ -31,7 +31,7 @@ export function Progress() {
             alt="Four stacks of yellow blocks on the blue table, one for each skill" />
           <Image src="/landing/room/results-first.webp" width={1600} height={900} unoptimized alt="" className={attempt ? 'is-hidden' : undefined} />
           {/* A longer fade would let the rolling digits run over the names below them. */}
-          <ul aria-live="polite">
+          <ul aria-live="polite" data-attempt={attempt}>
             {skills.map(({ name, scores, left, top }) => (
               <li key={name} style={{ left: left + '%', top: top[attempt] + '%' }}><b><Counter value={scores[attempt]} fontSize="inherit" bounce={0} intro={false} fade={0.08} /></b> {name}</li>
             ))}
