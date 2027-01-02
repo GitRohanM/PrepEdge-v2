@@ -9,6 +9,7 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { Card } from '@/components/ui/PrepCard';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { SkillBreakdown } from '@/components/ui/skill-breakdown';
+import { FirstSteps } from '@/components/student/first-steps';
 import { FocusNext, PracticeAgenda } from '@/components/student/practice-agenda';
 import { InterviewStats, ScoreChart, WeeklyGoal } from '@/components/student/progress-panels';
 import { RecentInterviews } from '@/components/student/recent-interviews';
@@ -41,7 +42,7 @@ export default function DashboardPage() {
     return () => controller.abort();
   }, [attempt]);
 
-  const { stats, studentProgress: progress, recentSessions = [] } = data || {};
+  const { stats, studentProgress: progress, recentSessions = [], firstSteps } = data || {};
   const firstName = user?.name?.trim().split(' ')[0];
   const role = user?.role || recentSessions[0]?.role;
   const focus = focusSkill(progress?.dimensions);
@@ -57,6 +58,7 @@ export default function DashboardPage() {
         </section>
         {progress ? <FocusNext skill={focus} role={role} /> : !failed && <SkeletonCard label="Loading practice suggestion" />}
       </div>
+      {firstSteps && <FirstSteps owner={user?._id} done={{ ...firstSteps, role: Boolean(user?.role) }} />}
       {failed ? <ErrorCard message="We couldn’t load your progress." onRetry={() => { setFailed(false); setAttempt(n => n + 1); }} /> :
         progress ? <InterviewStats total={stats.totalSessions} progress={progress} /> : (
           <div role="status" aria-label="Loading your progress" className="metric-grid">

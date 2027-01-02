@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import AnalyticsPage from '@/app/dashboard/analytics/page';
 import DashboardPage from '@/app/dashboard/page';
 import { studentProgress } from '@/lib/practice/student-progress';
@@ -23,6 +23,37 @@ test('a new student is welcomed and led to a first interview', async () => {
   expect(await screen.findByRole('heading', { name: 'Skill breakdown' })).toBeVisible();
   expect(screen.queryByText(/NaN|undefined|null/)).toBeNull();
   for (const link of screen.getAllByRole('link', { name: 'Set up an interview' })) expect(link).toHaveAttribute('href', '/dashboard/interview');
+});
+
+describe('the first steps', () => {
+  beforeEach(() => { localStorage.clear(); mockUser = { _id: 'u1', name: 'Asha Rao', role: 'Backend Engineer' }; });
+
+  test('lead to what is still open, and stay hidden for this student only', async () => {
+    overview.firstSteps = { interview: true, secondTry: false, resume: false };
+    render(<DashboardPage />);
+    expect(await screen.findByText('2 of 4 done')).toBeVisible();
+    expect(screen.getByRole('progressbar', { name: 'First steps done' })).toHaveAttribute('aria-valuenow', '50');
+    expect(screen.queryByRole('link', { name: 'Finish a practice interview' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Improve one answer' }).closest('li')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByRole('link', { name: 'Check your resume' })).toHaveAttribute('href', '/dashboard/resume');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide first steps' }));
+    expect(screen.queryByText('Your first steps')).toBeNull();
+
+    for (const [id, count] of [['u1', 0], ['u2', 1]]) {
+      cleanup();
+      mockUser = { ...mockUser, _id: id };
+      render(<DashboardPage />);
+      await screen.findByRole('heading', { name: 'Skill breakdown' });
+      expect([id, screen.queryAllByText('Your first steps').length]).toEqual([id, count]);
+    }
+  });
+
+  test.each([['everything is done', { interview: true, secondTry: true, resume: true }], ['the student is not new', null]])('are gone when %s', async (name, done) => {
+    overview.firstSteps = done;
+    render(<DashboardPage />);
+    await screen.findByRole('heading', { name: 'Skill breakdown' });
+    expect(screen.queryByText('Your first steps')).toBeNull();
+  });
 });
 
 test('analytics without interviews says how to start', async () => {
