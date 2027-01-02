@@ -8,6 +8,7 @@ import { Confirm } from '@/components/practice/Confirm';
 import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { RichText } from '@/components/student/rich-text';
+import GradualBlur from '@/components/ui/react-bits/GradualBlur';
 import LatticeLoader from '@/components/ui/react-bits/LatticeLoader';
 import { PlansLink } from '@/components/ui/plans-link';
 import SignalOrb from '@/components/ui/react-bits/SignalOrb';
@@ -129,26 +130,29 @@ export default function CoachPage() {
         {messages.length > 0 && <button type="button" className="text-link" disabled={replying} onClick={() => setClearing(true)}>Clear conversation</button>}
       </header>
 
-      <div className="coach-messages" ref={list} onScroll={({ currentTarget: pane }) => { if (Math.abs(pane.scrollTop - settledAt.current) > 40) following.current = false; }}>
-        {history === 'loading' && <SkeletonCard label="Loading your conversation" />}
-        {history === 'failed' && <ErrorCard compact message="We couldn’t load your conversation." onRetry={() => { setHistory('loading'); setAttempt(n => n + 1); }} />}
-        {history === 'ready' && !messages.length && (
-          <div className="coach-start">
-            <h2>What do you want to get better at?</h2>
-            <p>Ask about a topic, or paste an interview answer and ask how to improve it.</p>
-            <div>{topics.map(topic => <button type="button" key={topic} onClick={() => send(topic)}>{topic}</button>)}</div>
-          </div>
-        )}
-        {/* While it is busy, screen readers wait and then read the whole reply once. */}
-        <div role="log" aria-label="Conversation" aria-busy={replying}><ol>
-          {messages.map(({ role, content }, i) => (
-            <li key={i} className={role === 'user' ? 'from-you' : 'from-coach'}>
-              <span className="sr-only">{role === 'user' ? 'You said' : 'Coach said'}</span>
-              {role === 'user' ? <p>{content}</p> : <RichText text={content} />}
-            </li>
-          ))}
-        </ol></div>
-        {replying && messages.at(-1)?.role === 'user' && <p className="coach-thinking" role="status"><LatticeLoader label="Your coach is thinking…" /></p>}
+      <div className="coach-pane">
+        <div className="coach-messages" ref={list} onScroll={({ currentTarget: pane }) => { if (Math.abs(pane.scrollTop - settledAt.current) > 40) following.current = false; }}>
+          {history === 'loading' && <SkeletonCard label="Loading your conversation" />}
+          {history === 'failed' && <ErrorCard compact message="We couldn’t load your conversation." onRetry={() => { setHistory('loading'); setAttempt(n => n + 1); }} />}
+          {history === 'ready' && !messages.length && (
+            <div className="coach-start">
+              <h2>What do you want to get better at?</h2>
+              <p>Ask about a topic, or paste an interview answer and ask how to improve it.</p>
+              <div>{topics.map(topic => <button type="button" key={topic} onClick={() => send(topic)}>{topic}</button>)}</div>
+            </div>
+          )}
+          {/* While it is busy, screen readers wait and then read the whole reply once. */}
+          <div role="log" aria-label="Conversation" aria-busy={replying}><ol>
+            {messages.map(({ role, content }, i) => (
+              <li key={i} className={role === 'user' ? 'from-you' : 'from-coach'}>
+                <span className="sr-only">{role === 'user' ? 'You said' : 'Coach said'}</span>
+                {role === 'user' ? <p>{content}</p> : <RichText text={content} />}
+              </li>
+            ))}
+          </ol></div>
+          {replying && messages.at(-1)?.role === 'user' && <p className="coach-thinking" role="status"><LatticeLoader label="Your coach is thinking…" /></p>}
+        </div>
+        <GradualBlur pane={list} />
       </div>
 
       {(error || unsent) && (
