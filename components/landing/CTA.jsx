@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import DepthText from '@/components/ui/react-bits/DepthText';
 import { DEMO_LINK } from '@/lib/demo/mode';
 
 export function RoomActions({ dashboardHref, onSeat, seatRef }) {
@@ -22,7 +23,7 @@ export function CTA({ dashboardHref, onSeat }) {
   return (
     <section className="empty-chair" aria-labelledby="chair-title">
       <div className="wrap">
-        <h2 id="chair-title">The chair is empty.</h2>
+        <h2 id="chair-title"><DepthText>The chair is empty.</DepthText></h2>
         <RoomActions dashboardHref={dashboardHref} onSeat={onSeat} />
       </div>
     </section>

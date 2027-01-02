@@ -1,0 +1,8 @@
+/* The light comes from the upper left, as in the pictures of the room. */
+.depth-text {
+  --turn-x: 0; --turn-y: 0;
+  --x: calc((.006 - var(--turn-x) * .004) * 1em); --y: calc((.007 - var(--turn-y) * .003) * 1em);
+  --side: #8292c9;
+  display: inline-block; letter-spacing: -.005em; color: #fff8f0; transform: perspective(900px) rotateX(calc(var(--turn-y) * -5deg)) rotateY(calc(var(--turn-x) * 7deg));
+  transition: transform .3s ease-out, text-shadow .3s ease-out;
+}
