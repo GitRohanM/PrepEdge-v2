@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { FormDialog } from '@/components/ui/form-dialog';
 import { JobDetails } from '@/components/ui/job-details';
+import RubberSegment from '@/components/ui/react-bits/RubberSegment';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { LoadMore, usePagedList, useSettled } from '@/components/ui/use-paged-list';
 import { problemClass } from '@/lib/demo/mode';
@@ -172,10 +173,8 @@ export default function JobBoardPage() {
   return (
     <div className="tool-page connect-page">
       <header><div><h1>Jobs</h1><p>Openings posted by companies on PrepEdge.</p></div></header>
-      <div className="view-switch" role="group" aria-label="Show">
-        <button type="button" aria-pressed={view === 'openings'} onClick={() => setView('openings')}>Openings</button>
-        <button type="button" aria-pressed={view === 'applications'} onClick={() => setView('applications')}>Your applications{applications.total > 0 && ` (${applications.total})`}</button>
-      </div>
+      <RubberSegment className="view-switch" label="Show" value={view} onChange={setView}
+        items={[['openings', 'Openings'], ['applications', 'Your applications' + (applications.total > 0 ? ` (${applications.total})` : '')]]} />
       {view === 'openings' ? <Openings applications={applications} /> : <Applications applications={applications} onBrowse={() => setView('openings')} />}
     </div>
   );

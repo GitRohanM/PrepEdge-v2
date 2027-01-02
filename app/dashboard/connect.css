@@ -4,14 +4,11 @@
 .connect-page > header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 24px; margin-bottom: 26px; }
 .connect-page > header p { margin-top: 10px; font-size: 18px; color: var(--copy); }
 .connect-notice:not(:empty) { margin-bottom: 22px; padding: 14px 18px; border-radius: 6px; background: var(--lavender); font-weight: 600; }
+.view-switch { margin-bottom: 28px; }
 .connect-filters { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 30px; }
 .connect-filters .tool-field { flex: 0 1 230px; }
 .connect-filters .is-wide { flex: 1 1 300px; }
 .connect-filters input::placeholder { color: var(--copy); opacity: 1; }
-.view-switch { display: flex; flex-wrap: wrap; gap: 28px; margin-bottom: 28px; border-bottom: 1px solid var(--rule); }
-.view-switch button { min-height: 48px; margin-bottom: -1px; border-bottom: 3px solid transparent; font-size: 17px; font-weight: 600; color: var(--copy); }
-.view-switch button:hover { color: var(--ink); }
-.view-switch button[aria-pressed=true] { border-color: var(--grape); color: var(--grape); }
 
 .connect-list > li { padding: 24px 0; border-top: 1px solid var(--rule); }
 .connect-list > li:last-child { border-bottom: 1px solid var(--rule); }

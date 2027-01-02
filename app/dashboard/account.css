@@ -17,10 +17,6 @@
 .unconfirmed div { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0 12px; }
 .offers-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-bottom: 26px; }
 .offers-title h2 { font-size: 28px; }
-.cycle { display: flex; border: 2px solid var(--grape); border-radius: 6px; overflow: hidden; }
-.cycle button { min-height: 46px; padding: 8px 18px; font-weight: 700; color: var(--grape); }
-.cycle button[aria-pressed=true] { background: var(--grape); color: var(--paper); }
-.cycle button:focus-visible { outline-offset: -5px; }
 .offers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
 .offers article { display: flex; flex-direction: column; align-items: flex-start; padding-top: 18px; border-top: 4px solid var(--grape); }
 .offers h3 { font-size: 22px; }
