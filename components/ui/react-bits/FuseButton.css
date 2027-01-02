@@ -1,0 +1,9 @@
+.fuse-button { display: inline-flex; align-items: center; gap: 8px; }
+.fuse-button[data-phase=armed]:hover { text-decoration: none; } /* it would also underline the number */
+.fuse-clock { position: relative; display: grid; place-items: center; width: 24px; height: 24px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fuse-clock svg { position: absolute; inset: 0; fill: none; stroke: currentColor; stroke-width: 2; transform: rotate(-90deg); }
+.fuse-clock circle:first-child { opacity: .22; }
+.fuse-clock circle:last-child { stroke-dasharray: 1; animation: fuse-burn linear forwards; }
+@keyframes fuse-burn { to { stroke-dashoffset: 1; } }
+/* The number is enough without the moving ring. */
+@media (prefers-reduced-motion: reduce) { .fuse-clock circle:last-child { display: none; } }

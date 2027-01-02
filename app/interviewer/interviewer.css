@@ -43,6 +43,7 @@
 .time-days ul li { display: flex; align-items: center; gap: 16px; min-height: 48px; padding: 2px 16px; border: 1.5px solid var(--rule); border-radius: 6px; font-weight: 600; }
 .time-days ul li[data-booked=true] { background: var(--lavender); border-color: transparent; }
 .time-days b { color: var(--grape); }
+.time-days ul li:has([data-phase=armed], [data-phase=busy]) > span:first-child { color: var(--copy); text-decoration: line-through; }
 
 @media (max-width: 760px) {
   .next-session > div:last-child { justify-content: flex-start; }
