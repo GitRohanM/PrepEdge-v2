@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import { useState } from 'react';
+import Counter from '@/components/ui/react-bits/Counter';
 
 // left/top place each label above its blocks in the pictures, as a percentage of the 16:9 frame.
 // The scores also set the block heights in tools/interview-room/room.py, so change both together.
@@ -35,7 +36,7 @@ export function Progress() {
           <Image src="/landing/room/results-first.webp" width={1600} height={900} unoptimized alt="" className={attempt ? 'is-hidden' : undefined} />
           <ul aria-live="polite">
             {skills.map(({ name, scores, left, top }) => (
-              <li key={name} style={{ left: left + '%', top: top[attempt] + '%' }}><b>{scores[attempt]}</b> {name}</li>
+              <li key={name} style={{ left: left + '%', top: top[attempt] + '%' }}><b><Counter value={scores[attempt]} fontSize="inherit" bounce={0} intro={false} /></b> {name}</li>
             ))}
           </ul>
         </div>
