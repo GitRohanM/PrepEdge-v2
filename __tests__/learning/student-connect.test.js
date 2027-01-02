@@ -104,7 +104,9 @@ describe('jobs', () => {
       : { success: true, mockScore: 80, applications: [{ _id: 'a1', status: 'rejected', mockScore: 72, createdAt: new Date().toISOString(), job }] });
     render(<JobBoardPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Your applications (1)' }));
-    expect(screen.getByText('Not selected')).toBeVisible();
+    const steps = screen.getByRole('list', { name: 'Where your application is' });
+    expect([...steps.children].map(step => step.textContent)).toEqual(['Applied', 'Not selected']);
+    expect(steps.lastChild).toHaveAttribute('aria-current', 'step');
     fireEvent.click(screen.getByRole('button', { name: 'Stop sharing' }));
     expect(await screen.findByRole('button', { name: 'Share 80%' })).toBeVisible();
     expect(sent('PUT')).toEqual([{ appId: 'a1', shareScore: false }]);
