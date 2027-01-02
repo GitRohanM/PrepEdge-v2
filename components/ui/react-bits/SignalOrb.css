@@ -1,0 +1,5 @@
+.signal-orb { position: relative; isolation: isolate; aspect-ratio: 1; }
+.signal-orb canvas { display: block; width: 100%; height: 100%; }
+/* The light around it, which grows while it listens. */
+.signal-orb:has(canvas)::before { content: ''; position: absolute; inset: 12%; z-index: -1; border-radius: 50%; box-shadow: 0 0 1.6em .1em #7cc0ff73; transition: box-shadow .5s; }
+.signal-orb[data-state=listening]:has(canvas)::before { box-shadow: 0 0 2.6em .7em #9ad4ffb3; }

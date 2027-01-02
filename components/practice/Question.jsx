@@ -8,6 +8,7 @@ import { Confirm } from './Confirm';
 import { VoiceMeter } from './VoiceMeter';
 import { canShowLiveWords } from './live-words';
 import { useRecorder } from './use-recorder';
+import SignalOrb from '@/components/ui/react-bits/SignalOrb';
 import { DEMO } from '@/lib/demo/mode';
 import { SKIPPED } from '@/lib/practice/practice-answers';
 import { topicName } from '@/lib/wording';
@@ -106,6 +107,7 @@ export function Question({ owner, round, onMode, onSubmit, onNext, onFinish, onR
     return () => clearInterval(timer);
   }, [answering]);
 
+  const interviewer = listening ? 'listening' : phase === 'submitting' || scoring !== null || recorder.status === 'transcribing' ? 'thinking' : 'idle';
   const left = SUGGESTED_SECONDS - elapsed;
   const status = {
     idle: text ? 'Record more' : 'Record your answer in English', asking: 'Waiting for your microphone…',
@@ -128,6 +130,7 @@ export function Question({ owner, round, onMode, onSubmit, onNext, onFinish, onR
           </button>}
       </header>
       <main>
+        <div className="practice-interviewer"><SignalOrb state={interviewer} level={recorder.level} /></div>
         <div className="practice-question">
           <p>{topicName(question.category)}{question.difficulty && ', ' + question.difficulty.toLowerCase()}</p>
           <h1 ref={heading} tabIndex={-1} className={question.text.length > 110 ? 'is-long' : undefined}>{question.text}</h1>
