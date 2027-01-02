@@ -9,6 +9,7 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { useNow } from '@/components/ui/use-now';
 import { LoadMore, usePagedList } from '@/components/ui/use-paged-list';
+import PeekRating from '@/components/ui/react-bits/PeekRating';
 import { problemClass } from '@/lib/demo/mode';
 import { formatBooking, startOfSession } from '@/lib/bookings/booking-time';
 import { meetingUrl } from '@/lib/bookings/interviewer-agenda';
@@ -74,15 +75,7 @@ function RateSession({ booking, onRated }) {
           <Dialog.Title>How was your session?</Dialog.Title>
           <Dialog.Description>Your rating counts toward {booking.interviewer?.name || 'the expert'}’s average.</Dialog.Description>
           <form onSubmit={save}>
-            <fieldset className="stars">
-              <legend className="sr-only">Rating</legend>
-              {[1, 2, 3, 4, 5].map(value => (
-                <label key={value} className={value <= rating ? 'is-on' : undefined}>
-                  <input type="radio" name="rating" checked={rating === value} onChange={() => setRating(value)} />
-                  <span className="sr-only">{value} {value === 1 ? 'star' : 'stars'}</span><Star size={36} aria-hidden="true" />
-                </label>
-              ))}
-            </fieldset>
+            <PeekRating value={rating} onChange={setRating} />
             {error && <p className={problemClass(error)} role="alert">{error}</p>}
             <div>
               <button type="submit" className="ink-button" disabled={!rating || saving}>{saving ? 'Saving…' : 'Save rating'}</button>

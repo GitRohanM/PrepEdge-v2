@@ -87,11 +87,6 @@
 .booking-action { flex: none; }
 .your-rating { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .your-rating svg { fill: var(--grape); color: var(--grape); }
-.stars { display: flex; gap: 6px; margin-bottom: 22px; }
-.stars label { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 6px; color: var(--grape); cursor: pointer; }
-.stars input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.stars .is-on svg { fill: currentColor; }
-.stars label:has(:focus-visible) { outline: 3px solid var(--focus-color); }
 
 @media (max-width: 980px) {
   .session-columns { grid-template-columns: minmax(0, 1fr); gap: 36px; }
