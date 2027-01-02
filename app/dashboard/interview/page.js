@@ -144,7 +144,7 @@ export default function InterviewPage() {
       // Another tab may have answered this question first.
       const kept = data.answer ?? answer.trim();
       dispatch({
-        type: 'evaluated', index, answer: kept, evaluation: data.evaluation, aiLeft: data.aiLeft,
+        type: 'evaluated', index, answer: kept, evaluation: data.evaluation, aiLeft: data.aiLeft, own: kept === answer.trim(),
         notice: kept === answer.trim() ? data.problem : 'You had already answered this question, so your first answer is kept.',
       });
     } catch (error) {
@@ -191,7 +191,7 @@ export default function InterviewPage() {
     <Compare round={round} onRetry={() => retry()} onNext={next} onFinish={finish} onBack={review} />
   );
   if (round.questions.length) return (
-    <Question owner={owner} key={[owner, round.sessionId, round.index, round.retrying].join(':')} round={round} onSubmit={submit} onFinish={finish}
+    <Question owner={owner} key={[owner, round.sessionId, round.index, round.retrying].join(':')} round={round} onSubmit={submit} onFinish={finish} onRecording={recording => dispatch({ type: 'spoke', recording })}
       onMode={answerMode => dispatch({ type: 'configure', config: { answerMode } })} onNext={next} onRetry={() => retry()} onKeep={review} onScore={score} />
   );
   return (

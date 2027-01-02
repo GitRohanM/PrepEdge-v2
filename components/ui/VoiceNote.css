@@ -1,0 +1,13 @@
+.voice-note { display: flex; align-items: center; gap: 12px; max-width: 460px; padding: 8px 10px; border-radius: 6px; background: #06122f; color: #fff; --focus-color: var(--voice); }
+.voice-note + .voice-note { margin-top: 8px; }
+.voice-note button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 6px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.voice-note button:first-of-type { background: var(--voice); color: #07183f; }
+.voice-note button:last-of-type:hover { background: #ffffff1f; }
+.voice-note > span { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.voice-note-wave { position: relative; flex: 1; min-width: 0; height: 44px; border-radius: 6px; }
+.voice-note-wave > div { display: flex; align-items: center; justify-content: space-between; height: 36px; margin-block: 4px; }
+.voice-note-wave i { flex: 0 1 3px; min-width: 1px; border-radius: 2px; background: var(--voice); opacity: .4; }
+.voice-note-wave i.heard { opacity: 1; }
+/* The bars are only a drawing. This slider on top of them takes the pointer and the keyboard. */
+.voice-note-wave input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.voice-note-wave:has(input:focus-visible) { outline: 3px solid var(--voice); outline-offset: 2px; }
