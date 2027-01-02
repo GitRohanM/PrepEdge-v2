@@ -6,6 +6,7 @@ import { ArrowRight } from 'lucide-react';
 import { ScoreBlocks, SkillChanges } from '@/components/student/score-blocks';
 import { DEMO, MAIN_SITE } from '@/lib/demo/mode';
 import { AILeft } from './Question';
+import { markNewPoints } from '@/lib/practice/new-points';
 import { compareAttempts } from './round';
 
 const points = change => Math.abs(change) + (Math.abs(change) === 1 ? ' point' : ' points');
@@ -29,6 +30,8 @@ export function Compare({ round, onRetry, onNext, onFinish, onBack }) {
   const { retry } = question;
   const sample = question.evaluation.modelUsed === 'groq/example';
   const { fair, change, skills, added } = compareAttempts(question);
+  const sentences = markNewPoints(retry.answer, question.answer, fair ? added : []);
+  const marked = sentences.some(({ isNew }) => isNew);
   const heading = useRef(null);
   const last = index === questions.length - 1;
   const finishing = phase === 'finishing';
@@ -65,8 +68,8 @@ export function Compare({ round, onRetry, onNext, onFinish, onBack }) {
         </section>
         <div className="wrap practice-attempts">
           <Attempt title="First answer" answer={question.answer} evaluation={question.evaluation} />
-          <Attempt title="New answer" answer={retry.answer} evaluation={retry.evaluation} />
-          {fair && added.length > 0 && <p className="practice-added"><b>New points you covered:</b> {added.join(', ')}</p>}
+          <Attempt title="New answer" answer={sentences.map(({ text, isNew }, i) => isNew ? <span key={i}><mark>{text.trimEnd()}</mark> </span> : text)} evaluation={retry.evaluation} />
+          {fair && added.length > 0 && <p className="practice-added"><b>New points you covered:</b> {added.join(', ')}{marked && <small>The sentences that come closest to them are marked in your new answer.</small>}</p>}
         </div>
       </main>
     </div>
