@@ -51,6 +51,15 @@
 .voice img { width: 100%; height: clamp(420px, 42vw, 640px); object-fit: cover; }
 .voice .room-copy { padding-inline: clamp(24px, 5vw, 80px); }
 
+/* Without motion the scores don't roll. They fade in instead, past the rule in design.css that switches animations off.
+   The two names do the same, because only a new name starts an animation again. */
+@media (prefers-reduced-motion: reduce) {
+  .blocks li b { animation: score-first .6s ease-out !important; }
+  .blocks [data-attempt="1"] li b { animation-name: score-second !important; }
+}
+@keyframes score-first { from { opacity: 0; } }
+@keyframes score-second { from { opacity: 0; } }
+
 /* The comparison screen of the app, with its sample answers */
 .proof-head { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: end; gap: 20px 56px; }
 .proof-head p { font-size: 19px; line-height: 1.45; text-wrap: pretty; }
