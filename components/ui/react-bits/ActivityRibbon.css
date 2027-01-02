@@ -1,0 +1,20 @@
+.activity-ribbon { display: grid; grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr); gap: 0 14px; font-size: 14px; line-height: 1.3; }
+.activity-ribbon p { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; min-width: 0; margin-bottom: 16px; font-size: 15px; white-space: nowrap; }
+.activity-ribbon b { font-size: 24px; font-stretch: 112%; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.activity-ribbon p span:first-of-type { overflow: hidden; text-overflow: ellipsis; color: var(--copy); }
+.ribbon-change { margin-left: auto; font-weight: 600; }
+.ribbon-scale { display: flex; flex-direction: column; justify-content: space-between; margin-block: -9px; text-align: right; color: var(--copy); }
+.ribbon-plot { position: relative; margin-right: 8px; cursor: crosshair; touch-action: pan-y; }
+.ribbon-plot:focus-visible { outline-offset: 8px; border-radius: 2px; }
+.ribbon-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ribbon-plot path { fill: none; stroke: var(--voice); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ribbon-plot .ribbon-grid { stroke: var(--rule); stroke-width: 1; stroke-dasharray: 4; }
+.ribbon-plot .ribbon-rest { opacity: .4; }
+.ribbon-plot .ribbon-fill { stroke: none; fill: #fff; opacity: .12; }
+/* Only the part up to the chosen interview is lit. The line may be drawn a little outside its box. */
+.ribbon-plot g { clip-path: inset(-10% calc(100% - var(--at)) -10% -1%); transition: clip-path .16s ease-out; }
+.ribbon-plot i, .ribbon-plot u { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; }
+.ribbon-plot i { width: 9px; height: 9px; border: 2.5px solid var(--voice); background: var(--room); }
+.ribbon-plot i.is-later { opacity: .55; }
+.ribbon-plot u { left: var(--at); top: var(--score); width: 15px; height: 15px; background: var(--voice); box-shadow: 0 0 0 3px var(--room), 0 0 0 5px var(--voice); transition: left .16s ease-out, top .16s ease-out; }
+.ribbon-dates { grid-column: 2; display: flex; justify-content: space-between; margin-top: 12px; color: var(--copy); }

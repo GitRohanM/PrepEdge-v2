@@ -45,16 +45,27 @@ test('the focused round uses the lowest skill and a retake uses the selected ses
   });
 });
 
-test('scores can be read at once, while the drawing of them loads on its own', async () => {
-  const drawing = container => container.querySelector('.recharts-responsive-container');
-  const scores = [60, 75].map((score, i) => ({ role: 'Backend Engineer', score, date: `2026-12-0${i + 1}T10:00:00Z` }));
-  const { container, rerender } = render(<ScoreChart scores={scores.slice(0, 1)} height={200} />);
+test('the score chart starts at the newest score, and arrow keys go through the others', () => {
+  const scores = [60, 75, 74].map((score, i) => ({ role: 'Backend Engineer', score, date: `2026-12-0${i + 1}T10:00:00Z` }));
+  const { rerender } = render(<ScoreChart scores={scores.slice(0, 1)} />);
   expect(screen.getByText('One more score to see a trend')).toBeVisible();
-  rerender(<ScoreChart scores={scores} height={200} />);
+  rerender(<ScoreChart scores={scores} />);
   expect(screen.getByText('1 Dec, Backend Engineer, 60%')).toBeInTheDocument();
-  expect(drawing(container)).toBeNull();
-  await waitFor(() => expect(drawing(container)).toBeInTheDocument());
-  expect(drawing(container).closest('div[style*="height: 200px"]')).toBeInTheDocument(); // its space was there before
+
+  const chart = screen.getByRole('slider', { name: 'Interview scores' });
+  const press = key => fireEvent.keyDown(chart, { key });
+  expect(chart).toHaveAttribute('aria-valuetext', '3 Dec, Backend Engineer, 74%');
+  expect(screen.getByText('Down 1 point')).toBeVisible();
+  press('ArrowLeft');
+  expect(chart).toHaveAttribute('aria-valuetext', '2 Dec, Backend Engineer, 75%');
+  expect(screen.getByText('Up 15 points')).toBeVisible();
+  press('Home');
+  press('ArrowLeft'); // there is nothing before the first
+  expect(chart).toHaveAttribute('aria-valuenow', '1');
+  expect(screen.queryByText(/points?$|Same as before/)).not.toBeInTheDocument();
+
+  rerender(<ScoreChart scores={scores.slice(-2)} />);
+  expect(screen.getByRole('slider')).toHaveAttribute('aria-valuetext', '3 Dec, Backend Engineer, 74%');
 });
 
 test('feedback loads only on demand and retries the same report', async () => {

@@ -1,15 +1,12 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import { ArrowDownRight, ArrowUpRight, ChartLine, Check, Flame, Target, Trophy } from 'lucide-react';
 import { CountUp } from '@/components/ui/count-up';
 import { Card } from '@/components/ui/PrepCard';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ProgressBar } from '@/components/ui/ProgressBar';
+import ActivityRibbon from '@/components/ui/react-bits/ActivityRibbon';
 import { PRACTICE_ZONE } from '@/lib/practice/student-progress';
-
-// The drawing needs a big library, which would hold up the whole page. Until there are scores, there is nothing to draw.
-const ScorePlot = dynamic(() => import('./score-plot'), { loading: () => null });
 
 const goal = 3;
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -100,8 +97,8 @@ export function ScoreChart({ scores, height = 164, children }) {
           <ol className="sr-only">
             {data.map(({ label, role, score }, i) => <li key={i}>{label}, {role}, {score}%</li>)}
           </ol>
-          {/* The space is kept free, so nothing moves when the drawing arrives. */}
-          <div style={{ height }}><ScorePlot data={data} height={height} /></div>
+          {/* Another period starts again at its newest score. */}
+          <ActivityRibbon key={data.length + data[0].date} data={data} label="Interview scores" height={height} />
         </figure>
       )}
     </Card>
