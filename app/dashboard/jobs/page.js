@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { Briefcase, Plus, Search } from 'lucide-react';
+import { Briefcase, Check, Plus, Search, X } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorCard } from '@/components/ui/error-card';
 import { FormDialog } from '@/components/ui/form-dialog';
@@ -11,7 +11,7 @@ import RubberSegment from '@/components/ui/react-bits/RubberSegment';
 import { SkeletonCard } from '@/components/ui/skeleton-card';
 import { LoadMore, usePagedList, useSettled } from '@/components/ui/use-paged-list';
 import { problemClass } from '@/lib/demo/mode';
-import { applicantStages as stages, jobTypes, listingAge } from '@/lib/hiring/hiring';
+import { applicantStages as stages, applicationSteps, jobTypes, listingAge } from '@/lib/hiring/hiring';
 import { sendJson } from '@/lib/send-json';
 import '../connect.css';
 
@@ -33,6 +33,21 @@ function Job({ job, when, children, action }) {
       </div>
       <AnimatePresence initial={false}>{open && <JobDetails job={job} />}</AnimatePresence>
     </li>
+  );
+}
+
+function Steps({ application }) {
+  const steps = applicationSteps(application);
+  const current = steps.findLast(({ done }) => done);
+  return (
+    <ol className="application-steps" aria-label="Where your application is">
+      {steps.map(({ stage, done }) => (
+        <li key={stage} data-stage={stage} data-done={done || undefined} aria-current={stage === current.stage ? 'step' : undefined}>
+          <i aria-hidden="true">{done && (stage === 'rejected' ? <X size={14} strokeWidth={3} /> : <Check size={14} strokeWidth={3} />)}</i>
+          <span>{stages[stage]}{!done && <span className="sr-only">, not yet</span>}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -145,9 +160,9 @@ function Applications({ applications, onBrowse }) {
   return (
     <><ul className="connect-list">
       {items.map(item => item.job ? (
-        <Job key={item._id} job={item.job} when={item.createdAt && 'Applied ' + day.format(new Date(item.createdAt))} action={<b className="stage" data-stage={item.withdrawnAt ? undefined : item.status}>{item.withdrawnAt ? 'Withdrawn' : stages[item.status] || item.status}</b>}>
+        <Job key={item._id} job={item.job} when={item.createdAt && 'Applied ' + day.format(new Date(item.createdAt))} action={item.withdrawnAt && <b className="stage">Withdrawn</b>}>
           {item.withdrawnAt ? <p className="shared-score">You withdrew this application, so the details you sent were erased.</p>
-            : <>{shared(item)}<Withdraw application={item} onWithdrawn={withdrawnAt => { change(item, { withdrawnAt, mockScore: null }); applications.mark(item.job._id, 'Withdrawn'); }} /></>}
+            : <><Steps application={item} />{shared(item)}<Withdraw application={item} onWithdrawn={withdrawnAt => { change(item, { withdrawnAt, mockScore: null }); applications.mark(item.job._id, 'Withdrawn'); }} /></>}
         </Job>
       ) : (
         <li key={item._id}>
