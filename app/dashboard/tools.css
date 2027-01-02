@@ -42,6 +42,8 @@
 /* Coach */
 .coach-page { display: flex; flex-direction: column; height: calc(100dvh - var(--bar, 68px) - 80px); min-height: 460px; }
 .coach-page > header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; padding-bottom: 18px; border-bottom: 1px solid var(--rule); }
+.coach-page > header > div:not(.coach-orb) { flex: 1 1 240px; }
+.coach-orb { flex: none; align-self: center; width: 68px; font-size: 8px; }
 .coach-page > header p { margin-top: 6px; color: var(--copy); }
 .coach-page > header button { min-height: 44px; }
 .coach-messages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 26px 4px; }
